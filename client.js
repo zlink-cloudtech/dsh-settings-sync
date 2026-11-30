@@ -52,6 +52,9 @@ window.__ModuleLoader__.load({
       'Uploaded.': 'Uploaded.',
       'Nothing to upload.': 'Nothing to upload.',
       'The repository is already up to date.': 'The repository is already up to date.',
+      'Configure a remote URL first.': 'Configure a remote URL first.',
+      'The repository holds no configuration snapshot yet. Upload from one device first.': 'The repository holds no configuration snapshot yet. Upload from one device first.',
+      'Kept these local files untouched: {files}': 'Kept these local files untouched: {files}',
       'Applied. Restart the Host to load the new configuration.': 'Applied. Restart the Host to load the new configuration.',
       'This device has unsynced edits to: {files}': 'This device has unsynced edits to: {files}',
       'Refused to upload: {count} credential-shaped value(s) found.': 'Refused to upload: {count} credential-shaped value(s) found.',
@@ -120,6 +123,9 @@ window.__ModuleLoader__.load({
       'Uploaded.': '已上传。',
       'Nothing to upload.': '没有需要上传的内容。',
       'The repository is already up to date.': '仓库已是最新。',
+      'Configure a remote URL first.': '请先填写远端地址。',
+      'The repository holds no configuration snapshot yet. Upload from one device first.': '仓库还没有任何配置快照，请先从一台设备上传。',
+      'Kept these local files untouched: {files}': '以下本机文件未做改动：{files}',
       'Applied. Restart the Host to load the new configuration.': '已应用。重启 Host 后新配置生效。',
       'This device has unsynced edits to: {files}': '本机有未同步的修改：{files}',
       'Refused to upload: {count} credential-shaped value(s) found.': '已拒绝上传：发现 {count} 处疑似凭据内容。',
@@ -302,6 +308,9 @@ window.__ModuleLoader__.load({
                   conflicts: result.conflicts,
                 }
               }
+              if (result.blocked === 'no-snapshot') {
+                return { tone: 'warn', message: t('The repository holds no configuration snapshot yet. Upload from one device first.') }
+              }
               if (result.blocked === 'dirty') {
                 return { tone: 'error', message: t('The sync worktree has uncommitted changes; run an upload first.') }
               }
@@ -311,6 +320,7 @@ window.__ModuleLoader__.load({
                 tone: 'ok',
                 message: t('Applied. Restart the Host to load the new configuration.'),
                 applied: result.applied,
+                keptLocal: result.keptLocal,
                 backupDir: result.backupDir,
                 install: result.install,
                 restartRequired: result.restartRequired,
@@ -318,6 +328,7 @@ window.__ModuleLoader__.load({
             })
 
           const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, debounceMs: 5000 }
+          const configured = String(config.repoUrl ?? '').trim().length > 0
           const pending = (status?.diff ?? []).filter((row) => row.status !== 'same')
 
           return h(
@@ -439,13 +450,15 @@ window.__ModuleLoader__.load({
                       h(
                         'span',
                         { className: 'dsh-sync__hint' },
-                        pending.length === 0
+                        !configured
+                          ? t('Configure a remote URL first.')
+                          : pending.length === 0
                           ? t('Nothing pending')
                           : `${format(t('{count} file(s) differ from the repository'), { count: pending.length })}`
                             + (status.remote ? ` · ${format(t('Ahead {ahead} · behind {behind}'), { ahead: status.ahead ?? 0, behind: status.behind ?? 0 })}` : ''),
                       ),
                     ),
-                    pending.length > 0
+                    configured && pending.length > 0
                       ? h(
                           'ul',
                           { className: 'dsh-sync__list', style: { marginTop: 10 } },
@@ -465,17 +478,17 @@ window.__ModuleLoader__.load({
                 { className: 'dsh-sync__row' },
                 h(
                   'button',
-                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null, onClick: check },
+                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null || !configured, onClick: check },
                   busy === 'check' ? t('Checking…') : t('Check'),
                 ),
                 h(
                   'button',
-                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null, onClick: upload },
+                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null || !configured, onClick: upload },
                   busy === 'upload' ? t('Uploading…') : t('Upload'),
                 ),
                 h(
                   'button',
-                  { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null, onClick: () => download(false) },
+                  { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null || !configured, onClick: () => download(false) },
                   busy === 'download' ? t('Downloading…') : t('Download and apply'),
                 ),
               ),
@@ -507,6 +520,9 @@ window.__ModuleLoader__.load({
                       : null,
                     notice.backupDir
                       ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('A backup of the replaced files is kept at {path}.'), { path: notice.backupDir }))
+                      : null,
+                    notice.keptLocal?.length
+                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('Kept these local files untouched: {files}'), { files: notice.keptLocal.join(', ') }))
                       : null,
                     notice.install
                       ? h(

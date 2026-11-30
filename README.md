@@ -15,7 +15,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 ## 语义
 
 - **上传**：本机改过的文件覆盖仓库；本机没动过的文件保留远端合并结果，所以旧副本不会把别的设备的改动回退掉。
-- **下载**：仓库写入本机，先备份到 `$DSH_HOME/settings-sync/backups/<时间戳>/`；如果会覆盖本机未同步的修改，会先拒绝并要求确认。
+- **下载**：仓库写入本机，先把四个文件全部备份到 `$DSH_HOME/settings-sync/backups/<时间戳>/`；如果会覆盖本机未同步的修改，会先拒绝并要求确认。仓库没有配置快照时直接拒绝，并且**从不删除本机文件**（仓库缺哪个文件就保持本机原样并提示）。
 - **冲突**：`cordis.patch.yml` 按每行的 `id` 合并（这正是 Loader 的寻址方式），`package.json` 按结构合并（依赖并集、bundle 保序并集），lockfile 只取一侧再由 `pnpm install` 重生成。任何冲突都会在页面上列出来，不会写入 `<<<<<<<` 标记。
 - **安全**：文件白名单 + 提交前凭据扫描（疑似 API Key / Bearer / 私钥会拒绝上传）。
 

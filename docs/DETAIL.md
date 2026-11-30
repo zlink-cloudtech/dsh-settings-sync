@@ -28,7 +28,9 @@ An upload is also refused when the staged content looks like a credential (a lit
 
 **Upload** writes this device's edited files into the repository. A file this device never touched keeps whatever the remote merged in, so an older copy cannot silently revert another device's change. When both sides changed the same file, the plugin reconciles the local edit against the merged result using the previous upload as the common ancestor.
 
-**Download** writes the repository state into the profile. Every replaced file is copied to `$DSH_HOME/settings-sync/backups/<timestamp>/` first. A download that would overwrite edits this device made since its last sync is refused until you confirm.
+**Download** writes the repository state into the profile. All four synced files are copied to `$DSH_HOME/settings-sync/backups/<timestamp>/` first, unchanged ones included, so "what this profile looked like before the download" is always recoverable. A download that would overwrite edits this device made since its last sync is refused until you confirm.
+
+A download refuses outright when the repository holds no configuration snapshot yet, and it never deletes a local file: a file the repository does not carry is reported as kept. Applying an empty or unrelated repository therefore cannot clear a profile.
 
 ## How conflicts are handled
 
@@ -49,7 +51,7 @@ Conflicts never use `<<<<<<<` markers: the plugin picks a side, reports it on th
 
 - **Check** — fetches the remote and lists files that would change, without writing anything.
 - **Upload** — commits this device's state and pushes it.
-- **Download and apply** — merges, applies, backs up, and installs.
+- **Download and apply** — merges, applies, backs up, and installs. It is disabled until a remote URL is configured.
 - **Apply anyway** — appears only when the download would overwrite unsynced local edits.
 
 The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`), the branch head, how many commits this device is ahead of or behind, and the findings of a refused upload.

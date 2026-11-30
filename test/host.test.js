@@ -190,3 +190,27 @@ test('upload then download moves configuration between two devices through the r
   a.dispose()
   b.dispose()
 })
+
+test('a download with nothing configured leaves the profile intact', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-host-'))
+  const profile = await makeProfile(root, 'device-only')
+  const before = await readFile(path.join(profile.dir, 'cordis.patch.yml'), 'utf8')
+  const harness = fakeContext({ ...profile, name: 'web' })
+  apply(harness.ctx, {})
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  const preview = await call(harness, { method: 'pull', params: { dryRun: true } })
+  assert.equal(preview.status, 200)
+  assert.equal(preview.body.ok, false)
+  assert.equal(preview.body.data.blocked, 'no-snapshot')
+
+  const applyResult = await call(harness, { method: 'pull', params: {} })
+  assert.equal(applyResult.body.ok, false)
+  assert.equal(applyResult.body.data.blocked, 'no-snapshot')
+
+  for (const file of ['package.json', 'cordis.patch.yml', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
+    assert.ok(await readFile(path.join(profile.dir, file), 'utf8'), `${file} still exists`)
+  }
+  assert.equal(await readFile(path.join(profile.dir, 'cordis.patch.yml'), 'utf8'), before)
+  harness.dispose()
+})

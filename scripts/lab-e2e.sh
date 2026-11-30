@@ -94,8 +94,18 @@ cat >"$A_PATCH" <<'YAML'
     welcomeNoticeVersion: 2026-09-28.1
 YAML
 
+# Before any configuration exists, a download must refuse rather than clear the profile.
+UNCONFIGURED=$(api "$PORT_A" pull '{}')
+check "a download with no repository refuses" '[ "$(field "$UNCONFIGURED" data.blocked)" = "no-snapshot" ]'
+check "the profile still holds its files" '[ -s "$LAB/home-a/profiles/web/cordis.patch.yml" ] && [ -s "$LAB/home-a/profiles/web/package.json" ]'
+
 SAVED=$(api "$PORT_A" saveConfig "{\"repoUrl\":\"$LAB/remote.git\",\"branch\":\"main\",\"autoPull\":true}")
 check "device A stores its repository configuration" '[ -n "$(field "$SAVED" data.config.repoUrl)" ]'
+
+# A configured but still empty remote is the same trap: refuse, keep the profile.
+EMPTY=$(api "$PORT_A" pull '{}')
+check "a download from an empty remote refuses" '[ "$(field "$EMPTY" data.blocked)" = "no-snapshot" ]'
+check "the profile survived the refused download" 'grep -q "lab-marker" "$LAB/home-a/profiles/web/cordis.patch.yml"'
 
 PUSH=$(api "$PORT_A" push '{}')
 check "device A uploads" '[ "$(field "$PUSH" data.pushed)" = "true" ]'

@@ -212,3 +212,53 @@ test('uploading before downloading never reverts the repository', async () => {
   assert.doesNotMatch(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), /agent-default-model/,
     'and device B is left alone until it downloads')
 })
+
+test('a download from an empty repository refuses instead of clearing the profile', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const device = await makeDevice(root, 'device-only')
+  const before = await Promise.all(
+    Object.keys(device.files).map(async (file) => [file, await readFile(path.join(device.profileDir, file), 'utf8')]),
+  )
+
+  // No repository configured at all: the button must not touch the profile.
+  const unconfigured = await device.engine.pull({})
+  assert.equal(unconfigured.ok, false)
+  assert.equal(unconfigured.blocked, 'no-snapshot')
+
+  // A configured but still empty remote is the same situation.
+  const remote = await makeRemote(root)
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  const empty = await device.engine.pull({})
+  assert.equal(empty.ok, false)
+  assert.equal(empty.blocked, 'no-snapshot')
+  assert.equal(empty.applied, undefined, 'nothing was applied')
+
+  for (const [file, content] of before) {
+    assert.equal(
+      await readFile(path.join(device.profileDir, file), 'utf8'),
+      content,
+      `${file} must survive a download with nothing to download`,
+    )
+  }
+})
+
+test('a file the repository does not carry is kept, never deleted', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  const deviceB = await makeDevice(root, 'device-b', { patch: '[]\n', deps: {}, bundles: [] })
+  for (const device of [deviceA, deviceB]) await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+
+  const repoDir = path.join(deviceA.home, 'settings-sync', 'repo')
+  execFileSync('git', ['-C', repoDir, 'rm', '-q', 'profiles/web/pnpm-workspace.yaml'])
+  execFileSync('git', ['-C', repoDir, 'commit', '-q', '-m', 'drop the workspace file'])
+  execFileSync('git', ['-C', repoDir, 'push', '-q', 'origin', 'main'])
+
+  const download = await deviceB.engine.pull({})
+  assert.equal(download.ok, true, download.message)
+  assert.deepEqual(download.keptLocal, ['pnpm-workspace.yaml'])
+  const kept = await readFile(path.join(deviceB.profileDir, 'pnpm-workspace.yaml'), 'utf8')
+  assert.match(kept, /packages:/, 'the local copy stays in place')
+  assert.match(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), /agent-default-model/)
+})
