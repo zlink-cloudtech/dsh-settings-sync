@@ -4,13 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Sync a DSH profile's configuration between devices through a git repository.",
-  "keywords": [
-    "dsh",
-    "dsh-bundle",
-    "sync",
-    "backup",
-    "git"
-  ],
+  "keywords": ["dsh", "dsh-bundle", "sync", "backup", "git"],
   "license": "MIT",
   "exports": {
     ".": "./index.js",
@@ -28,8 +22,8 @@
     "icon.svg"
   ],
   "scripts": {
-    "test": "node --test test/",
-    "check": "node --check index.js && node --check client.js && node --test test/"
+    "test": "node --test test/*.test.js",
+    "check": "node --check index.js && node --check client.js && node --test test/*.test.js"
   },
   "dsh": {
     "bundle": {
@@ -38,9 +32,7 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": [
-        "@deepseek-ai/dsh-client-ui-settings-general"
-      ]
+      "inject": ["@deepseek-ai/dsh-client-ui-settings-general"]
     }
   }
 }
