@@ -193,3 +193,22 @@ test('upload keeps a remote-only edit that this device never touched', async () 
   const bundles = JSON.parse(await readFile(path.join(deviceA.profileDir, 'package.json'), 'utf8')).dsh.profile.bundles
   assert.deepEqual(bundles, ['@deepseek-ai/dsh-base', 'dsh-ssh'], 'the bundle A added is not reverted by B')
 })
+
+test('uploading before downloading never reverts the repository', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  const deviceB = await makeDevice(root, 'device-b', { patch: '[]\n', deps: {}, bundles: [] })
+  for (const device of [deviceA, deviceB]) await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+
+  await deviceA.engine.push()
+  const upload = await deviceB.engine.push()
+  assert.equal(upload.ok, true, upload.message)
+  assert.equal(upload.skipped.length, 4, 'every file the repository already owns is skipped')
+  assert.match(String(upload.message), /download it first/)
+
+  const stored = execFileSync('git', ['--git-dir', remote, 'show', 'main:profiles/web/cordis.patch.yml'], { encoding: 'utf8' })
+  assert.match(stored, /agent-default-model/, 'the repository keeps device A configuration')
+  assert.doesNotMatch(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), /agent-default-model/,
+    'and device B is left alone until it downloads')
+})

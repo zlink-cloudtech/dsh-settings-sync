@@ -212,14 +212,18 @@ export function apply(ctx, rowConfig = {}) {
         kind: 'exact',
         path: API_PATH,
         handler: (req, res) => {
-          void handleRequest(req, res)
+          void handleRequest(web, req, res)
         },
       }),
     )
   })
 
-  /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
-  async function handleRequest(req, res) {
+  /**
+   * @param {any} web - the child context that carries `webServer` and `logger`.
+   * @param {import('node:http').IncomingMessage} req
+   * @param {import('node:http').ServerResponse} res
+   */
+  async function handleRequest(web, req, res) {
     const reply = (status, payload) => {
       if (res.writableEnded) return
       const body = JSON.stringify(payload)
@@ -231,7 +235,7 @@ export function apply(ctx, rowConfig = {}) {
       res.end(body)
     }
 
-    if (!trustedRequest(ctx, req)) {
+    if (!trustedRequest(web, req)) {
       reply(403, { ok: false, error: 'forbidden' })
       return
     }
@@ -258,6 +262,7 @@ export function apply(ctx, rowConfig = {}) {
       }
     } catch (error) {
       running = null
+      web.logger?.warn?.(`settings-sync: request failed: ${error instanceof Error ? error.message : String(error)}`)
       reply(400, { ok: false, error: error instanceof Error ? error.message : String(error) })
     }
   }
@@ -331,14 +336,14 @@ function installInvocation(ctx, profile) {
  * this server's own origin, plus an Origin header match on state-changing
  * calls, keeps DNS rebinding and cross-site posts out.
  *
- * @param {any} ctx
+ * @param {any} web
  * @param {import('node:http').IncomingMessage} req
  * @returns {boolean}
  */
-function trustedRequest(ctx, req) {
+function trustedRequest(web, req) {
   const origin = (() => {
     try {
-      return new URL(ctx.webServer.getOrigin())
+      return new URL(web.webServer.getOrigin())
     } catch {
       return undefined
     }
