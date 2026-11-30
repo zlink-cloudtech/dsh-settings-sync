@@ -34,6 +34,8 @@ A download refuses outright when the repository holds no configuration snapshot 
 
 Drift protection is about edits a person made: `cordis.patch.yml`, `package.json` and the workspace file. The lockfile is exempt because every install rewrites it — its local bytes are an artifact of the last run, the merge rule already takes one side, and the backup keeps the old bytes.
 
+A first download onto a device that has never synced this repository needs its own confirmation, because no drift anchor exists yet. The engine treats the local profile as "configured" when `cordis.patch.yml` holds at least one patch row, or `package.json` carries a dependency or bundle the snapshot does not — a freshly bootstrapped profile has neither, so a clean device adopts a repository without a prompt. The refusal is `blocked: confirm` with `reason: first-apply`, and it carries `willWrite`, `willDelete` and `ownConfig` so the page can show exactly what would change. Only an explicit `confirm: true` (`force: true` still works) proceeds, and the backup point from the previous section is taken before the first byte changes.
+
 **Rollback** restores the newest backup point: overwritten files get their recorded bytes back, files the download created are removed again, files the download deleted reappear, and the profile install runs when package files move. Points are a stack (the newest five), and a point is consumed by the rollback that uses it — a second rollback reaches the download before it, or reports `nothing-to-roll-back`.
 
 ## How conflicts are handled

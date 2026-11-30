@@ -1,10 +1,16 @@
 {
   "name": "dsh-settings-sync",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Sync a DSH profile's configuration between devices through a git repository.",
-  "keywords": ["dsh", "dsh-bundle", "sync", "backup", "git"],
+  "keywords": [
+    "dsh",
+    "dsh-bundle",
+    "sync",
+    "backup",
+    "git"
+  ],
   "license": "MIT",
   "exports": {
     ".": "./index.js",
@@ -32,7 +38,9 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-settings-general"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
     }
   }
 }

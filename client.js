@@ -44,6 +44,13 @@ window.__ModuleLoader__.load({
       'Remote changes': 'Remote changes',
       'Apply': 'Apply',
       'Apply anyway': 'Apply anyway',
+      'Overwrite and apply': 'Overwrite and apply',
+      'This device already has its own configuration. Downloading replaces it with the repository state.': 'This device already has its own configuration. Downloading replaces it with the repository state.',
+      'The download will write: {files}': 'The download will write: {files}',
+      'The download will delete: {files}': 'The download will delete: {files}',
+      '{count} patch row(s) in cordis.patch.yml': '{count} patch row(s) in cordis.patch.yml',
+      'Plugins this device has and the repository does not: {files}': 'Plugins this device has and the repository does not: {files}',
+      'This device has its own configuration; the first download asks before replacing it.': 'This device has its own configuration; the first download asks before replacing it.',
       'Cancel': 'Cancel',
       'Uploading…': 'Uploading…',
       'Downloading…': 'Downloading…',
@@ -131,6 +138,13 @@ window.__ModuleLoader__.load({
       'Remote changes': '远端变更',
       'Apply': '应用',
       'Apply anyway': '仍然应用',
+      'Overwrite and apply': '确认覆盖并应用',
+      'This device already has its own configuration. Downloading replaces it with the repository state.': '本机已有自己的配置。下载会用仓库状态覆盖本机配置。',
+      'The download will write: {files}': '将会写入：{files}',
+      'The download will delete: {files}': '将会删除：{files}',
+      '{count} patch row(s) in cordis.patch.yml': 'cordis.patch.yml 中有 {count} 条配置行',
+      'Plugins this device has and the repository does not: {files}': '本机有、仓库没有的插件：{files}',
+      'This device has its own configuration; the first download asks before replacing it.': '本机已有自己的配置，首次下载会先要求确认。',
       'Cancel': '取消',
       'Uploading…': '正在上传…',
       'Downloading…': '正在下载…',
@@ -214,6 +228,7 @@ window.__ModuleLoader__.load({
 .dsh-sync__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .dsh-sync__item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
 .dsh-sync__path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.dsh-sync__confirm { border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-sm, 8px); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .dsh-sync__details { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsh-sync__details pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 `
@@ -339,15 +354,23 @@ window.__ModuleLoader__.load({
               }
             })
 
-          const download = (force) =>
+          const download = (confirm) =>
             act('download', async () => {
-              const result = await post('pull', { force: force === true })
+              const result = await post('pull', { confirm: confirm === true })
               setLastPull(result)
-              if (result.blocked === 'drift') {
+              if (result.blocked === 'drift' || result.blocked === 'confirm') {
+                const drift = (result.drift ?? []).map((row) => row.file)
                 return {
                   tone: 'warn',
-                  message: format(t('This device has unsynced edits to: {files}'), { files: (result.drift ?? []).map((row) => row.file).join(', ') }),
-                  needsForce: true,
+                  message: result.blocked === 'confirm'
+                    ? t('This device already has its own configuration. Downloading replaces it with the repository state.')
+                    : format(t('This device has unsynced edits to: {files}'), { files: drift.join(', ') }),
+                  confirmation: {
+                    reason: result.blocked === 'confirm' ? 'first-apply' : 'drift',
+                    willWrite: result.willWrite ?? [],
+                    willDelete: result.willDelete ?? [],
+                    ownConfig: result.ownConfig,
+                  },
                 }
               }
               if (result.blocked === 'conflicts') {
@@ -602,20 +625,44 @@ window.__ModuleLoader__.load({
                     ? format(t('A backup taken before the download is kept at {path}.'), { path: status.rollback.dir })
                     : t('No rollback point'),
                 ),
+                status?.synced === false && status?.ownConfig?.hasOwn === true
+                  ? h('span', { className: 'dsh-sync__hint dsh-sync__warn' }, t('This device has its own configuration; the first download asks before replacing it.'))
+                  : null,
               ),
               notice
                 ? h(
                     'div',
                     { className: `dsh-sync__hint dsh-sync__${notice.tone === 'ok' ? 'ok' : notice.tone === 'warn' ? 'warn' : 'error'}` },
                     h('div', null, notice.message),
-                    notice.needsForce
+                    notice.confirmation
                       ? h(
                           'div',
-                          { className: 'dsh-sync__row', style: { marginTop: 8 } },
+                          { className: 'dsh-sync__confirm' },
+                          notice.confirmation.willWrite.length > 0
+                            ? h('div', { className: 'dsh-sync__hint' }, format(t('The download will write: {files}'), { files: notice.confirmation.willWrite.join(', ') }))
+                            : null,
+                          notice.confirmation.willDelete.length > 0
+                            ? h('div', { className: 'dsh-sync__hint' }, format(t('The download will delete: {files}'), { files: notice.confirmation.willDelete.join(', ') }))
+                            : null,
+                          (notice.confirmation.ownConfig?.patchRows ?? 0) > 0
+                            ? h('div', { className: 'dsh-sync__hint' }, format(t('{count} patch row(s) in cordis.patch.yml'), { count: notice.confirmation.ownConfig.patchRows }))
+                            : null,
+                          (notice.confirmation.ownConfig?.extraDependencies?.length ?? 0) > 0
+                            ? h('div', { className: 'dsh-sync__hint' }, format(t('Plugins this device has and the repository does not: {files}'), { files: notice.confirmation.ownConfig.extraDependencies.join(', ') }))
+                            : null,
                           h(
-                            'button',
-                            { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => download(true) },
-                            t('Apply anyway'),
+                            'div',
+                            { className: 'dsh-sync__row', style: { marginTop: 4 } },
+                            h(
+                              'button',
+                              { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null, onClick: () => download(true) },
+                              t('Overwrite and apply'),
+                            ),
+                            h(
+                              'button',
+                              { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => setNotice(null) },
+                              t('Cancel'),
+                            ),
                           ),
                         )
                       : null,

@@ -229,3 +229,39 @@ test('a download with nothing configured leaves the profile intact', async () =>
   assert.equal(await readFile(path.join(profile.dir, 'cordis.patch.yml'), 'utf8'), before)
   harness.dispose()
 })
+
+test('the route asks before a first download replaces a configured profile', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-host-'))
+  const remote = path.join(root, 'remote.git')
+  await mkdir(remote, { recursive: true })
+  execFileSync('git', ['init', '--bare', '--initial-branch=main', remote], { stdio: 'ignore' })
+
+  const profileA = await makeProfile(root, 'device-a')
+  // This device already has a patch row of its own and was never synced.
+  const profileC = await makeProfile(root, 'device-c', '# mine\n- id: agent-default-model\n  config:\n    provider: local\n')
+  const a = fakeContext({ ...profileA, name: 'web' })
+  const c = fakeContext({ ...profileC, name: 'web' })
+  apply(a.ctx, {})
+  apply(c.ctx, {})
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  for (const harness of [a, c]) {
+    await call(harness, { method: 'saveConfig', params: { repoUrl: remote, branch: 'main' } })
+  }
+  await call(a, { method: 'push' })
+
+  const before = await readFile(path.join(profileC.dir, 'cordis.patch.yml'), 'utf8')
+  const refused = await call(c, { method: 'pull', params: {} })
+  assert.equal(refused.status, 200)
+  assert.equal(refused.body.ok, false)
+  assert.equal(refused.body.data.blocked, 'confirm')
+  assert.equal(refused.body.data.reason, 'first-apply')
+  assert.equal(refused.body.data.ownConfig.patchRows, 1)
+  assert.equal(await readFile(path.join(profileC.dir, 'cordis.patch.yml'), 'utf8'), before)
+
+  const confirmed = await call(c, { method: 'pull', params: { confirm: true } })
+  assert.equal(confirmed.body.data.ok, true, JSON.stringify(confirmed.body.data))
+  assert.equal(await readFile(path.join(profileC.dir, 'cordis.patch.yml'), 'utf8'), PATCH)
+
+  a.dispose()
+  c.dispose()
+})

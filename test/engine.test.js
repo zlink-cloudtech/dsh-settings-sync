@@ -350,7 +350,7 @@ test('rollback deletes the files the download created', async () => {
   // Start from a profile that has no lockfile at all, so the download creates one.
   execFileSync('rm', ['-f', path.join(deviceB.profileDir, 'pnpm-lock.yaml')])
   await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
-  const download = await deviceB.engine.pull({})
+  const download = await deviceB.engine.pull({ confirm: true })
   assert.equal(download.ok, true, download.message)
   assert.equal(await pathExists(path.join(deviceB.profileDir, 'pnpm-lock.yaml')), true)
 
@@ -372,7 +372,7 @@ test('rollback surfaces install work when package files move back', async () => 
 
   const deviceB = await makeDevice(root, 'device-b', { deps: { 'dsh-context': '0.1.0' }, bundles: [] })
   await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
-  await deviceB.engine.pull({})
+  await deviceB.engine.pull({ confirm: true })
   let installs = 0
   const undo = await deviceB.engine.rollback({ installRunner: async () => { installs += 1; return { ok: true } } })
   assert.equal(undo.ok, true, undo.message)
@@ -454,10 +454,102 @@ test('a deletion never triggers the install that would recreate the file', async
   await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
   let installs = 0
   const download = await deviceB.engine.pull({
+    confirm: true,
     installRunner: async () => { installs += 1; return { ok: true } },
   })
   assert.equal(download.ok, true, download.message)
   assert.deepEqual(download.removed, ['pnpm-workspace.yaml'])
   assert.equal(installs, 0, 'an install here would bring the removed file back')
   assert.equal(await pathExists(path.join(deviceB.profileDir, 'pnpm-workspace.yaml')), false)
+})
+
+test('a first download onto a configured device asks before replacing it', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+
+  // This device was never synced, and its patch layer already carries rows.
+  const deviceB = await makeDevice(root, 'device-b', { patch: '# mine\n- id: agent-default-model\n  config:\n    provider: local\n' })
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  const before = await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8')
+
+  const preview = await deviceB.engine.pull({ dryRun: true })
+  assert.equal(preview.needsConfirm, true, 'the preview announces the confirmation')
+  assert.equal(preview.ownConfig.hasOwn, true)
+  assert.equal(preview.ownConfig.patchRows, 1)
+
+  const refused = await deviceB.engine.pull({})
+  assert.equal(refused.ok, false)
+  assert.equal(refused.blocked, 'confirm')
+  assert.equal(refused.reason, 'first-apply')
+  assert.deepEqual(refused.willWrite, ['cordis.patch.yml'], 'only the file that actually differs is listed')
+  assert.deepEqual(refused.willDelete, [])
+  assert.equal(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), before,
+    'nothing is written before the user confirms')
+
+  const applied = await deviceB.engine.pull({ confirm: true })
+  assert.equal(applied.ok, true, applied.message)
+  assert.equal(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), PATCH_A)
+})
+
+test('a pristine profile adopts a repository without asking', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+
+  // A freshly bootstrapped profile: no patch rows, no plugins beyond the template.
+  const deviceB = await makeDevice(root, 'device-b', { patch: '[]\n', deps: { 'dsh-context': '0.87.2' } })
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  const status = await deviceB.engine.status()
+  assert.equal(status.synced, false)
+  assert.equal(status.ownConfig, undefined, 'status stays offline until the snapshot is fetched')
+
+  const preview = await deviceB.engine.pull({ dryRun: true })
+  assert.equal(preview.ownConfig.hasOwn, false, 'a template profile carries no configuration of its own')
+  assert.equal(preview.needsConfirm, false)
+
+  const download = await deviceB.engine.pull({})
+  assert.equal(download.ok, true, download.message)
+  assert.equal(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), PATCH_A)
+})
+
+test('a device that already synced is not asked again for routine updates', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  const deviceB = await makeDevice(root, 'device-b', { patch: '[]\n' })
+  for (const device of [deviceA, deviceB]) await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+  assert.equal((await deviceB.engine.pull({})).ok, true)
+
+  await writeFile(path.join(deviceA.profileDir, 'cordis.patch.yml'), `${PATCH_A}- id: late-row\n  config:\n    on: true\n`, 'utf8')
+  await deviceA.engine.push()
+  const update = await deviceB.engine.pull({})
+  assert.equal(update.ok, true, update.message)
+  assert.equal(update.blocked, undefined)
+  assert.equal(update.ownConfig, undefined, 'the anchor, not a heuristic, protects a synced device')
+  assert.match(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), /late-row/)
+})
+
+test('a configured device that was synced still needs consent for its own edits', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  const deviceB = await makeDevice(root, 'device-b', { patch: '[]\n' })
+  for (const device of [deviceA, deviceB]) await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+  await deviceB.engine.pull({})
+
+  await writeFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), `${PATCH_A}# local row\n- id: local-only-row\n  config:\n    mine: true\n`, 'utf8')
+  await writeFile(path.join(deviceA.profileDir, 'cordis.patch.yml'), `${PATCH_A}- id: remote-row\n  config:\n    theirs: true\n`, 'utf8')
+  await deviceA.engine.push()
+
+  const refused = await deviceB.engine.pull({})
+  assert.equal(refused.ok, false)
+  assert.equal(refused.blocked, 'drift')
+  assert.deepEqual(refused.drift.map((row) => row.file), ['cordis.patch.yml'])
 })

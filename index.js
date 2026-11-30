@@ -115,6 +115,9 @@ export function apply(ctx, rowConfig = {}) {
         return await serial(() =>
           engine.pull({
             dryRun: params.dryRun === true,
+            // `confirm` is the settings page's explicit "replace my configuration";
+            // `force` is the older name and stays accepted.
+            confirm: params.confirm === true || params.force === true,
             force: params.force === true,
             installRunner: installProfile,
           }),

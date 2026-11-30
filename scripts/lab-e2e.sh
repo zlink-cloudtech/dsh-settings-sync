@@ -189,6 +189,21 @@ UNDO=$(api "$PORT_B" rollback '{}')
 check "rollback restores the deleted file" '[ "$(field "$UNDO" data.ok)" = "true" ] && grep -q "ssh2" "$LAB/home-b/profiles/web/pnpm-workspace.yaml"'
 check "the used rollback point is dropped" '[ "$(field "$(api "$PORT_B" status '{}')" data.rollback.dir)" != "$(field "$MIRROR" data.backupDir)" ]'
 
+# A device with its own rows that was never synced must ask before the first
+# download replaces it — the drift anchor does not exist yet at that point.
+rm -f "$LAB/home-b/settings-sync/state.json"
+cat >>"$LAB/home-b/profiles/web/cordis.patch.yml" <<'YAML'
+- id: local-own-row
+  config:
+    mine: true
+YAML
+FIRST=$(api "$PORT_B" pull '{}')
+check "a configured device is asked before its first download" '[ "$(field "$FIRST" data.blocked)" = "confirm" ] && [ "$(field "$FIRST" data.reason)" = "first-apply" ]'
+check "the confirmation lists the local configuration" '[ "$(field "$FIRST" data.ownConfig.patchRows)" -ge 1 ]'
+check "nothing is written before the user confirms" 'grep -q "local-own-row" "$LAB/home-b/profiles/web/cordis.patch.yml"'
+CONFIRMED=$(api "$PORT_B" pull '{"confirm":true}')
+check "confirming replaces the local configuration" '[ "$(field "$CONFIRMED" data.ok)" = "true" ] && ! grep -q "local-own-row" "$LAB/home-b/profiles/web/cordis.patch.yml"'
+
 # ---------------------------------------------------------------- teardown
 say "result"
 printf '  passed: %s   failed: %s\n' "$PASS" "$FAIL"
