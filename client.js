@@ -167,9 +167,14 @@ window.__ModuleLoader__.load({
 .dsh-sync__label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsh-sync__input { height: 30px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 0 10px; font-size: 13px; font-family: inherit; }
 .dsh-sync__switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.dsh-sync__button { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: inherit; font-size: 13px; cursor: pointer; }
-.dsh-sync__button--primary { background: var(--dsw-alias-brand-primary); border-color: transparent; color: #fff; }
-.dsh-sync__button:disabled { opacity: 0.5; cursor: default; }
+.dsh-sync__button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer; transition: background var(--ds-transition-duration-fast, 0.1s) ease; }
+.dsh-sync__button--secondary { background: var(--dsw-alias-bg-layer-2); }
+@media (hover: hover) { .dsh-sync__button--secondary:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); } }
+.dsh-sync__button--secondary:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-bg-layer-2)); }
+.dsh-sync__button--primary { font-weight: 500; border-color: transparent; background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base)); }
+@media (hover: hover) { .dsh-sync__button--primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); } }
+.dsh-sync__button--primary:active:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); }
+.dsh-sync__button:disabled { opacity: 0.4; cursor: not-allowed; }
 .dsh-sync__chip { font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); }
 .dsh-sync__ok { color: var(--dsw-alias-state-success-primary); }
 .dsh-sync__warn { color: var(--dsw-alias-state-warn-primary); }
@@ -412,7 +417,7 @@ window.__ModuleLoader__.load({
                 ),
                 h(
                   'button',
-                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null, onClick: saveConfig },
+                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: saveConfig },
                   t('Save'),
                 ),
               ),
@@ -478,12 +483,12 @@ window.__ModuleLoader__.load({
                 { className: 'dsh-sync__row' },
                 h(
                   'button',
-                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null || !configured, onClick: check },
+                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null || !configured, onClick: check },
                   busy === 'check' ? t('Checking…') : t('Check'),
                 ),
                 h(
                   'button',
-                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null || !configured, onClick: upload },
+                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null || !configured, onClick: upload },
                   busy === 'upload' ? t('Uploading…') : t('Upload'),
                 ),
                 h(
@@ -503,7 +508,7 @@ window.__ModuleLoader__.load({
                           { className: 'dsh-sync__row', style: { marginTop: 8 } },
                           h(
                             'button',
-                            { className: 'dsh-sync__button', type: 'button', disabled: busy !== null, onClick: () => download(true) },
+                            { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => download(true) },
                             t('Apply anyway'),
                           ),
                         )
