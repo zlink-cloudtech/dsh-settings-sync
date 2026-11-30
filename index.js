@@ -1,0 +1,363 @@
+/**
+ * Host half of the settings-sync bundle.
+ *
+ * Owns three things: the engine instance bound to this profile, one HTTP route
+ * the Settings page talks to, and the automatic triggers (startup fetch,
+ * debounced upload after a local edit). It never touches the profile's files on
+ * its own: writing them is only ever the result of an explicit download.
+ */
+import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { watch } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+
+import { createEngine, SYNCED_FILES } from './lib/engine.js'
+
+export const name = 'settings-sync'
+
+/** Route the Settings page uses; registered on the Web host only. */
+const API_PATH = '/settings-sync/api'
+
+/** Largest request body accepted by the route. */
+const MAX_BODY_BYTES = 64 * 1024
+
+/**
+ * @param {import('@deepseek-ai/cordis').Context} ctx
+ * @param {Record<string, unknown>} [rowConfig] - optional seeding values from the patch row.
+ */
+export function apply(ctx, rowConfig = {}) {
+  const profile = resolveProfile(ctx)
+  if (!profile) {
+    ctx.logger?.warn?.('settings-sync: no profile is running; the plugin stays idle')
+    return
+  }
+
+  const engine = createEngine({
+    home: profile.home,
+    profileName: profile.name,
+    profileDir: profile.dir,
+    deviceId: deviceLabel(profile.home),
+    log: (line) => ctx.logger?.debug?.(`settings-sync: ${line}`),
+  })
+
+  /** Serialises engine calls so a watcher tick never interleaves with a manual action. */
+  let queue = Promise.resolve()
+  let running = null
+  let disposed = false
+
+  /** @template T @param {() => Promise<T>} task @returns {Promise<T>} */
+  const serial = (task) => {
+    const next = queue.then(task, task)
+    queue = next.catch(() => undefined)
+    return next
+  }
+
+  /** @param {string} action @param {string} detail */
+  const report = (action, detail) => {
+    if (detail) ctx.logger?.info?.(`settings-sync: ${action}: ${detail}`)
+    else ctx.logger?.info?.(`settings-sync: ${action}`)
+  }
+
+  /** Run the profile's package install so a downloaded dependency list takes effect. */
+  const installProfile = async () => {
+    const invocation = installInvocation(ctx, profile)
+    if (!invocation) return { ok: false, log: 'no package manager could be resolved for this profile' }
+    return await new Promise((resolve) => {
+      let log = ''
+      const child = spawn(invocation.command, invocation.args, {
+        cwd: profile.dir,
+        env: { ...process.env, ...invocation.env },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      const collect = (chunk) => {
+        log += chunk
+        if (log.length > 20_000) log = log.slice(-20_000)
+      }
+      child.stdout?.setEncoding('utf8')
+      child.stderr?.setEncoding('utf8')
+      child.stdout?.on('data', collect)
+      child.stderr?.on('data', collect)
+      child.on('error', (error) => resolve({ ok: false, log: `${log}\n${error.message}`.trim() }))
+      child.on('close', (code) => resolve({ ok: code === 0, log: log.trim().slice(-4000) }))
+    })
+  }
+
+  /**
+   * @param {'status' | 'saveConfig' | 'push' | 'pull'} action
+   * @param {Record<string, any>} params
+   */
+  async function dispatch(action, params) {
+    switch (action) {
+      case 'status': {
+        const status = await engine.status()
+        return { ...status, busy: running !== null }
+      }
+      case 'saveConfig': {
+        const config = await engine.saveConfig({
+          repoUrl: params.repoUrl,
+          branch: params.branch,
+          autoPush: Boolean(params.autoPush),
+          autoPull: Boolean(params.autoPull),
+          debounceMs: params.debounceMs,
+        })
+        lastConfig = {
+          autoPush: config.autoPush,
+          autoPull: config.autoPull,
+          debounceMs: config.debounceMs,
+        }
+        return { ok: true, config }
+      }
+      case 'push':
+        return await serial(() => engine.push({ tryPush: true }))
+      case 'pull':
+        return await serial(() =>
+          engine.pull({
+            dryRun: params.dryRun === true,
+            force: params.force === true,
+            installRunner: installProfile,
+          }),
+        )
+      default:
+        throw new Error(`unknown method "${String(action)}"`)
+    }
+  }
+
+  /** Debounced upload after this device edits a synced file. */
+  let debounceTimer = null
+  const onProfileChange = () => {
+    if (debounceTimer) clearTimeout(debounceTimer)
+    const { debounceMs, autoPush } = lastConfig
+    if (!autoPush) return
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null
+      if (disposed) return
+      running = 'push'
+      void serial(() => engine.push({ tryPush: true }))
+        .then((result) => report('auto upload', result.message))
+        .catch((error) => ctx.logger?.warn?.(`settings-sync: auto upload failed: ${error.message}`))
+        .finally(() => {
+          running = null
+        })
+    }, Math.max(debounceMs, 1000))
+    debounceTimer.unref?.()
+  }
+
+  /** @type {{ autoPush: boolean, autoPull: boolean, debounceMs: number }} */
+  let lastConfig = { autoPush: false, autoPull: true, debounceMs: 5000 }
+
+  ctx.effect(() => {
+    disposed = false
+    return () => {
+      disposed = true
+      if (debounceTimer) clearTimeout(debounceTimer)
+    }
+  })
+
+  // Watch the profile directory for edits to the files this plugin owns. A
+  // directory watch (rather than four file watches) survives atomic replaces,
+  // which is how the Host and the settings form write configuration.
+  ctx.effect(() => {
+    let watcher
+    try {
+      watcher = watch(profile.dir, { persistent: false }, (_event, filename) => {
+        const name = typeof filename === 'string' ? filename : filename?.toString?.()
+        if (!name || !SYNCED_FILES.includes(name)) return
+        onProfileChange()
+      })
+    } catch (error) {
+      ctx.logger?.warn?.(`settings-sync: cannot watch the profile directory: ${error.message}`)
+      return () => undefined
+    }
+    return () => watcher?.close()
+  })
+
+  // Bootstrap: seed the configuration from the row, then learn the current
+  // remote state without modifying the profile.
+  void serial(async () => {
+    try {
+      await mkdir(path.join(profile.home, 'settings-sync'), { recursive: true })
+      if (rowConfig && typeof rowConfig === 'object' && (rowConfig.repoUrl || rowConfig.branch)) {
+        const current = await engine.readState()
+        if (!current.config.repoUrl) {
+          await engine.saveConfig({
+            repoUrl: String(rowConfig.repoUrl ?? ''),
+            branch: String(rowConfig.branch ?? current.config.branch),
+            autoPush: rowConfig.autoPush === true,
+            autoPull: rowConfig.autoPull !== false,
+            debounceMs: Number(rowConfig.debounceMs ?? current.config.debounceMs),
+          })
+        }
+      }
+      const state = await engine.readState()
+      lastConfig = {
+        autoPush: state.config.autoPush,
+        autoPull: state.config.autoPull,
+        debounceMs: state.config.debounceMs,
+      }
+      if (!state.config.repoUrl) return
+      if (state.config.autoPull) {
+        const pending = await engine.pull({ dryRun: true })
+        if (pending.diff?.length) report('startup check', `${pending.diff.length} file(s) available to download`)
+      }
+    } catch (error) {
+      ctx.logger?.warn?.(`settings-sync: startup check failed: ${error.message}`)
+    }
+  })
+
+  ctx.inject(['webServer'], (web) => {
+    web.effect(() =>
+      web.webServer.register({
+        kind: 'exact',
+        path: API_PATH,
+        handler: (req, res) => {
+          void handleRequest(req, res)
+        },
+      }),
+    )
+  })
+
+  /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
+  async function handleRequest(req, res) {
+    const reply = (status, payload) => {
+      if (res.writableEnded) return
+      const body = JSON.stringify(payload)
+      res.writeHead(status, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'content-length': Buffer.byteLength(body),
+      })
+      res.end(body)
+    }
+
+    if (!trustedRequest(ctx, req)) {
+      reply(403, { ok: false, error: 'forbidden' })
+      return
+    }
+    if (req.method !== 'POST') {
+      res.writeHead(405, { allow: 'POST' })
+      res.end()
+      return
+    }
+
+    let raw = ''
+    try {
+      for await (const chunk of req) {
+        raw += chunk
+        if (raw.length > MAX_BODY_BYTES) throw new Error('request body too large')
+      }
+      const body = raw ? JSON.parse(raw) : {}
+      const method = String(body?.method ?? '')
+      if (method === 'push' || method === 'pull') running = method
+      try {
+        const data = await dispatch(method, body?.params ?? {})
+        reply(200, { ok: data?.ok !== false, data })
+      } finally {
+        running = null
+      }
+    } catch (error) {
+      running = null
+      reply(400, { ok: false, error: error instanceof Error ? error.message : String(error) })
+    }
+  }
+}
+
+/**
+ * Resolve the running profile's facts.
+ * @param {any} ctx
+ * @returns {{ home: string, dir: string, name: string } | undefined}
+ */
+function resolveProfile(ctx) {
+  const profileContext = ctx.profileContext
+  if (profileContext?.home && profileContext?.dir) {
+    return { home: profileContext.home, dir: profileContext.dir, name: profileContext.name }
+  }
+  const home = process.env.DSH_HOME
+  const dir = process.env.DSH_PROFILE_DIR
+  if (home && dir) {
+    return { home, dir, name: process.env.DSH_PROFILE || path.basename(dir) }
+  }
+  return undefined
+}
+
+/**
+ * A stable per-device label, written into the repository manifest so an
+ * upload can be attributed after the fact.
+ *
+ * @param {string} home
+ * @returns {string}
+ */
+function deviceLabel(home) {
+  const host = os
+    .hostname()
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+  const salt = createHash('sha256').update(`${home}:${os.userInfo().username}`).digest('hex').slice(0, 6)
+  return `${host || 'device'}-${salt}`
+}
+
+/**
+ * Resolve how this profile installs packages: the packaged application's own
+ * manager first, then the `dsh` CLI, then a `pnpm` on PATH.
+ *
+ * @param {any} ctx
+ * @param {{ dir: string, name: string }} profile
+ * @returns {{ command: string, args: string[], env: Record<string, string> } | undefined}
+ */
+function installInvocation(ctx, profile) {
+  const manager = ctx.profileContext?.packageManager
+  if (manager?.command) return { command: manager.command, args: manager.args, env: manager.env ?? {} }
+
+  const installDir = process.env.DSH_INSTALL_DIR
+  const nodeExecutable = process.env.DSH_NODE_EXECUTABLE || process.execPath
+  if (installDir) {
+    return {
+      command: nodeExecutable,
+      args: [path.join(installDir, 'lib', 'bin.js'), 'plugin', '--profile', profile.name, 'install'],
+      env: {},
+    }
+  }
+  return undefined
+}
+
+/**
+ * Same-origin fence for the settings route.
+ *
+ * The Host may be bound to loopback or to a network address, and another local
+ * process can always reach it. Requiring the request's Host header to equal
+ * this server's own origin, plus an Origin header match on state-changing
+ * calls, keeps DNS rebinding and cross-site posts out.
+ *
+ * @param {any} ctx
+ * @param {import('node:http').IncomingMessage} req
+ * @returns {boolean}
+ */
+function trustedRequest(ctx, req) {
+  const origin = (() => {
+    try {
+      return new URL(ctx.webServer.getOrigin())
+    } catch {
+      return undefined
+    }
+  })()
+  if (!origin) return false
+  const host = req.headers.host
+  if (!host) return false
+  // Accept the bound address and its loopback spellings: a browser opened on
+  // localhost must reach the same route as one opened on 127.0.0.1.
+  const allowed = new Set([origin.host, `${origin.hostname}:${origin.port}`])
+  for (const loopback of ['127.0.0.1', 'localhost', '[::1]']) allowed.add(`${loopback}:${origin.port}`)
+  if (!allowed.has(host)) return false
+  const requestOrigin = req.headers.origin
+  if (requestOrigin) {
+    try {
+      if (new URL(requestOrigin).host !== host) return false
+    } catch {
+      return false
+    }
+  }
+  return true
+}

@@ -1,0 +1,6 @@
+# settings-sync bundle layer: one profile-level sync row.
+# Repository URL and branch are normally edited in Settings → Settings sync;
+# they may also be seeded here for an unattended first launch.
+- insert:
+    - id: settings-sync
+      name: dsh-settings-sync

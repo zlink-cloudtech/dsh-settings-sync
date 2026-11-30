@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Settings sync">
+  <g fill="none" stroke-linecap="round" stroke-width="4">
+    <path d="M18 34a14 14 0 0 1 22-11" stroke="#4a7dff"/>
+    <path d="M40 23l7 1-1-7" stroke="#4a7dff" stroke-linejoin="round"/>
+    <path d="M46 30a14 14 0 0 1-22 11" stroke="#9aa4b2"/>
+    <path d="M24 41l-7-1 1 7" stroke="#9aa4b2" stroke-linejoin="round"/>
+  </g>
+  <g fill="none" stroke="#4a7dff" stroke-width="3" stroke-linecap="round">
+    <circle cx="32" cy="32" r="4"/>
+  </g>
+</svg>

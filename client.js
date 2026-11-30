@@ -1,0 +1,555 @@
+/**
+ * Client half of the settings-sync bundle: one Settings page that shows the
+ * repository state and drives upload, download, and apply.
+ *
+ * The page talks to the Host through the plugin's own same-origin route, so it
+ * needs no generated Remote namespace and no dependency on another package.
+ */
+window.__ModuleLoader__.load({
+  id: 'dsh-settings-sync',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+
+    const NAMESPACE = 'settings-sync'
+    const API = '/settings-sync/api'
+
+    const EN = {
+      'Settings sync': 'Settings sync',
+      'Back up and restore this profile through a git repository.': 'Back up and restore this profile through a git repository.',
+      'Repository': 'Repository',
+      'Remote URL': 'Remote URL',
+      'Branch': 'Branch',
+      'Automatic upload': 'Automatic upload',
+      'Upload after this device edits a synced file.': 'Upload after this device edits a synced file.',
+      'Check on startup': 'Check on startup',
+      'Fetch the remote state when the Host starts.': 'Fetch the remote state when the Host starts.',
+      'Quiet period (ms)': 'Quiet period (ms)',
+      'Save': 'Save',
+      'Saved': 'Saved',
+      'Check': 'Check',
+      'Upload': 'Upload',
+      'Download': 'Download',
+      'Download and apply': 'Download and apply',
+      'Status': 'Status',
+      'Remote': 'Remote',
+      'Not configured': 'Not configured',
+      'Configured': 'Configured',
+      'Branch head': 'Branch head',
+      'No commits yet': 'No commits yet',
+      'Pending changes': 'Pending changes',
+      'Nothing pending': 'Nothing pending',
+      'Files': 'Files',
+      'Local changes': 'Local changes',
+      'Remote changes': 'Remote changes',
+      'Apply': 'Apply',
+      'Apply anyway': 'Apply anyway',
+      'Cancel': 'Cancel',
+      'Uploading…': 'Uploading…',
+      'Downloading…': 'Downloading…',
+      'Checking…': 'Checking…',
+      'Saved configuration.': 'Saved configuration.',
+      'Uploaded.': 'Uploaded.',
+      'Nothing to upload.': 'Nothing to upload.',
+      'The repository is already up to date.': 'The repository is already up to date.',
+      'Applied. Restart the Host to load the new configuration.': 'Applied. Restart the Host to load the new configuration.',
+      'This device has unsynced edits to: {files}': 'This device has unsynced edits to: {files}',
+      'Refused to upload: {count} credential-shaped value(s) found.': 'Refused to upload: {count} credential-shaped value(s) found.',
+      'The merge left conflicts in: {files}': 'The merge left conflicts in: {files}',
+      'The sync worktree has uncommitted changes; run an upload first.': 'The sync worktree has uncommitted changes; run an upload first.',
+      'A backup of the replaced files is kept at {path}.': 'A backup of the replaced files is kept at {path}.',
+      'Restart required': 'Restart required',
+      'Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.':
+        'Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.',
+      'Notes': 'Notes',
+      'Conflicts': 'Conflicts',
+      'Findings': 'Findings',
+      'Loading…': 'Loading…',
+      'The settings API is unavailable. Reload the page after the Host finishes starting.':
+        'The settings API is unavailable. Reload the page after the Host finishes starting.',
+      'Ahead {ahead} · behind {behind}': 'Ahead {ahead} · behind {behind}',
+      '{count} file(s) differ from the repository': '{count} file(s) differ from the repository',
+      'The package install failed: {log}': 'The package install failed: {log}',
+      'Packages installed.': 'Packages installed.',
+      'Repository worktree: {path}': 'Repository worktree: {path}',
+      'This page syncs the profile configuration only: package.json, cordis.patch.yml, pnpm-lock.yaml and pnpm-workspace.yaml. Credentials, sessions, logs, and installed packages stay on this device.':
+        'This page syncs the profile configuration only: package.json, cordis.patch.yml, pnpm-lock.yaml and pnpm-workspace.yaml. Credentials, sessions, logs, and installed packages stay on this device.',
+      'remote-only': 'remote only',
+      'local-only': 'local only',
+      modified: 'modified',
+      same: 'same',
+      written: 'written',
+      removed: 'removed',
+    }
+
+    const ZH = {
+      'Settings sync': '配置同步',
+      'Back up and restore this profile through a git repository.': '通过 git 仓库备份与恢复当前 profile 的配置。',
+      'Repository': '仓库',
+      'Remote URL': '远端地址',
+      'Branch': '分支',
+      'Automatic upload': '自动上传',
+      'Upload after this device edits a synced file.': '本机修改同步文件后自动上传。',
+      'Check on startup': '启动时检查',
+      'Fetch the remote state when the Host starts.': 'Host 启动时拉取远端状态。',
+      'Quiet period (ms)': '静默间隔（毫秒）',
+      'Save': '保存',
+      'Saved': '已保存',
+      'Check': '检查',
+      'Upload': '上传',
+      'Download': '下载',
+      'Download and apply': '下载并应用',
+      'Status': '状态',
+      'Remote': '远端',
+      'Not configured': '未配置',
+      'Configured': '已配置',
+      'Branch head': '分支最新提交',
+      'No commits yet': '尚无提交',
+      'Pending changes': '待同步变更',
+      'Nothing pending': '没有待同步内容',
+      'Files': '文件',
+      'Local changes': '本机变更',
+      'Remote changes': '远端变更',
+      'Apply': '应用',
+      'Apply anyway': '仍然应用',
+      'Cancel': '取消',
+      'Uploading…': '正在上传…',
+      'Downloading…': '正在下载…',
+      'Checking…': '正在检查…',
+      'Saved configuration.': '配置已保存。',
+      'Uploaded.': '已上传。',
+      'Nothing to upload.': '没有需要上传的内容。',
+      'The repository is already up to date.': '仓库已是最新。',
+      'Applied. Restart the Host to load the new configuration.': '已应用。重启 Host 后新配置生效。',
+      'This device has unsynced edits to: {files}': '本机有未同步的修改：{files}',
+      'Refused to upload: {count} credential-shaped value(s) found.': '已拒绝上传：发现 {count} 处疑似凭据内容。',
+      'The merge left conflicts in: {files}': '合并存在冲突：{files}',
+      'The sync worktree has uncommitted changes; run an upload first.': '同步工作树有未提交改动，请先上传。',
+      'A backup of the replaced files is kept at {path}.': '被替换文件的备份保存在 {path}。',
+      'Restart required': '需要重启',
+      'Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.':
+        '请重新执行 `dsh {profile}`（或重启桌面应用）以加载下载的配置。',
+      'Notes': '说明',
+      'Conflicts': '冲突',
+      'Findings': '检出项',
+      'Loading…': '加载中…',
+      'The settings API is unavailable. Reload the page after the Host finishes starting.':
+        '设置接口不可用，请等 Host 启动完成后刷新页面。',
+      'Ahead {ahead} · behind {behind}': '领先 {ahead} · 落后 {behind}',
+      '{count} file(s) differ from the repository': '与仓库有 {count} 个文件不同',
+      'The package install failed: {log}': '依赖安装失败：{log}',
+      'Packages installed.': '依赖已安装。',
+      'Repository worktree: {path}': '仓库工作树：{path}',
+      'This page syncs the profile configuration only: package.json, cordis.patch.yml, pnpm-lock.yaml and pnpm-workspace.yaml. Credentials, sessions, logs, and installed packages stay on this device.':
+        '本页只同步 profile 配置：package.json、cordis.patch.yml、pnpm-lock.yaml、pnpm-workspace.yaml。凭据、会话、日志与已安装依赖都留在本机。',
+      'remote-only': '仅远端',
+      'local-only': '仅本机',
+      modified: '已修改',
+      same: '一致',
+      written: '已写入',
+      removed: '已删除',
+    }
+
+    const CSS = `
+.dsh-sync { display: flex; flex-direction: column; gap: 16px; padding: 4px 2px 24px; color: var(--dsw-alias-label-primary); }
+.dsh-sync__card { border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.dsh-sync__title { font-size: 15px; font-weight: 600; margin: 0; }
+.dsh-sync__hint { font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 0; line-height: 1.6; }
+.dsh-sync__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dsh-sync__row--between { justify-content: space-between; }
+.dsh-sync__field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; min-width: 200px; }
+.dsh-sync__label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.dsh-sync__input { height: 30px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 0 10px; font-size: 13px; font-family: inherit; }
+.dsh-sync__switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.dsh-sync__button { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: inherit; font-size: 13px; cursor: pointer; }
+.dsh-sync__button--primary { background: var(--dsw-alias-brand-primary); border-color: transparent; color: #fff; }
+.dsh-sync__button:disabled { opacity: 0.5; cursor: default; }
+.dsh-sync__chip { font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); }
+.dsh-sync__ok { color: var(--dsw-alias-state-success-primary); }
+.dsh-sync__warn { color: var(--dsw-alias-state-warn-primary); }
+.dsh-sync__error { color: var(--dsw-alias-state-error-primary); }
+.dsh-sync__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.dsh-sync__item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.dsh-sync__path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.dsh-sync__details { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.dsh-sync__details pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+`
+
+    return {
+      inject: ['slots', 'locale'],
+      apply(ctx) {
+        try {
+          ctx.locale.register(NAMESPACE, { en: EN, zh: ZH })
+        } catch {
+          // A missing or already-registered dictionary falls back to source text.
+        }
+        const t = ctx.locale.bind(NAMESPACE)
+
+        const format = (key, values) => {
+          const template = t(key)
+          return String(template).replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ''))
+        }
+
+        async function post(method, params) {
+          const response = await fetch(API, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ method, params }),
+            cache: 'no-store',
+          })
+          let payload
+          try {
+            payload = await response.json()
+          } catch {
+            throw new Error(`HTTP ${response.status}`)
+          }
+          if (!response.ok || payload?.ok === false) {
+            throw new Error(payload?.error || payload?.data?.message || `HTTP ${response.status}`)
+          }
+          return payload.data
+        }
+
+        function SyncSection() {
+          const [status, setStatus] = React.useState(null)
+          const [draft, setDraft] = React.useState(null)
+          const [busy, setBusy] = React.useState(null)
+          const [error, setError] = React.useState(null)
+          const [notice, setNotice] = React.useState(null)
+          const [lastPull, setLastPull] = React.useState(null)
+          const [refreshKey, setRefreshKey] = React.useState(0)
+
+          const load = React.useCallback(async () => {
+            try {
+              const next = await post('status', {})
+              setStatus(next)
+              setDraft((current) => current ?? next.config)
+              setError(null)
+            } catch (failure) {
+              setError(failure.message)
+            }
+          }, [])
+
+          React.useEffect(() => {
+            void load()
+          }, [load, refreshKey])
+
+          const act = async (key, run) => {
+            setBusy(key)
+            setError(null)
+            setNotice(null)
+            try {
+              const result = await run()
+              setNotice(result)
+              setRefreshKey((key) => key + 1)
+            } catch (failure) {
+              setError(failure.message)
+            } finally {
+              setBusy(null)
+            }
+          }
+
+          const saveConfig = () =>
+            act('save', async () => {
+              await post('saveConfig', draft)
+              return { message: t('Saved configuration.') }
+            })
+
+          const check = () =>
+            act('check', async () => {
+              const result = await post('pull', { dryRun: true })
+              const pending = result.diff ?? []
+              return {
+                message: pending.length > 0 ? format(t('Ahead {ahead} · behind {behind}'), { ahead: pending.length, behind: 0 }) : t('The repository is already up to date.'),
+                diff: pending,
+                notes: result.notes,
+                conflicts: result.conflicts,
+              }
+            })
+
+          const upload = () =>
+            act('upload', async () => {
+              const result = await post('push', {})
+              if (result.blocked === 'secrets') {
+                return {
+                  tone: 'error',
+                  message: format(t('Refused to upload: {count} credential-shaped value(s) found.'), { count: result.findings?.length ?? 0 }),
+                  findings: result.findings ?? [],
+                }
+              }
+              return {
+                tone: result.ok ? 'ok' : 'error',
+                message: result.ok ? (result.committed ? t('Uploaded.') : t('Nothing to upload.')) : String(result.message ?? ''),
+                notes: result.notes,
+                conflicts: result.conflicts,
+              }
+            })
+
+          const download = (force) =>
+            act('download', async () => {
+              const result = await post('pull', { force: force === true })
+              setLastPull(result)
+              if (result.blocked === 'drift') {
+                return {
+                  tone: 'warn',
+                  message: format(t('This device has unsynced edits to: {files}'), { files: (result.drift ?? []).map((row) => row.file).join(', ') }),
+                  needsForce: true,
+                }
+              }
+              if (result.blocked === 'conflicts') {
+                return {
+                  tone: 'error',
+                  message: format(t('The merge left conflicts in: {files}'), { files: (result.conflicts ?? []).join(', ') }),
+                  conflicts: result.conflicts,
+                }
+              }
+              if (result.blocked === 'dirty') {
+                return { tone: 'error', message: t('The sync worktree has uncommitted changes; run an upload first.') }
+              }
+              if (!result.ok) return { tone: 'error', message: String(result.message ?? '') }
+              if (!result.applied?.length) return { tone: 'ok', message: t('The repository is already up to date.') }
+              return {
+                tone: 'ok',
+                message: t('Applied. Restart the Host to load the new configuration.'),
+                applied: result.applied,
+                backupDir: result.backupDir,
+                install: result.install,
+                restartRequired: result.restartRequired,
+              }
+            })
+
+          const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, debounceMs: 5000 }
+          const pending = (status?.diff ?? []).filter((row) => row.status !== 'same')
+
+          return h(
+            'div',
+            { className: 'dsh-sync' },
+            h('style', { key: 'css' }, CSS),
+            h(
+              'section',
+              { className: 'dsh-sync__card' },
+              h('h3', { className: 'dsh-sync__title' }, t('Settings sync')),
+              h('p', { className: 'dsh-sync__hint' }, t('Back up and restore this profile through a git repository.')),
+              h('p', { className: 'dsh-sync__hint' }, t('This page syncs the profile configuration only: package.json, cordis.patch.yml, pnpm-lock.yaml and pnpm-workspace.yaml. Credentials, sessions, logs, and installed packages stay on this device.')),
+            ),
+            h(
+              'section',
+              { className: 'dsh-sync__card' },
+              h('div', { className: 'dsh-sync__row dsh-sync__row--between' }, h('strong', null, t('Repository'))),
+              h(
+                'div',
+                { className: 'dsh-sync__row' },
+                h(
+                  'label',
+                  { className: 'dsh-sync__field' },
+                  h('span', { className: 'dsh-sync__label' }, t('Remote URL')),
+                  h('input', {
+                    className: 'dsh-sync__input',
+                    value: String(config.repoUrl ?? ''),
+                    placeholder: 'git@github.com:me/dsh-config.git',
+                    spellCheck: false,
+                    onChange: (event) => setDraft({ ...config, repoUrl: event.target.value }),
+                  }),
+                ),
+                h(
+                  'label',
+                  { className: 'dsh-sync__field' },
+                  h('span', { className: 'dsh-sync__label' }, t('Branch')),
+                  h('input', {
+                    className: 'dsh-sync__input',
+                    value: String(config.branch ?? 'main'),
+                    spellCheck: false,
+                    onChange: (event) => setDraft({ ...config, branch: event.target.value }),
+                  }),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'dsh-sync__row' },
+                h(
+                  'label',
+                  { className: 'dsh-sync__switch' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: config.autoPush === true,
+                    onChange: (event) => setDraft({ ...config, autoPush: event.target.checked }),
+                  }),
+                  t('Automatic upload'),
+                ),
+                h(
+                  'label',
+                  { className: 'dsh-sync__switch' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: config.autoPull !== false,
+                    onChange: (event) => setDraft({ ...config, autoPull: event.target.checked }),
+                  }),
+                  t('Check on startup'),
+                ),
+                h(
+                  'label',
+                  { className: 'dsh-sync__switch' },
+                  t('Quiet period (ms)'),
+                  h('input', {
+                    className: 'dsh-sync__input',
+                    style: { width: 88 },
+                    type: 'number',
+                    min: 1000,
+                    step: 1000,
+                    value: Number(config.debounceMs ?? 5000),
+                    onChange: (event) => setDraft({ ...config, debounceMs: Number(event.target.value) }),
+                  }),
+                ),
+                h(
+                  'button',
+                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null, onClick: saveConfig },
+                  t('Save'),
+                ),
+              ),
+              h('p', { className: 'dsh-sync__hint' }, t('Upload after this device edits a synced file.')),
+              status?.repoDir ? h('p', { className: 'dsh-sync__hint dsh-sync__path' }, format(t('Repository worktree: {path}'), { path: status.repoDir })) : null,
+            ),
+            h(
+              'section',
+              { className: 'dsh-sync__card' },
+              h(
+                'div',
+                { className: 'dsh-sync__row dsh-sync__row--between' },
+                h('strong', null, t('Status')),
+                h(
+                  'span',
+                  { className: 'dsh-sync__chip' },
+                  status?.remote ? t('Configured') : t('Not configured'),
+                ),
+              ),
+              status === null
+                ? h('p', { className: 'dsh-sync__hint' }, busy === null && error ? t('The settings API is unavailable. Reload the page after the Host finishes starting.') : t('Loading…'))
+                : h(
+                    'div',
+                    null,
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row dsh-sync__row--between' },
+                      h('span', { className: 'dsh-sync__hint' }, t('Branch head')),
+                      h('span', { className: 'dsh-sync__path' }, status.head || t('No commits yet')),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row dsh-sync__row--between' },
+                      h('span', { className: 'dsh-sync__hint' }, t('Pending changes')),
+                      h(
+                        'span',
+                        { className: 'dsh-sync__hint' },
+                        pending.length === 0
+                          ? t('Nothing pending')
+                          : `${format(t('{count} file(s) differ from the repository'), { count: pending.length })}`
+                            + (status.remote ? ` · ${format(t('Ahead {ahead} · behind {behind}'), { ahead: status.ahead ?? 0, behind: status.behind ?? 0 })}` : ''),
+                      ),
+                    ),
+                    pending.length > 0
+                      ? h(
+                          'ul',
+                          { className: 'dsh-sync__list', style: { marginTop: 10 } },
+                          pending.map((row) =>
+                            h(
+                              'li',
+                              { className: 'dsh-sync__item', key: row.file },
+                              h('span', { className: 'dsh-sync__path' }, row.file),
+                              h('span', { className: 'dsh-sync__chip' }, t(row.status)),
+                            ),
+                          ),
+                        )
+                      : null,
+                  ),
+              h(
+                'div',
+                { className: 'dsh-sync__row' },
+                h(
+                  'button',
+                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null, onClick: check },
+                  busy === 'check' ? t('Checking…') : t('Check'),
+                ),
+                h(
+                  'button',
+                  { className: 'dsh-sync__button', type: 'button', disabled: busy !== null, onClick: upload },
+                  busy === 'upload' ? t('Uploading…') : t('Upload'),
+                ),
+                h(
+                  'button',
+                  { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null, onClick: () => download(false) },
+                  busy === 'download' ? t('Downloading…') : t('Download and apply'),
+                ),
+              ),
+              notice
+                ? h(
+                    'div',
+                    { className: `dsh-sync__hint dsh-sync__${notice.tone === 'ok' ? 'ok' : notice.tone === 'warn' ? 'warn' : 'error'}` },
+                    h('div', null, notice.message),
+                    notice.needsForce
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__row', style: { marginTop: 8 } },
+                          h(
+                            'button',
+                            { className: 'dsh-sync__button', type: 'button', disabled: busy !== null, onClick: () => download(true) },
+                            t('Apply anyway'),
+                          ),
+                        )
+                      : null,
+                    notice.restartRequired
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__hint', style: { marginTop: 8 } },
+                          h('strong', null, `${t('Restart required')}: `),
+                          format(t('Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.'), {
+                            profile: status?.profile ?? 'web',
+                          }),
+                        )
+                      : null,
+                    notice.backupDir
+                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('A backup of the replaced files is kept at {path}.'), { path: notice.backupDir }))
+                      : null,
+                    notice.install
+                      ? h(
+                          'div',
+                          { className: `dsh-sync__hint ${notice.install.ok ? 'dsh-sync__ok' : 'dsh-sync__error'}`, style: { marginTop: 6 } },
+                          notice.install.ok
+                            ? t('Packages installed.')
+                            : format(t('The package install failed: {log}'), { log: String(notice.install.log ?? '').slice(-400) }),
+                        )
+                      : null,
+                    notice.notes?.length
+                      ? h('details', { className: 'dsh-sync__details', style: { marginTop: 8 } }, h('summary', null, t('Notes')), h('pre', null, notice.notes.join('\n')))
+                      : null,
+                    notice.conflicts?.length
+                      ? h('details', { className: 'dsh-sync__details', style: { marginTop: 8 } }, h('summary', null, t('Conflicts')), h('pre', null, notice.conflicts.join('\n')))
+                      : null,
+                    notice.findings?.length
+                      ? h(
+                          'details',
+                          { className: 'dsh-sync__details', style: { marginTop: 8 } },
+                          h('summary', null, t('Findings')),
+                          h('pre', null, notice.findings.map((finding) => `${finding.path}:${finding.line} ${finding.kind} ${finding.preview}`).join('\n')),
+                        )
+                      : null,
+                  )
+                : null,
+              error ? h('div', { className: 'dsh-sync__hint dsh-sync__error' }, error) : null,
+            ),
+          )
+        }
+
+        ctx.slots.inject('settings.section', () =>
+          ctx.slots.register(
+            {
+              name: 'settings.section',
+              id: 'settings-sync',
+              order: 85,
+              label: () => t('Settings sync'),
+            },
+            SyncSection,
+          ),
+        )
+      },
+    }
+  },
+})

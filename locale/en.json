@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Settings sync",
+    "description": "Keeps one profile's configuration in a git repository so several devices can upload and download it.",
+    "detail": "docs/DETAIL.md"
+  }
+}
