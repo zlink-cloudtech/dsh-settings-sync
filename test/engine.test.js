@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -47,6 +47,16 @@ async function makeDevice(root, name, seed = {}) {
   for (const [file, content] of Object.entries(files)) await writeFile(path.join(profileDir, file), content, 'utf8')
   const engine = createEngine({ home, profileName: 'web', profileDir, deviceId: name })
   return { home, profileDir, engine, files }
+}
+
+/** Whether a path exists, for restore assertions. */
+async function pathExists(target) {
+  try {
+    await stat(target)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** @param {string} root */
@@ -242,7 +252,7 @@ test('a download from an empty repository refuses instead of clearing the profil
   }
 })
 
-test('a file the repository does not carry is kept, never deleted', async () => {
+test('a download removes a file the snapshot does not carry', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
   const remote = await makeRemote(root)
   const deviceA = await makeDevice(root, 'device-a')
@@ -255,10 +265,199 @@ test('a file the repository does not carry is kept, never deleted', async () => 
   execFileSync('git', ['-C', repoDir, 'commit', '-q', '-m', 'drop the workspace file'])
   execFileSync('git', ['-C', repoDir, 'push', '-q', 'origin', 'main'])
 
+  const preview = await deviceB.engine.pull({ dryRun: true })
+  assert.deepEqual(preview.removed, ['pnpm-workspace.yaml'], 'the preview names the file it would delete')
+  assert.equal(preview.pending.find((row) => row.file === 'pnpm-workspace.yaml').operation, 'delete')
+
   const download = await deviceB.engine.pull({})
   assert.equal(download.ok, true, download.message)
-  assert.deepEqual(download.keptLocal, ['pnpm-workspace.yaml'])
-  const kept = await readFile(path.join(deviceB.profileDir, 'pnpm-workspace.yaml'), 'utf8')
-  assert.match(kept, /packages:/, 'the local copy stays in place')
+  assert.deepEqual(download.removed, ['pnpm-workspace.yaml'])
+  await assert.rejects(readFile(path.join(deviceB.profileDir, 'pnpm-workspace.yaml'), 'utf8'), /ENOENT/,
+    'the profile mirrors the snapshot instead of mixing two configurations')
   assert.match(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), /agent-default-model/)
+  assert.equal(download.restartRequired, true)
+
+  // pnpm regenerates the removed workspace file from the snapshot on install.
+  assert.equal(await pathExists(path.join(download.backupDir, 'pnpm-workspace.yaml')), true,
+    'the removed file is in the backup')
+})
+
+test('the backup point is written before the profile changes', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  const deviceB = await makeDevice(root, 'device-b', { patch: '# device b\n', deps: {}, bundles: [] })
+  for (const device of [deviceA, deviceB]) await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+
+  const download = await deviceB.engine.pull({})
+  assert.equal(download.ok, true, download.message)
+  assert.match(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), /agent-default-model/)
+  assert.match(await readFile(path.join(download.backupDir, 'cordis.patch.yml'), 'utf8'), /device b/,
+    'the backup holds the pre-download bytes, not the applied ones')
+  const state = JSON.parse(await readFile(path.join(deviceB.home, 'settings-sync', 'state.json'), 'utf8'))
+  assert.equal(state.rollbackPoints.length, 1)
+  assert.equal(state.rollbackPoints[0].dir, download.backupDir)
+})
+
+test('rollback restores the profile exactly as the download found it', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+
+  // The repository drops a file and rewrites another; this device has both.
+  const repoDir = path.join(deviceA.home, 'settings-sync', 'repo')
+  execFileSync('git', ['-C', repoDir, 'rm', '-q', 'profiles/web/pnpm-workspace.yaml'])
+  execFileSync('git', ['-C', repoDir, 'commit', '-q', '-m', 'drop the workspace file'])
+  execFileSync('git', ['-C', repoDir, 'push', '-q', 'origin', 'main'])
+
+  const deviceB = await makeDevice(root, 'device-b', { patch: '# before the download\n', deps: {}, bundles: [] })
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  const before = {
+    'cordis.patch.yml': await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'),
+    'pnpm-workspace.yaml': await readFile(path.join(deviceB.profileDir, 'pnpm-workspace.yaml'), 'utf8'),
+  }
+
+  const download = await deviceB.engine.pull({})
+  assert.equal(download.ok, true, download.message)
+  assert.deepEqual(download.removed, ['pnpm-workspace.yaml'])
+  assert.match(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), /agent-default-model/)
+
+  const undo = await deviceB.engine.rollback({})
+  assert.equal(undo.ok, true, undo.message)
+  assert.deepEqual(undo.restored.sort(), ['cordis.patch.yml', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'].sort())
+  assert.equal(undo.redirected, undefined)
+  for (const [file, content] of Object.entries(before)) {
+    assert.equal(await readFile(path.join(deviceB.profileDir, file), 'utf8'), content, `${file} is back to its old bytes`)
+  }
+  assert.equal(undo.restartRequired, true)
+
+  const again = await deviceB.engine.rollback({})
+  assert.equal(again.ok, false)
+  assert.equal(again.blocked, 'nothing-to-roll-back', 'a consumed point cannot be replayed')
+})
+
+test('rollback deletes the files the download created', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+
+  const deviceB = await makeDevice(root, 'device-b')
+  // Start from a profile that has no lockfile at all, so the download creates one.
+  execFileSync('rm', ['-f', path.join(deviceB.profileDir, 'pnpm-lock.yaml')])
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  const download = await deviceB.engine.pull({})
+  assert.equal(download.ok, true, download.message)
+  assert.equal(await pathExists(path.join(deviceB.profileDir, 'pnpm-lock.yaml')), true)
+
+  const undo = await deviceB.engine.rollback({})
+  assert.equal(undo.ok, true, undo.message)
+  assert.deepEqual(undo.removed, ['pnpm-lock.yaml'])
+  assert.equal(await pathExists(path.join(deviceB.profileDir, 'pnpm-lock.yaml')), false,
+    'a file the download created does not survive the rollback')
+  assert.match(await readFile(path.join(deviceB.profileDir, 'package.json'), 'utf8'), /dsh-context/,
+    'a file the download overwrote comes back')
+})
+
+test('rollback surfaces install work when package files move back', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+
+  const deviceB = await makeDevice(root, 'device-b', { deps: { 'dsh-context': '0.1.0' }, bundles: [] })
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceB.engine.pull({})
+  let installs = 0
+  const undo = await deviceB.engine.rollback({ installRunner: async () => { installs += 1; return { ok: true } } })
+  assert.equal(undo.ok, true, undo.message)
+  assert.equal(installs, 1)
+  const deps = JSON.parse(await readFile(path.join(deviceB.profileDir, 'package.json'), 'utf8')).dependencies
+  assert.equal(deps['dsh-context'], '0.1.0')
+})
+
+test('deleting an edited local file still asks first, and nothing else is touched', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  const deviceB = await makeDevice(root, 'device-b')
+  for (const device of [deviceA, deviceB]) await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+  await deviceB.engine.pull({})
+
+  // The credentials file is outside the allowlist: no download may ever touch it.
+  await writeFile(path.join(deviceB.profileDir, '.credentials.yaml'), 'token: local-only\n', 'utf8')
+
+  // B edits the workspace file, then A drops it from the repository.
+  await writeFile(path.join(deviceB.profileDir, 'pnpm-workspace.yaml'), 'packages:\n  - .\nallowBuilds:\n  ssh2: true\n', 'utf8')
+  const repoDir = path.join(deviceA.home, 'settings-sync', 'repo')
+  execFileSync('git', ['-C', repoDir, 'rm', '-q', 'profiles/web/pnpm-workspace.yaml'])
+  execFileSync('git', ['-C', repoDir, 'commit', '-q', '-m', 'drop the workspace file'])
+  execFileSync('git', ['-C', repoDir, 'push', '-q', 'origin', 'main'])
+
+  const blocked = await deviceB.engine.pull({})
+  assert.equal(blocked.ok, false)
+  assert.equal(blocked.blocked, 'drift', 'removing an edited file is destructive, so it asks first')
+  assert.deepEqual(blocked.removed, ['pnpm-workspace.yaml'])
+  assert.match(await readFile(path.join(deviceB.profileDir, 'pnpm-workspace.yaml'), 'utf8'), /ssh2/,
+    'the blocked download left the edited file in place')
+
+  const forced = await deviceB.engine.pull({ force: true })
+  assert.equal(forced.ok, true, forced.message)
+  assert.deepEqual(forced.removed, ['pnpm-workspace.yaml'])
+  assert.equal(await pathExists(path.join(deviceB.profileDir, 'pnpm-workspace.yaml')), false)
+  assert.equal(await readFile(path.join(deviceB.profileDir, '.credentials.yaml'), 'utf8'), 'token: local-only\n',
+    'a file outside the allowlist is never written or removed')
+})
+
+test('a lockfile rewritten by an install does not block the next download', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  const deviceB = await makeDevice(root, 'device-b')
+  for (const device of [deviceA, deviceB]) await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+  await deviceB.engine.pull({})
+
+  // An install legitimately rewrites the lockfile; that is not unsynced work.
+  await writeFile(
+    path.join(deviceB.profileDir, 'pnpm-lock.yaml'),
+    'lockfileVersion: 9\nimporters:\n  .: {}\npackages: {}\n',
+    'utf8',
+  )
+  await writeFile(path.join(deviceA.profileDir, 'cordis.patch.yml'), `${PATCH_A}- id: extra-row\n  config:\n    enabled: true\n`, 'utf8')
+  await deviceA.engine.push()
+
+  const download = await deviceB.engine.pull({})
+  assert.equal(download.ok, true, download.message)
+  assert.deepEqual(download.drift, [], 'the regenerated lockfile is an artifact, not a local edit')
+  assert.match(await readFile(path.join(deviceB.profileDir, 'cordis.patch.yml'), 'utf8'), /extra-row/)
+})
+
+test('a deletion never triggers the install that would recreate the file', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'settings-sync-'))
+  const remote = await makeRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  await deviceA.engine.push()
+  const repoDir = path.join(deviceA.home, 'settings-sync', 'repo')
+  execFileSync('git', ['-C', repoDir, 'rm', '-q', 'profiles/web/pnpm-workspace.yaml'])
+  execFileSync('git', ['-C', repoDir, 'commit', '-q', '-m', 'drop the workspace file'])
+  execFileSync('git', ['-C', repoDir, 'push', '-q', 'origin', 'main'])
+
+  const deviceB = await makeDevice(root, 'device-b')
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  let installs = 0
+  const download = await deviceB.engine.pull({
+    installRunner: async () => { installs += 1; return { ok: true } },
+  })
+  assert.equal(download.ok, true, download.message)
+  assert.deepEqual(download.removed, ['pnpm-workspace.yaml'])
+  assert.equal(installs, 0, 'an install here would bring the removed file back')
+  assert.equal(await pathExists(path.join(deviceB.profileDir, 'pnpm-workspace.yaml')), false)
 })

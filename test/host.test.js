@@ -177,6 +177,21 @@ test('upload then download moves configuration between two devices through the r
   assert.equal(await readFile(path.join(profileB.dir, 'cordis.patch.yml'), 'utf8'), PATCH)
   assert.ok(download.body.data.backupDir, 'a backup directory is recorded')
 
+  // The rollback point the download recorded is reachable through the same route.
+  const statusB = await call(b, { method: 'status' })
+  assert.equal(statusB.body.data.rollback.dir, download.body.data.backupDir)
+  const beforePatch = await readFile(path.join(profileB.dir, 'cordis.patch.yml'), 'utf8')
+  const undo = await call(b, { method: 'rollback' })
+  assert.equal(undo.body.data.ok, true, JSON.stringify(undo.body.data))
+  assert.equal(undo.body.data.restartRequired, true)
+  assert.equal(await readFile(path.join(profileB.dir, 'cordis.patch.yml'), 'utf8'), '[]\n')
+  assert.notEqual(await readFile(path.join(profileB.dir, 'cordis.patch.yml'), 'utf8'), beforePatch)
+  const replay = await call(b, { method: 'rollback' })
+  assert.equal(replay.body.ok, false)
+  assert.equal(replay.body.data.blocked, 'nothing-to-roll-back')
+  // Re-download for the credential check below, which needs B back in sync.
+  await call(b, { method: 'pull', params: { force: true } })
+
   // A credential-shaped edit cannot be uploaded through the route.
   await writeFile(
     path.join(profileA.dir, 'cordis.patch.yml'),

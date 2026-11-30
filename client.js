@@ -54,7 +54,23 @@ window.__ModuleLoader__.load({
       'The repository is already up to date.': 'The repository is already up to date.',
       'Configure a remote URL first.': 'Configure a remote URL first.',
       'The repository holds no configuration snapshot yet. Upload from one device first.': 'The repository holds no configuration snapshot yet. Upload from one device first.',
-      'Kept these local files untouched: {files}': 'Kept these local files untouched: {files}',
+      'will write': 'will write',
+      'will delete': 'will delete',
+      'Rollback point: {at}': 'Rollback point: {at}',
+      '{count} will be deleted': '{count} will be deleted',
+      'Roll back': 'Roll back',
+      'Rolling back…': 'Rolling back…',
+      'Rollback point': 'Rollback point',
+      'No rollback point': 'No rollback point',
+      'A backup taken before the download is kept at {path}.': 'A backup taken before the download is kept at {path}.',
+      'Rolled back to the configuration from {at}.': 'Rolled back to the configuration from {at}.',
+      'Restored: {files}': 'Restored: {files}',
+      'Deleted again: {files}': 'Deleted again: {files}',
+      'Nothing to roll back yet. Apply a download first.': 'Nothing to roll back yet. Apply a download first.',
+      '{count} earlier rollback point(s) remain available.': '{count} earlier rollback point(s) remain available.',
+      'The backup for this rollback point is missing; restore it by hand from the path below.': 'The backup for this rollback point is missing; restore it by hand from the path below.',
+      'The download removed these files, which the repository does not carry: {files}': 'The download removed these files, which the repository does not carry: {files}',
+      'The download deleted this file, which the repository does not carry: {files}': 'The download deleted this file, which the repository does not carry: {files}',
       'Applied. Restart the Host to load the new configuration.': 'Applied. Restart the Host to load the new configuration.',
       'This device has unsynced edits to: {files}': 'This device has unsynced edits to: {files}',
       'Refused to upload: {count} credential-shaped value(s) found.': 'Refused to upload: {count} credential-shaped value(s) found.',
@@ -125,7 +141,23 @@ window.__ModuleLoader__.load({
       'The repository is already up to date.': '仓库已是最新。',
       'Configure a remote URL first.': '请先填写远端地址。',
       'The repository holds no configuration snapshot yet. Upload from one device first.': '仓库还没有任何配置快照，请先从一台设备上传。',
-      'Kept these local files untouched: {files}': '以下本机文件未做改动：{files}',
+      'will write': '将写入',
+      'will delete': '将删除',
+      'Rollback point: {at}': '回滚点：{at}',
+      '{count} will be deleted': '{count} 个将被删除',
+      'Roll back': '回滚',
+      'Rolling back…': '正在回滚…',
+      'Rollback point': '回滚点',
+      'No rollback point': '没有回滚点',
+      'A backup taken before the download is kept at {path}.': '应用前的备份保存在 {path}。',
+      'Rolled back to the configuration from {at}.': '已回滚到 {at} 的配置。',
+      'Restored: {files}': '已恢复：{files}',
+      'Deleted again: {files}': '已再次删除：{files}',
+      'Nothing to roll back yet. Apply a download first.': '还没有可回滚的内容，请先执行一次下载并应用。',
+      '{count} earlier rollback point(s) remain available.': '还有 {count} 个更早的回滚点可用。',
+      'The backup for this rollback point is missing; restore it by hand from the path below.': '这个回滚点的备份已丢失，请按下方的路径手工恢复。',
+      'The download removed these files, which the repository does not carry: {files}': '下载同时删除了仓库没有的文件：{files}',
+      'The download deleted this file, which the repository does not carry: {files}': '下载同时删除了仓库没有的文件：{files}',
       'Applied. Restart the Host to load the new configuration.': '已应用。重启 Host 后新配置生效。',
       'This device has unsynced edits to: {files}': '本机有未同步的修改：{files}',
       'Refused to upload: {count} credential-shaped value(s) found.': '已拒绝上传：发现 {count} 处疑似凭据内容。',
@@ -201,6 +233,16 @@ window.__ModuleLoader__.load({
           return String(template).replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ''))
         }
 
+        /** Local, human-readable stamp for a recorded instant. */
+        const formatTime = (iso) => {
+          if (!iso) return '—'
+          try {
+            return new Date(iso).toLocaleString()
+          } catch {
+            return String(iso)
+          }
+        }
+
         async function post(method, params) {
           const response = await fetch(API, {
             method: 'POST',
@@ -270,7 +312,9 @@ window.__ModuleLoader__.load({
               const result = await post('pull', { dryRun: true })
               const pending = result.diff ?? []
               return {
-                message: pending.length > 0 ? format(t('Ahead {ahead} · behind {behind}'), { ahead: pending.length, behind: 0 }) : t('The repository is already up to date.'),
+                message: pending.length > 0
+                  ? format(t('{count} file(s) differ from the repository'), { count: pending.length })
+                  : t('The repository is already up to date.'),
                 diff: pending,
                 notes: result.notes,
                 conflicts: result.conflicts,
@@ -320,12 +364,41 @@ window.__ModuleLoader__.load({
                 return { tone: 'error', message: t('The sync worktree has uncommitted changes; run an upload first.') }
               }
               if (!result.ok) return { tone: 'error', message: String(result.message ?? '') }
-              if (!result.applied?.length) return { tone: 'ok', message: t('The repository is already up to date.') }
+              if (!result.applied?.length && !result.removed?.length) {
+                return { tone: 'ok', message: t('The repository is already up to date.') }
+              }
               return {
                 tone: 'ok',
                 message: t('Applied. Restart the Host to load the new configuration.'),
                 applied: result.applied,
-                keptLocal: result.keptLocal,
+                removed: result.removed,
+                backupDir: result.backupDir,
+                rollbackPoint: result.rollbackPoint,
+                install: result.install,
+                restartRequired: result.restartRequired,
+              }
+            })
+
+          const rollback = () =>
+            act('rollback', async () => {
+              const result = await post('rollback', {})
+              if (result.blocked === 'nothing-to-roll-back') {
+                return { tone: 'warn', message: t('Nothing to roll back yet. Apply a download first.') }
+              }
+              if (result.blocked === 'backup-missing') {
+                return {
+                  tone: 'error',
+                  message: t('The backup for this rollback point is missing; restore it by hand from the path below.'),
+                  backupDir: result.backupDir,
+                }
+              }
+              if (!result.ok) return { tone: 'error', message: String(result.message ?? '') }
+              return {
+                tone: 'ok',
+                message: format(t('Rolled back to the configuration from {at}.'), { at: formatTime(result.rollbackPoint?.createdAt) }),
+                restored: result.restored,
+                removedAgain: result.removed,
+                remaining: result.remaining,
                 backupDir: result.backupDir,
                 install: result.install,
                 restartRequired: result.restartRequired,
@@ -460,9 +533,20 @@ window.__ModuleLoader__.load({
                           : pending.length === 0
                           ? t('Nothing pending')
                           : `${format(t('{count} file(s) differ from the repository'), { count: pending.length })}`
+                            + (pending.filter((row) => row.status === 'local-only').length > 0
+                              ? ` · ${format(t('{count} will be deleted'), { count: pending.filter((row) => row.status === 'local-only').length })}`
+                              : '')
                             + (status.remote ? ` · ${format(t('Ahead {ahead} · behind {behind}'), { ahead: status.ahead ?? 0, behind: status.behind ?? 0 })}` : ''),
                       ),
                     ),
+                    status.rollback
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__row dsh-sync__row--between' },
+                          h('span', { className: 'dsh-sync__hint' }, t('Rollback point')),
+                          h('span', { className: 'dsh-sync__path' }, formatTime(status.rollback.createdAt)),
+                        )
+                      : null,
                     configured && pending.length > 0
                       ? h(
                           'ul',
@@ -472,7 +556,7 @@ window.__ModuleLoader__.load({
                               'li',
                               { className: 'dsh-sync__item', key: row.file },
                               h('span', { className: 'dsh-sync__path' }, row.file),
-                              h('span', { className: 'dsh-sync__chip' }, t(row.status)),
+                              h('span', { className: 'dsh-sync__chip' }, t(row.status === 'local-only' ? 'will delete' : 'will write')),
                             ),
                           ),
                         )
@@ -495,6 +579,28 @@ window.__ModuleLoader__.load({
                   'button',
                   { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null || !configured, onClick: () => download(false) },
                   busy === 'download' ? t('Downloading…') : t('Download and apply'),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'dsh-sync__row' },
+                h(
+                  'button',
+                  {
+                    className: 'dsh-sync__button dsh-sync__button--secondary',
+                    type: 'button',
+                    disabled: busy !== null || status?.rollback === undefined,
+                    title: status?.rollback ? format(t('Rollback point: {at}'), { at: formatTime(status.rollback.createdAt) }) : t('No rollback point'),
+                    onClick: rollback,
+                  },
+                  busy === 'rollback' ? t('Rolling back…') : t('Roll back'),
+                ),
+                h(
+                  'span',
+                  { className: 'dsh-sync__hint' },
+                  status?.rollback
+                    ? format(t('A backup taken before the download is kept at {path}.'), { path: status.rollback.dir })
+                    : t('No rollback point'),
                 ),
               ),
               notice
@@ -524,10 +630,25 @@ window.__ModuleLoader__.load({
                         )
                       : null,
                     notice.backupDir
-                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('A backup of the replaced files is kept at {path}.'), { path: notice.backupDir }))
+                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('A backup taken before the download is kept at {path}.'), { path: notice.backupDir }))
                       : null,
-                    notice.keptLocal?.length
-                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('Kept these local files untouched: {files}'), { files: notice.keptLocal.join(', ') }))
+                    notice.removed?.length
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__hint', style: { marginTop: 6 } },
+                          format(
+                            notice.removed.length === 1
+                              ? t('The download deleted this file, which the repository does not carry: {files}')
+                              : t('The download removed these files, which the repository does not carry: {files}'),
+                            { files: notice.removed.join(', ') },
+                          ),
+                        )
+                      : null,
+                    notice.restored?.length
+                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('Restored: {files}'), { files: notice.restored.join(', ') }))
+                      : null,
+                    notice.removedAgain?.length
+                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('Deleted again: {files}'), { files: notice.removedAgain.join(', ') }))
                       : null,
                     notice.install
                       ? h(
@@ -537,6 +658,9 @@ window.__ModuleLoader__.load({
                             ? t('Packages installed.')
                             : format(t('The package install failed: {log}'), { log: String(notice.install.log ?? '').slice(-400) }),
                         )
+                      : null,
+                    notice.remaining > 0
+                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('{count} earlier rollback point(s) remain available.'), { count: notice.remaining }))
                       : null,
                     notice.notes?.length
                       ? h('details', { className: 'dsh-sync__details', style: { marginTop: 8 } }, h('summary', null, t('Notes')), h('pre', null, notice.notes.join('\n')))

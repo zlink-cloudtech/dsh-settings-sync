@@ -85,7 +85,7 @@ export function apply(ctx, rowConfig = {}) {
   }
 
   /**
-   * @param {'status' | 'saveConfig' | 'push' | 'pull'} action
+   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback'} action
    * @param {Record<string, any>} params
    */
   async function dispatch(action, params) {
@@ -119,6 +119,8 @@ export function apply(ctx, rowConfig = {}) {
             installRunner: installProfile,
           }),
         )
+      case 'rollback':
+        return await serial(() => engine.rollback({ installRunner: installProfile }))
       default:
         throw new Error(`unknown method "${String(action)}"`)
     }

@@ -175,6 +175,20 @@ check "confirming applies anyway" '[ "$(field "$FORCED" data.ok)" = "true" ]'
 check "the replaced file is recoverable from the backup" 'grep -q "cpu-features" "$(field "$FORCED" data.backupDir)/pnpm-workspace.yaml" 2>/dev/null'
 check "the applied file carries the remote value" 'grep -q "ssh2" "$LAB/home-b/profiles/web/pnpm-workspace.yaml"'
 
+# A download mirrors the snapshot: a file the remote dropped is deleted locally,
+# and the rollback point taken before that delete can put it back.
+git -C "$LAB/home-a/settings-sync/repo" rm -q profiles/web/pnpm-workspace.yaml
+git -C "$LAB/home-a/settings-sync/repo" commit -q -m "drop the workspace file"
+git -C "$LAB/home-a/settings-sync/repo" push -q origin main
+MIRROR=$(api "$PORT_B" pull '{}')
+check "a download reports the file it deletes" '[ "$(field "$MIRROR" data.removed.0)" = "pnpm-workspace.yaml" ]'
+check "the dropped file is gone from device B" '[ ! -e "$LAB/home-b/profiles/web/pnpm-workspace.yaml" ]'
+check "the deleted file is recoverable from the backup" 'grep -q "ssh2" "$(field "$MIRROR" data.backupDir)/pnpm-workspace.yaml"'
+check "device B reports a rollback point" '[ -n "$(field "$(api "$PORT_B" status '{}')" data.rollback.createdAt)" ]'
+UNDO=$(api "$PORT_B" rollback '{}')
+check "rollback restores the deleted file" '[ "$(field "$UNDO" data.ok)" = "true" ] && grep -q "ssh2" "$LAB/home-b/profiles/web/pnpm-workspace.yaml"'
+check "the used rollback point is dropped" '[ "$(field "$(api "$PORT_B" status '{}')" data.rollback.dir)" != "$(field "$MIRROR" data.backupDir)" ]'
+
 # ---------------------------------------------------------------- teardown
 say "result"
 printf '  passed: %s   failed: %s\n' "$PASS" "$FAIL"

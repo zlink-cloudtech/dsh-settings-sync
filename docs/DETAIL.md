@@ -28,9 +28,13 @@ An upload is also refused when the staged content looks like a credential (a lit
 
 **Upload** writes this device's edited files into the repository. A file this device never touched keeps whatever the remote merged in, so an older copy cannot silently revert another device's change. When both sides changed the same file, the plugin reconciles the local edit against the merged result using the previous upload as the common ancestor.
 
-**Download** writes the repository state into the profile. All four synced files are copied to `$DSH_HOME/settings-sync/backups/<timestamp>/` first, unchanged ones included, so "what this profile looked like before the download" is always recoverable. A download that would overwrite edits this device made since its last sync is refused until you confirm.
+**Download** makes the profile mirror the snapshot. All four synced files are copied to `$DSH_HOME/settings-sync/backups/<timestamp>/` and read back first, and only a verified backup lets the write phase start. Then each synced file follows the snapshot: a file it carries is written, a file it does not carry is **removed**, so rows from two different configurations can never mix. Only files in the allowlist are written or removed — `node_modules`, credentials, sessions and everything else are untouched. A download that would overwrite or remove edits this device made since its last sync is refused until you confirm.
 
-A download refuses outright when the repository holds no configuration snapshot yet, and it never deletes a local file: a file the repository does not carry is reported as kept. Applying an empty or unrelated repository therefore cannot clear a profile.
+A download refuses outright when the repository holds no configuration snapshot yet, so applying an empty or unrelated repository still cannot clear a profile.
+
+Drift protection is about edits a person made: `cordis.patch.yml`, `package.json` and the workspace file. The lockfile is exempt because every install rewrites it — its local bytes are an artifact of the last run, the merge rule already takes one side, and the backup keeps the old bytes.
+
+**Rollback** restores the newest backup point: overwritten files get their recorded bytes back, files the download created are removed again, files the download deleted reappear, and the profile install runs when package files move. Points are a stack (the newest five), and a point is consumed by the rollback that uses it — a second rollback reaches the download before it, or reports `nothing-to-roll-back`.
 
 ## How conflicts are handled
 
@@ -43,7 +47,11 @@ Conflicts never use `<<<<<<<` markers: the plugin picks a side, reports it on th
 
 ## After a download
 
-`package.json` and the lockfile changes take effect only through the profile's package manager, so an apply runs the same install the Plugin Manager runs. Bundle selection and patch rows are composed when the Host starts, so **restart the Host** (`dsh <profile>` again, or the desktop app) to load the downloaded configuration. The page states this after every apply.
+`package.json` and the lockfile changes take effect only through the profile's package manager, so an apply that *writes* one of them runs the same install the Plugin Manager runs. A removal never triggers an install: the installer would recreate the very file the mirror just removed. Bundle selection and patch rows are composed when the Host starts, so **restart the Host** (`dsh <profile>` again, or the desktop app) to load the downloaded configuration. The page states this after every apply.
+
+## After a rollback
+
+Rollback writes the recorded bytes back, removes the files the download created, restores the ones it deleted, and runs the install when package files moved. The profile is then byte-identical to what the download found, so the Host needs the same restart an apply needs. Rollback never refreshes the sync anchors: the restored files no longer match the repository, and the next download should say so instead of silently overwriting the rollback.
 
 ## Settings page
 
