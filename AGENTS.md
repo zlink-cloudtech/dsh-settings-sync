@@ -39,10 +39,11 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库�
 
 ## 发布
 
+- 包名是 `@zlink-cloudtech/dsh-settings-sync`；`publishConfig.access` 为 `public`，发布账号需要该 npm 组织的写权限。
 - 只在干净的主分支上执行 `pnpm publish`（`prepublishOnly` 会先跑 `pnpm check`）；不用 `npm publish`。
 - 发布前用 `pnpm pack --dry-run` 检查 `files` 白名单：`test/`、`node_modules` 不得进入 tarball。
-- `dsh.bundle.patch`、`files`、`exports` 是 DSH 按包名安装所依赖的契约；`test/unit/publish-manifest.test.js`
-  守着它们，不要为了发布方便放宽。
+- `dsh.bundle.patch` 的 `name`、`client.js` 里 `__ModuleLoader__.load` 的 `id` 都必须等于包名（Loader 按包名找
+  Host 行，Client 模块也按包名查找）；改包名时三处同批改。`test/unit/publish-manifest.test.js` 守着这些契约。
 - 版本一旦发布不可覆盖；npm 凭据只放本机 `~/.npmrc`，不写进仓库。
 
 ## 测试（强制）

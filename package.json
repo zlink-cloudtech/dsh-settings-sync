@@ -1,10 +1,13 @@
 {
-  "name": "dsh-settings-sync",
+  "name": "@zlink-cloudtech/dsh-settings-sync",
   "version": "0.3.0",
   "type": "module",
   "description": "Sync a DSH profile's configuration between devices through a git repository.",
   "keywords": ["dsh", "dsh-bundle", "sync", "backup", "git"],
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zlink-cloudtech/dsh-settings-sync.git"

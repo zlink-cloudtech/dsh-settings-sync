@@ -8,13 +8,13 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 前置条件：已安装 DSH；`PATH` 里有 `git`。插件安装由 DSH 的插件管理器完成，过程中还会用到 `pnpm`（启动器自带的包管理器优先，没有时取 `PATH` 里的 pnpm）。
 
-本插件发布在 npm 上，包名是 `dsh-settings-sync`，安装时由插件管理器从 registry 取包。
+本插件发布在 npm 上，包名是 `@zlink-cloudtech/dsh-settings-sync`，安装时由插件管理器从 registry 取包。
 
 1. 安装 bundle，下面三种方式效果相同，任选一种：
-   - **Web**：侧边栏 **插件** → **添加插件**，填入 `dsh-settings-sync`（要钉住版本就写成 `dsh-settings-sync@0.3.0`），安装完成后点 **立即启用**。
+   - **Web**：侧边栏 **插件** → **添加插件**，填入 `@zlink-cloudtech/dsh-settings-sync`（要钉住版本就写成 `@zlink-cloudtech/dsh-settings-sync@0.3.0`），安装完成后点 **立即启用**。
    - **会话**：让 agent 调用 `plugin_manager` 的 `install_bundle`，`target` 传同一个包名。
-   - **命令行**：`dsh plugin --profile web add dsh-settings-sync`。
-   改本仓库自身时把包名换成仓库的绝对路径（或 `link:/绝对路径/dsh-settings-sync`），这样安装的是本地 checkout，改动立刻生效；升级已装版本时重跑上面的命令并写 `dsh-settings-sync@latest`。
+   - **命令行**：`dsh plugin --profile web add @zlink-cloudtech/dsh-settings-sync`。
+   改本仓库自身时把包名换成仓库的绝对路径（或 `link:/绝对路径/dsh-settings-sync`），这样安装的是本地 checkout，改动立刻生效；升级已装版本时重跑上面的命令并写 `@zlink-cloudtech/dsh-settings-sync@latest`。
 2. 按安装结果提示重启 DSH。没有启用 HMR 时结果是 `restart-required`，重启后 Host 半区和设置页才会加载本插件。
 3. 重启后 **设置 → 配置同步** 出现入口，继续看下面的 [使用](#使用)。
 
@@ -68,12 +68,12 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 | `pnpm test:coverage` | 覆盖率闸门（行 90 / 分支 80 / 函数 85） |
 | `pnpm check` | 语法检查 + `pnpm test` |
 
-112 个单测/集成用例 + 7 个端测用例覆盖合并规则、凭据扫描、双设备上传/下载、空仓库播种、漂移确认、回滚、路由与同源校验。
+113 个单测/集成用例 + 7 个端测用例覆盖合并规则、凭据扫描、双设备上传/下载、空仓库播种、漂移确认、回滚、路由与同源校验。
 端测默认跳过；`DSH_E2E_KEEP=1 pnpm test:e2e` 会保留两个隔离实例，便于按 `test/AGENTS.md` 的清单做页面人工验证。
 
 ## 发布
 
-发布走 `pnpm publish`：不要用 `npm publish`，也不要在仓库里留 npm 生成的 lockfile。包名 `dsh-settings-sync` 没有 scope，默认就是 public，不需要 `--access`。
+发布走 `pnpm publish`：不要用 `npm publish`，也不要在仓库里留 npm 生成的 lockfile。包名带 scope `@zlink-cloudtech`；`publishConfig.access` 已设成 `public`，所以 `pnpm publish` 会直接发成公开包，不用再加 `--access`。发布账号需要在 npm 上属于 `@zlink-cloudtech` 组织，否则会被 registry 以 403 拒绝。
 
 1. 登录一次：把 npm 的 access token 写进本机 `~/.npmrc`，形如 `//registry.npmjs.org/:_authToken=<token>`。凭据只放本机，仓库不保存。
 2. 升版本：`pnpm version patch`（或 `minor`、`major`）。它改 `package.json`、提交并打 tag。发布过的版本不能覆盖，所以别手改版本号硬发。
@@ -84,4 +84,4 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 - 预发布版本用 `pnpm publish --tag next`，不要占用 `latest`。
 - 账号开了 2FA 时加 `--otp <code>`；想生成 provenance 证明时加 `--provenance`，并放到支持 OIDC 的 CI 里跑。
-- DSH 从包名安装，靠的是 `dsh.bundle.patch`、`files` 与 `exports` 这三处契约；`test/unit/publish-manifest.test.js` 会在它们被改坏时失败。
+- DSH 从包名安装：`dsh.bundle.patch` 的 `name`、`client.js` 的模块 id，以及 `files`/`exports` 都必须与包名对得上；`test/unit/publish-manifest.test.js` 会在改坏其中任何一处时失败。

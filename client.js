@@ -6,7 +6,7 @@
  * needs no generated Remote namespace and no dependency on another package.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-settings-sync',
+  id: '@zlink-cloudtech/dsh-settings-sync',
   factory(require) {
     const React = require('react')
     const h = React.createElement

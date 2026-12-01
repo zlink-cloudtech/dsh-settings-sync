@@ -30,7 +30,8 @@ function ships(file) {
 
 test('the manifest can be published: it is not private and names its licence', () => {
   assert.equal('private' in manifest, false, 'a private package never reaches the registry')
-  assert.equal(manifest.name, 'dsh-settings-sync', 'the install spec is the package name')
+  assert.equal(manifest.name, '@zlink-cloudtech/dsh-settings-sync', 'the install spec is the package name')
+  assert.equal(manifest.publishConfig.access, 'public', 'a scoped package publishes publicly on purpose')
   assert.equal(manifest.license, 'MIT')
   assert.match(manifest.description, /\S/, 'the registry listing needs a description')
 })
@@ -73,7 +74,11 @@ test('the bundle layer, its locales, and the detail document are published', asy
   assert.ok(ships('icon.svg'), 'the icon the plugin list renders is in files')
 
   const patch = await readFile(path.join(packageRoot, manifest.dsh.bundle.patch), 'utf8')
-  assert.match(patch, /name:\s*dsh-settings-sync/, 'the patch resolves the published package name')
+  assert.match(
+    patch,
+    new RegExp(`name:\\s*'?${escapeRegExp(manifest.name)}'?`),
+    'the patch resolves the published package name',
+  )
 
   for (const locale of await readdir(path.join(packageRoot, 'locale'))) {
     assert.ok(ships(`locale/${locale}`), `locale/${locale} is in files`)
@@ -81,6 +86,12 @@ test('the bundle layer, its locales, and the detail document are published', asy
     assert.ok(text.meta.title, `${locale} carries the plugin title`)
     assert.ok(ships(text.meta.detail), `${text.meta.detail} is in files`)
   }
+})
+
+test('the client half registers under the published package name', async () => {
+  const client = await readFile(path.join(packageRoot, 'client.js'), 'utf8')
+  const declared = /__ModuleLoader__\.load\(\{\s*id:\s*'([^']+)'/.exec(client)?.[1]
+  assert.equal(declared, manifest.name, 'the module loader looks the bundle up by its package name')
 })
 
 test('publishing runs the checks that keep a broken bundle off the registry', () => {

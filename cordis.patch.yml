@@ -3,4 +3,4 @@
 # they may also be seeded here for an unattended first launch.
 - insert:
     - id: settings-sync
-      name: dsh-settings-sync
+      name: '@zlink-cloudtech/dsh-settings-sync'
