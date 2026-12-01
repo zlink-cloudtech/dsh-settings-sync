@@ -4,13 +4,31 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 同步范围是 **profile 配置**：`package.json`（bundle 与依赖）、`cordis.patch.yml`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`。凭据、会话、日志、`node_modules` 都不进仓库。
 
+## 安装
+
+前置条件：已安装 DSH；`PATH` 里有 `git`。插件安装由 DSH 的插件管理器完成，过程中还会用到 `pnpm`（启动器自带的包管理器优先，没有时取 `PATH` 里的 pnpm）。
+
+1. 取得本仓库，并记住它的绝对路径：
+
+   ```bash
+   git clone https://github.com/zlink-cloudtech/dsh-settings-sync.git
+   ```
+
+2. 安装 bundle，下面三种方式效果相同，任选一种：
+   - **Web**：侧边栏 **插件** → **添加插件**，填入仓库的绝对路径（或 `link:/绝对路径/dsh-settings-sync`），安装完成后点 **立即启用**。
+   - **会话**：让 agent 调用 `plugin_manager` 的 `install_bundle`，`target` 传同一个绝对路径。
+   - **命令行**：`dsh plugin --profile web add /绝对路径/dsh-settings-sync`。
+3. 按安装结果提示重启 DSH。没有启用 HMR 时结果是 `restart-required`，重启后 Host 半区和设置页才会加载本插件。
+4. 重启后 **设置 → 配置同步** 出现入口，继续看下面的 [使用](#使用)。
+
+安装只写当前 profile 的依赖与 `dsh.profile.bundles`，不会改动被同步的四个配置文件；卸载在 **插件** 页对本插件操作即可。
+
 ## 使用
 
-1. 安装本 bundle（Plugin Manager 里添加本地目录，或 `install_bundle`），重启 DSH。
-2. 打开 **设置 → 配置同步**，填入远端地址与分支（例如 `git@github.com:me/dsh-config.git`、`main`），保存。
-3. 在 A 设备点 **上传**：把本机配置提交并推送。仓库是新建的空仓库时也一样——第一次上传会创建配置分支并写入快照。
-4. 在 B 设备安装本插件后点 **下载并应用**：备份、对齐快照（多出的同步文件会被删除）、写入，然后按提示重启 DSH 生效；不满意可点 **回滚** 退回下载前。
-5. 需要自动同步时打开 **自动上传**（本机改配置文件后去抖上传）与 **启动时检查**。
+1. 打开 **设置 → 配置同步**，填入远端地址与分支（例如 `git@github.com:me/dsh-config.git`、`main`），保存。
+2. 在 A 设备点 **上传**：把本机配置提交并推送。仓库是新建的空仓库时也一样——第一次上传会创建配置分支并写入快照。
+3. 在 B 设备按上面 [安装](#安装) 一节装好本插件，再点 **下载并应用**：备份、对齐快照（多出的同步文件会被删除）、写入，然后按提示重启 DSH 生效；不满意可点 **回滚** 退回下载前。
+4. 需要自动同步时打开 **自动上传**（本机改配置文件后去抖上传）与 **启动时检查**。
 
 ## 语义
 
