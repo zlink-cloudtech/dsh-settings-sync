@@ -6,22 +6,56 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # Replay a tag that already exists, for example when its push event never
+  # arrived (a tag created through the API or the web UI fires no `push`), or
+  # after a failed publish. The run still checks out the tag, so every gate
+  # below sees the tagged commit, not the branch this was started from.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing vX.Y.Z tag to release'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  # Keyed by the tag, so a replayed run never publishes alongside the original.
+  group: release-${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    env:
+      # The tag this run publishes, whether the push carried it or a human typed it.
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: ${{ env.RELEASE_TAG }}
+      - name: Check the release tag
+        run: |
+          tag="$RELEASE_TAG"
+          if [ -z "$tag" ]; then
+            echo "::error title=No release tag::a tag push carries its tag; a manual run must pass the 'tag' input, for example tag=v0.3.0"
+            exit 1
+          fi
+          case "$tag" in
+            v[0-9]*) ;;
+            *)
+              echo "::error title=Not a release tag::\"$tag\" is not a vX.Y.Z tag; release tags start with v"
+              exit 1
+              ;;
+          esac
+          if ! git tag --points-at HEAD | grep -Fqx "$tag"; then
+            echo "::error title=Not checked out at the tag::HEAD is $(git rev-parse --short HEAD), which is not tagged $tag; refusing to release that commit"
+            exit 1
+          fi
+          echo "release:check: $GITHUB_EVENT_NAME will release $tag ($(git rev-parse HEAD))"
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -30,7 +64,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - name: Check the tag against package.json
-        run: pnpm version:check "$GITHUB_REF_NAME"
+        run: pnpm version:check "$RELEASE_TAG"
       - name: Check the tag is on main
         run: |
           if ! git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main; then
@@ -38,14 +72,15 @@ jobs:
             exit 1
           fi
           main_sha=$(git rev-parse --short origin/main)
-          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "release:check: $GITHUB_REF_NAME ($GITHUB_SHA) is on origin/main ($main_sha)"
+          tag_sha=$(git rev-parse HEAD)
+          if git merge-base --is-ancestor "$tag_sha" origin/main; then
+            echo "release:check: $RELEASE_TAG ($tag_sha) is on origin/main ($main_sha)"
             exit 0
           fi
-          echo "release:check: tag $GITHUB_REF_NAME is not on origin/main"
-          echo "  tag:         $GITHUB_REF_NAME -> $GITHUB_SHA ($(git log -1 --format=%s "$GITHUB_SHA" 2>/dev/null || echo 'unknown commit'))"
+          echo "release:check: tag $RELEASE_TAG is not on origin/main"
+          echo "  tag:         $RELEASE_TAG -> $tag_sha ($(git log -1 --format=%s "$tag_sha" 2>/dev/null || echo 'unknown commit'))"
           echo "  origin/main: $main_sha"
-          echo "::error title=Tag is not on main::tag $GITHUB_REF_NAME points at $GITHUB_SHA, which origin/main ($main_sha) does not contain; push that commit to main first (git push origin main), then push the tag and re-run this workflow"
+          echo "::error title=Tag is not on main::tag $RELEASE_TAG points at $tag_sha, which origin/main ($main_sha) does not contain; push that commit to main first (git push origin main), then push the tag and re-run this workflow"
           exit 1
       - name: Run the CI gate
         run: pnpm check
@@ -53,16 +88,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "release $GITHUB_REF_NAME already exists; only the npm publish is retried"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "release $RELEASE_TAG already exists; only the npm publish is retried"
           else
-            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+            gh release create "$RELEASE_TAG" --verify-tag --generate-notes --title "$RELEASE_TAG"
           fi
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          case "$GITHUB_REF_NAME" in
+          case "$RELEASE_TAG" in
             *-*) dist_tag=next ;;
             *) dist_tag=latest ;;
           esac

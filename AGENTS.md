@@ -15,7 +15,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库�
 | `lib/secrets.js` | 提交前凭据扫描 |
 | `eslint.config.js` | ESLint 扁平配置；只声明代码真正用到的 Node / 浏览器全局 |
 | `scripts/version-check.js` | `pnpm version:check <version>`：release 前校验 tag 与 `package.json` 版本一致 |
-| `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → tests）与 `release.yml`（tag：版本校验 → Release → npm） |
+| `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → tests）与 `release.yml`（`v*` tag 或手动重放：版本校验 → Release → npm） |
 | `docs/DETAIL.md` | 行为说明（Plugin Manager 详情页使用） |
 | `locale/` | bundle 元数据文案 |
 | `pnpm-lock.yaml` | 锁定 pnpm 版本与 lint 的 devDependencies（没有运行时依赖）；不是被同步的 profile lockfile |
@@ -46,6 +46,9 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库�
 
 - 发布由 tag 触发：`.github/workflows/release.yml` 在 `v*` tag 上依次做版本一致性校验 → tag 在 `main` 上 → `pnpm check`
   → 创建 GitHub Release → `pnpm publish --no-git-checks`。正常流程不要手工 `pnpm publish`，否则会和自动发布重复。
+- 已存在的 tag 可手动重放：`workflow_dispatch` 的 `tag` 输入（`gh workflow run release.yml -f tag=vX.Y.Z`）。
+  用于 push 事件没发生（API / 网页建的 tag 不触发 `push`）或发布失败后的重试；重放会 checkout 那个 tag，
+  门禁与自动发布完全一致。
 - 包名是 `@zlink-cloudtech/dsh-settings-sync`；`publishConfig.access` 为 `public`，发布账号需要该 npm 组织的写权限。
 - 版本只由 `pnpm version patch|minor|major` 提升（它同时提交并打 `vX.Y.Z` tag）；不要手改版本号后打 tag，CI 会拒绝。
 - CI 用仓库 secret `NPM_TOKEN`（npm automation token，`@zlink-cloudtech` 写权限）发布；凭据只放 secret 或本机

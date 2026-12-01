@@ -89,7 +89,9 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 6. 预发布 tag（如 `v0.4.0-next.1`，版本号带 `-`）发到 `next` dist-tag，不占用 `latest`。
 
 - 已发布版本不能覆盖；重复发布同一版本会被 registry 拒绝，所以正常流程只走 tag，不要既手工 `pnpm publish` 又推 tag。
-- 发布失败要重试时直接重跑 workflow：Release 创建是幂等的（已存在就跳过），只会重试后面的 npm publish。
+- 发布失败要重试时直接重跑 workflow：Release 创建是幂等的（已存在就跳过），只会重试后面的 npm publish。push 事件从没
+  发生过（tag 是用 API / 网页建的就不会触发 `push`）或要手动补发时，在 Actions 里选 **Release → Run workflow** 填 tag 名，
+  或 `gh workflow run release.yml -f tag=v0.3.0`：它会 checkout 那个 tag，跑同一套门禁，不会把 main 的 HEAD 当发布物。
 - 手工发布仍可用（`pnpm publish` / `pnpm publish:dry`），但要求工作区干净、在 `main` 上，并且不会自动打 tag。
 - 想生成 provenance 证明时，给 release workflow 加 `id-token: write` 和 `pnpm publish --provenance`；当前未启用。
 - 自动发布前的本地检查：`pnpm lint`、`pnpm check`、`pnpm test:coverage`，以及 `pnpm version:check "v$(node -p 'require("./package.json").version')"`。
