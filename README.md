@@ -79,9 +79,12 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 一次性配置：在仓库 **Settings → Secrets and variables → Actions** 添加 `NPM_TOKEN`，值是 npm automation token；账号需要在 npm 上属于 `@zlink-cloudtech` 组织且对该 scope 有写权限（`publishConfig.access` 已是 `public`，会发成公开包）。凭据只放 secret（本机手工发布时放 `~/.npmrc`），仓库不保存。
 
 1. 在干净的 `main` 上升版本：`pnpm version patch`（或 `minor`、`major`）。它改 `package.json`、提交并打 `vX.Y.Z` tag。
-2. 推送提交和 tag：`git push --follow-tags`。
+2. 推送提交和 tag：`git push --follow-tags`。它只带 **annotated** tag，而 `pnpm version` 打的正是 annotated tag；
+   手工 `git tag vX.Y.Z` 生成的是 lightweight tag，不会被带上，必须显式 `git push origin vX.Y.Z`。
 3. workflow 用 `pnpm version:check "$GITHUB_REF_NAME"` 校验 tag 与 `package.json` 一致（`v0.3.0` 和 `0.3.0` 都认，其余不一致直接失败，不会建 Release 也不会发 npm）。
-4. 校验 tag 指向的提交已在 `main` 上，再跑 `pnpm check`（lint + 单测 + 集成测）。
+4. 校验 tag 指向的提交已在 `main` 上，再跑 `pnpm check`（lint + 单测 + 集成测）。这道门禁比对的是远端
+   `origin/main`：tag 打在没推上去的提交上时会失败，并打印 tag → 提交、`origin/main` 的提交以及修复命令
+   （`git push origin main`，再推 tag 重跑 workflow）。
 5. 创建 GitHub Release（自动生成 release notes），然后 `pnpm publish --no-git-checks` 发 npm；`prepublishOnly` 会在 upload 前再跑一次 `pnpm check`。
 6. 预发布 tag（如 `v0.4.0-next.1`，版本号带 `-`）发到 `next` dist-tag，不占用 `latest`。
 
