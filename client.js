@@ -52,6 +52,10 @@ window.__ModuleLoader__.load({
       'The repository is already up to date.': 'The repository is already up to date.',
       'Configure a remote URL first.': 'Configure a remote URL first.',
       'The repository holds no configuration snapshot yet. Upload from one device first.': 'The repository holds no configuration snapshot yet. Upload from one device first.',
+      'The repository is empty. Upload from one device to seed it.': 'The repository is empty. Upload from one device to seed it.',
+      'The repository has no configuration yet; upload seeds it.': 'The repository has no configuration yet; upload seeds it.',
+      'Uploaded; the repository was empty and now carries this configuration.': 'Uploaded; the repository was empty and now carries this configuration.',
+      'will upload': 'will upload',
       'will write': 'will write',
       'will delete': 'will delete',
       'Rollback point: {at}': 'Rollback point: {at}',
@@ -136,6 +140,10 @@ window.__ModuleLoader__.load({
       'The repository is already up to date.': '仓库已是最新。',
       'Configure a remote URL first.': '请先填写远端地址。',
       'The repository holds no configuration snapshot yet. Upload from one device first.': '仓库还没有任何配置快照，请先从一台设备上传。',
+      'The repository is empty. Upload from one device to seed it.': '仓库是空的，请先在一台设备上传。',
+      'The repository has no configuration yet; upload seeds it.': '仓库里还没有配置，上传会写入本机配置。',
+      'Uploaded; the repository was empty and now carries this configuration.': '已上传；仓库原本是空的，现在保存了本机配置。',
+      'will upload': '将上传',
       'will write': '将写入',
       'will delete': '将删除',
       'Rollback point: {at}': '回滚点：{at}',
@@ -328,7 +336,13 @@ window.__ModuleLoader__.load({
               }
               return {
                 tone: result.ok ? 'ok' : 'error',
-                message: result.ok ? (result.committed ? t('Uploaded.') : t('Nothing to upload.')) : String(result.message ?? ''),
+                message: result.ok
+                  ? result.seeded === true
+                    ? t('Uploaded; the repository was empty and now carries this configuration.')
+                    : result.committed
+                      ? t('Uploaded.')
+                      : t('Nothing to upload.')
+                  : String(result.message ?? ''),
                 notes: result.notes,
                 conflicts: result.conflicts,
               }
@@ -361,7 +375,12 @@ window.__ModuleLoader__.load({
                 }
               }
               if (result.blocked === 'no-snapshot') {
-                return { tone: 'warn', message: t('The repository holds no configuration snapshot yet. Upload from one device first.') }
+                return {
+                  tone: 'warn',
+                  message: result.emptyRemote === true
+                    ? t('The repository is empty. Upload from one device to seed it.')
+                    : t('The repository holds no configuration snapshot yet. Upload from one device first.'),
+                }
               }
               if (result.blocked === 'dirty') {
                 return { tone: 'error', message: t('The sync worktree has uncommitted changes; run an upload first.') }
@@ -411,6 +430,10 @@ window.__ModuleLoader__.load({
           const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, debounceMs: 5000 }
           const configured = String(config.repoUrl ?? '').trim().length > 0
           const pending = (status?.diff ?? []).filter((row) => row.status !== 'same')
+          // An empty repository makes every local file "local only", which reads as
+          // a pending deletion on a synced device. It is the opposite: nothing has
+          // been uploaded yet, so the files wait to be seeded.
+          const seedPending = status?.remote === true && status?.hasSnapshot === false
 
           return h(
             'div',
@@ -533,10 +556,12 @@ window.__ModuleLoader__.load({
                         { className: 'dsh-sync__hint' },
                         !configured
                           ? t('Configure a remote URL first.')
+                          : seedPending
+                          ? t('The repository has no configuration yet; upload seeds it.')
                           : pending.length === 0
                           ? t('Nothing pending')
                           : `${format(t('{count} file(s) differ from the repository'), { count: pending.length })}`
-                            + (pending.filter((row) => row.status === 'local-only').length > 0
+                            + (!seedPending && pending.filter((row) => row.status === 'local-only').length > 0
                               ? ` · ${format(t('{count} will be deleted'), { count: pending.filter((row) => row.status === 'local-only').length })}`
                               : '')
                             + (status.remote ? ` · ${format(t('Ahead {ahead} · behind {behind}'), { ahead: status.ahead ?? 0, behind: status.behind ?? 0 })}` : ''),
@@ -559,7 +584,7 @@ window.__ModuleLoader__.load({
                               'li',
                               { className: 'dsh-sync__item', key: row.file },
                               h('span', { className: 'dsh-sync__path' }, row.file),
-                              h('span', { className: 'dsh-sync__chip' }, t(row.status === 'local-only' ? 'will delete' : 'will write')),
+                              h('span', { className: 'dsh-sync__chip' }, t(seedPending ? 'will upload' : row.status === 'local-only' ? 'will delete' : 'will write')),
                             ),
                           ),
                         )
