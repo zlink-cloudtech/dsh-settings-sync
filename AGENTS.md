@@ -37,6 +37,14 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库�
 - `pnpm test:coverage`：覆盖率闸门（行 90 / 分支 80 / 函数 85）。
 - `pnpm test:e2e`：真实 DSH 双设备端测（需要本机 `dsh`，显式运行，默认不跑）。
 
+## 发布
+
+- 只在干净的主分支上执行 `pnpm publish`（`prepublishOnly` 会先跑 `pnpm check`）；不用 `npm publish`。
+- 发布前用 `pnpm pack --dry-run` 检查 `files` 白名单：`test/`、`node_modules` 不得进入 tarball。
+- `dsh.bundle.patch`、`files`、`exports` 是 DSH 按包名安装所依赖的契约；`test/unit/publish-manifest.test.js`
+  守着它们，不要为了发布方便放宽。
+- 版本一旦发布不可覆盖；npm 凭据只放本机 `~/.npmrc`，不写进仓库。
+
 ## 测试（强制）
 
 编写、修改、审查任何测试用例，或改动 `test/**` 之前，**必须先读取并遵循 `test/AGENTS.md`**。

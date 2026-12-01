@@ -8,18 +8,15 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 前置条件：已安装 DSH；`PATH` 里有 `git`。插件安装由 DSH 的插件管理器完成，过程中还会用到 `pnpm`（启动器自带的包管理器优先，没有时取 `PATH` 里的 pnpm）。
 
-1. 取得本仓库，并记住它的绝对路径：
+本插件发布在 npm 上，包名是 `dsh-settings-sync`，安装时由插件管理器从 registry 取包。
 
-   ```bash
-   git clone https://github.com/zlink-cloudtech/dsh-settings-sync.git
-   ```
-
-2. 安装 bundle，下面三种方式效果相同，任选一种：
-   - **Web**：侧边栏 **插件** → **添加插件**，填入仓库的绝对路径（或 `link:/绝对路径/dsh-settings-sync`），安装完成后点 **立即启用**。
-   - **会话**：让 agent 调用 `plugin_manager` 的 `install_bundle`，`target` 传同一个绝对路径。
-   - **命令行**：`dsh plugin --profile web add /绝对路径/dsh-settings-sync`。
-3. 按安装结果提示重启 DSH。没有启用 HMR 时结果是 `restart-required`，重启后 Host 半区和设置页才会加载本插件。
-4. 重启后 **设置 → 配置同步** 出现入口，继续看下面的 [使用](#使用)。
+1. 安装 bundle，下面三种方式效果相同，任选一种：
+   - **Web**：侧边栏 **插件** → **添加插件**，填入 `dsh-settings-sync`（要钉住版本就写成 `dsh-settings-sync@0.3.0`），安装完成后点 **立即启用**。
+   - **会话**：让 agent 调用 `plugin_manager` 的 `install_bundle`，`target` 传同一个包名。
+   - **命令行**：`dsh plugin --profile web add dsh-settings-sync`。
+   改本仓库自身时把包名换成仓库的绝对路径（或 `link:/绝对路径/dsh-settings-sync`），这样安装的是本地 checkout，改动立刻生效；升级已装版本时重跑上面的命令并写 `dsh-settings-sync@latest`。
+2. 按安装结果提示重启 DSH。没有启用 HMR 时结果是 `restart-required`，重启后 Host 半区和设置页才会加载本插件。
+3. 重启后 **设置 → 配置同步** 出现入口，继续看下面的 [使用](#使用)。
 
 安装只写当前 profile 的依赖与 `dsh.profile.bundles`，不会改动被同步的四个配置文件；卸载在 **插件** 页对本插件操作即可。
 
@@ -71,5 +68,20 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 | `pnpm test:coverage` | 覆盖率闸门（行 90 / 分支 80 / 函数 85） |
 | `pnpm check` | 语法检查 + `pnpm test` |
 
-106 个单测/集成用例 + 7 个端测用例覆盖合并规则、凭据扫描、双设备上传/下载、空仓库播种、漂移确认、回滚、路由与同源校验。
+112 个单测/集成用例 + 7 个端测用例覆盖合并规则、凭据扫描、双设备上传/下载、空仓库播种、漂移确认、回滚、路由与同源校验。
 端测默认跳过；`DSH_E2E_KEEP=1 pnpm test:e2e` 会保留两个隔离实例，便于按 `test/AGENTS.md` 的清单做页面人工验证。
+
+## 发布
+
+发布走 `pnpm publish`：不要用 `npm publish`，也不要在仓库里留 npm 生成的 lockfile。包名 `dsh-settings-sync` 没有 scope，默认就是 public，不需要 `--access`。
+
+1. 登录一次：把 npm 的 access token 写进本机 `~/.npmrc`，形如 `//registry.npmjs.org/:_authToken=<token>`。凭据只放本机，仓库不保存。
+2. 升版本：`pnpm version patch`（或 `minor`、`major`）。它改 `package.json`、提交并打 tag。发布过的版本不能覆盖，所以别手改版本号硬发。
+3. 看打包内容：`pnpm pack --dry-run`。tarball 由 `package.json` 的 `files` 白名单决定，只有运行时文件；`test/`、`node_modules` 不会进入。
+4. 干跑：`pnpm publish --dry-run`（`pnpm publish:dry` 是同一件事）。工作区不干净或分支落后远端时 pnpm 会拒绝发布；只想看内容可以加 `--no-git-checks`。
+5. 正式发布：`pnpm publish`。`prepublishOnly` 会先跑 `pnpm check`，测试不过就不会上传。
+6. 推 tag：`git push --follow-tags`。
+
+- 预发布版本用 `pnpm publish --tag next`，不要占用 `latest`。
+- 账号开了 2FA 时加 `--otp <code>`；想生成 provenance 证明时加 `--provenance`，并放到支持 OIDC 的 CI 里跑。
+- DSH 从包名安装，靠的是 `dsh.bundle.patch`、`files` 与 `exports` 这三处契约；`test/unit/publish-manifest.test.js` 会在它们被改坏时失败。

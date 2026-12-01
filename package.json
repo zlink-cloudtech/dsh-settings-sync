@@ -1,15 +1,24 @@
 {
   "name": "dsh-settings-sync",
   "version": "0.3.0",
-  "private": true,
   "type": "module",
   "description": "Sync a DSH profile's configuration between devices through a git repository.",
   "keywords": ["dsh", "dsh-bundle", "sync", "backup", "git"],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zlink-cloudtech/dsh-settings-sync.git"
+  },
+  "homepage": "https://github.com/zlink-cloudtech/dsh-settings-sync#readme",
+  "bugs": "https://github.com/zlink-cloudtech/dsh-settings-sync/issues",
+  "engines": {
+    "node": ">=22.8.0"
+  },
   "packageManager": "pnpm@12.23.0",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
+    "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -29,7 +38,9 @@
     "test:watch": "node --test --watch \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
     "test:e2e": "node --test --env-file=test/e2e/e2e.env --test-timeout=600000 \"test/e2e/**/*.e2e.js\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"lib/**\" --test-coverage-include=\"index.js\" --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=85 \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
-    "check": "node --check index.js && node --check client.js && pnpm test"
+    "check": "node --check index.js && node --check client.js && pnpm test",
+    "prepublishOnly": "pnpm check",
+    "publish:dry": "pnpm publish --dry-run"
   },
   "dsh": {
     "bundle": {
