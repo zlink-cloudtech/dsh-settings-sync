@@ -56,32 +56,40 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 测试集中在 `test/`，分 unit / integration / e2e 三层；编写或修改测试前先读 [`test/AGENTS.md`](test/AGENTS.md)。
 
 本项目使用 **pnpm**（版本见 `package.json` 的 `packageManager`），请用下面的 pnpm 命令，不要用 npm 运行脚本。
-运行测试只需 Node ≥ 22.8、pnpm 与本机 git；端测另需可执行的 `dsh`。
-根目录的 `pnpm-lock.yaml` 只锁定 pnpm 工具版本（本项目没有运行时依赖），与被同步的 profile lockfile 无关。
+运行测试只需 Node ≥ 22.8、pnpm 与本机 git；`pnpm lint` 另需 Node ≥ 22.13（ESLint 10 的要求，运行时下限仍是 22.8）。端测另需可执行的 `dsh`。
+根目录的 `pnpm-lock.yaml` 锁定 pnpm 工具版本与 lint 的 devDependencies（本项目没有运行时依赖），与被同步的 profile lockfile 无关。
 
 | 命令 | 作用 |
 | --- | --- |
+| `pnpm lint` | ESLint（`eslint.config.js`，零 warning） |
 | `pnpm test` | 单测 + 集成测（不需要 `dsh`，不碰 `~/.dsh`） |
 | `pnpm test:unit` | 纯函数、导出面、设置页静态契约 |
 | `pnpm test:integration` | 真实 git + 临时 profile + 假 Host 上下文 |
 | `pnpm test:e2e` | 真实 DSH 双设备端测（需要本机 `dsh`） |
 | `pnpm test:coverage` | 覆盖率闸门（行 90 / 分支 80 / 函数 85） |
-| `pnpm check` | 语法检查 + `pnpm test` |
+| `pnpm check` | lint + `pnpm test` |
 
-113 个单测/集成用例 + 7 个端测用例覆盖合并规则、凭据扫描、双设备上传/下载、空仓库播种、漂移确认、回滚、路由与同源校验。
+121 个单测/集成用例 + 7 个端测用例覆盖合并规则、凭据扫描、双设备上传/下载、空仓库播种、漂移确认、回滚、路由与同源校验。
 端测默认跳过；`DSH_E2E_KEEP=1 pnpm test:e2e` 会保留两个隔离实例，便于按 `test/AGENTS.md` 的清单做页面人工验证。
 
 ## 发布
 
-发布走 `pnpm publish`：不要用 `npm publish`，也不要在仓库里留 npm 生成的 lockfile。包名带 scope `@zlink-cloudtech`；`publishConfig.access` 已设成 `public`，所以 `pnpm publish` 会直接发成公开包，不用再加 `--access`。发布账号需要在 npm 上属于 `@zlink-cloudtech` 组织，否则会被 registry 以 403 拒绝。
+发布由 GitHub Actions 完成：推 `vX.Y.Z` tag 触发 release workflow，依次做**版本一致性校验 → lint/测试闸门 → 创建 GitHub Release → 发布 npm**。本地只负责升版本和推 tag。
 
-1. 登录一次：把 npm 的 access token 写进本机 `~/.npmrc`，形如 `//registry.npmjs.org/:_authToken=<token>`。凭据只放本机，仓库不保存。
-2. 升版本：`pnpm version patch`（或 `minor`、`major`）。它改 `package.json`、提交并打 tag。发布过的版本不能覆盖，所以别手改版本号硬发。
-3. 看打包内容：`pnpm pack --dry-run`。tarball 由 `package.json` 的 `files` 白名单决定，只有运行时文件；`test/`、`node_modules` 不会进入。
-4. 干跑：`pnpm publish --dry-run`（`pnpm publish:dry` 是同一件事）。工作区不干净或分支落后远端时 pnpm 会拒绝发布；只想看内容可以加 `--no-git-checks`。
-5. 正式发布：`pnpm publish`。`prepublishOnly` 会先跑 `pnpm check`，测试不过就不会上传。
-6. 推 tag：`git push --follow-tags`。
+一次性配置：在仓库 **Settings → Secrets and variables → Actions** 添加 `NPM_TOKEN`，值是 npm automation token；账号需要在 npm 上属于 `@zlink-cloudtech` 组织且对该 scope 有写权限（`publishConfig.access` 已是 `public`，会发成公开包）。凭据只放 secret（本机手工发布时放 `~/.npmrc`），仓库不保存。
 
-- 预发布版本用 `pnpm publish --tag next`，不要占用 `latest`。
-- 账号开了 2FA 时加 `--otp <code>`；想生成 provenance 证明时加 `--provenance`，并放到支持 OIDC 的 CI 里跑。
-- DSH 从包名安装：`dsh.bundle.patch` 的 `name`、`client.js` 的模块 id，以及 `files`/`exports` 都必须与包名对得上；`test/unit/publish-manifest.test.js` 会在改坏其中任何一处时失败。
+1. 在干净的 `main` 上升版本：`pnpm version patch`（或 `minor`、`major`）。它改 `package.json`、提交并打 `vX.Y.Z` tag。
+2. 推送提交和 tag：`git push --follow-tags`。
+3. workflow 用 `pnpm version:check "$GITHUB_REF_NAME"` 校验 tag 与 `package.json` 一致（`v0.3.0` 和 `0.3.0` 都认，其余不一致直接失败，不会建 Release 也不会发 npm）。
+4. 校验 tag 指向的提交已在 `main` 上，再跑 `pnpm check`（lint + 单测 + 集成测）。
+5. 创建 GitHub Release（自动生成 release notes），然后 `pnpm publish --no-git-checks` 发 npm；`prepublishOnly` 会在 upload 前再跑一次 `pnpm check`。
+6. 预发布 tag（如 `v0.4.0-next.1`，版本号带 `-`）发到 `next` dist-tag，不占用 `latest`。
+
+- 已发布版本不能覆盖；重复发布同一版本会被 registry 拒绝，所以正常流程只走 tag，不要既手工 `pnpm publish` 又推 tag。
+- 发布失败要重试时直接重跑 workflow：Release 创建是幂等的（已存在就跳过），只会重试后面的 npm publish。
+- 手工发布仍可用（`pnpm publish` / `pnpm publish:dry`），但要求工作区干净、在 `main` 上，并且不会自动打 tag。
+- 想生成 provenance 证明时，给 release workflow 加 `id-token: write` 和 `pnpm publish --provenance`；当前未启用。
+- 自动发布前的本地检查：`pnpm lint`、`pnpm check`、`pnpm test:coverage`，以及 `pnpm version:check "v$(node -p 'require("./package.json").version')"`。
+- `pnpm pack --dry-run` 确认 tarball 只含 `files` 白名单：`scripts/`、`eslint.config.js`、`test/` 都不会进入。
+
+发布始终用 `pnpm publish`，不要用 `npm publish`，也不要在仓库里留 npm 生成的 lockfile。手工发布开了 2FA 时加 `--otp <code>`。DSH 从包名安装：`dsh.bundle.patch` 的 `name`、`client.js` 的模块 id，以及 `files`/`exports` 都必须与包名对得上；`test/unit/publish-manifest.test.js` 会在改坏其中任何一处时失败。

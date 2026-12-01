@@ -6,19 +6,21 @@
 
 - 包管理器是 **pnpm**（版本见根 `@../package.json` 的 `packageManager`）；命令、文档都用 pnpm，不要用 npm/npx。
 - `node:test` + `node:assert/strict`，不引入 Vitest/Jest 等依赖。
-- Node ≥ 22.8（当前开发环境 24.x）；ESM，`"type": "module"`。
+- ESLint 10 扁平配置（`eslint.config.js`）负责 lint；devDependencies 只有 `eslint` 与 `@eslint/js`。
+- Node ≥ 22.8（当前开发环境 24.x）；ESLint 10 本身要求 Node ≥ 22.13。ESM，`"type": "module"`。
 - 测试只放在 `test/` 下，不 colocate 到 `lib/`（`package.json` 的 `files` 会发布 `lib/`）。
 
 ## 命令
 
 | 命令 | 用途 |
 | --- | --- |
+| `pnpm lint` | ESLint（零 warning）；CI 的 lint 阶段就是它 |
 | `pnpm test` | unit + integration；不需要 `dsh`，不碰 `~/.dsh` |
 | `pnpm test:unit` | 纯函数、导出面、client 静态契约 |
 | `pnpm test:integration` | 真实 git + 临时 profile + 假 Cordis 上下文 |
 | `pnpm test:e2e` | 真实 `dsh` 双实例端测（`DSH_E2E=1` 门禁） |
 | `pnpm test:coverage` | 覆盖率闸门（lib + index.js） |
-| `pnpm check` | 语法检查 + `pnpm test` |
+| `pnpm check` | `pnpm lint` + `pnpm test` |
 
 **一律用 pnpm scripts 调用测试。** 裸 `node --test` 会把 `test/` 下所有 `.js`（包括 helper）当成测试文件；
 E2E 文件有环境门禁，裸跑会 skip，但也别依赖这一点。
@@ -35,6 +37,8 @@ E2E 文件有环境门禁，裸跑会 skip，但也别依赖这一点。
 - 新测试必须被对应 pnpm script 的 glob 匹配；新增目录或后缀时同批改 `package.json` 与本文件。
 - helper 只放 `test/support/`，不要命名为 `*.test.js`。
 - 测试名用完整英文句子描述用户可见行为（例：`a download removes a file the snapshot does not carry`）。
+- `test/unit/version-check.test.js` 会 spawn 本仓库的 `node scripts/version-check.js`（不涉及 git/HTTP/DSH），
+  用来断言 release 命令的退出码与输出；这是 unit 层允许的进程调用。
 
 ## 共享 fixture
 
@@ -93,9 +97,10 @@ E2E 文件有环境门禁，裸跑会 skip，但也别依赖这一点。
 ## 质量闸门
 
 - 覆盖率：行 ≥ 90%、分支 ≥ 80%、函数 ≥ 85%（`pnpm test:coverage`）。`client.js` 是浏览器脚本，
-  Node 覆盖率无法插桩，由 `test/unit/client-contract.test.js` 静态契约覆盖。
-- 当前基线：单测 + 集成测 113 个用例（约 10s，并行）；端测 7 个用例（约 15s）；覆盖率
-  行 97.5 / 分支 89.2 / 函数 92.0。用例数或耗时明显变化时更新本段。
+  Node 覆盖率无法插桩，由 `test/unit/client-contract.test.js` 静态契约覆盖；`scripts/version-check.js`
+  同样不在采集范围（`--test-coverage-include` 只含 `lib/**` 与 `index.js`），由 `test/unit/version-check.test.js` 覆盖。
+- 当前基线：单测 + 集成测 121 个用例（约 9s，并行）；端测 7 个用例（约 15s）；覆盖率
+  行 97.5 / 分支 89.3 / 函数 92.0。用例数或耗时明显变化时更新本段。
 - 不提交 `test.only`、无理由的 `skip`、调试 `console.log`、临时目录或 `TEST_KEEP_TMP` 产物。
 - 新增/删除命令、层或 helper 时，同批更新本文件与 `package.json`。
 - 不创建 `test/README.md`；测试规范只维护本文件。

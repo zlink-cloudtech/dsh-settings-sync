@@ -271,7 +271,6 @@ window.__ModuleLoader__.load({
           const [busy, setBusy] = React.useState(null)
           const [error, setError] = React.useState(null)
           const [notice, setNotice] = React.useState(null)
-          const [lastPull, setLastPull] = React.useState(null)
           const [refreshKey, setRefreshKey] = React.useState(0)
 
           const load = React.useCallback(async () => {
@@ -351,7 +350,6 @@ window.__ModuleLoader__.load({
           const download = (confirm) =>
             act('download', async () => {
               const result = await post('pull', { confirm: confirm === true })
-              setLastPull(result)
               if (result.blocked === 'drift' || result.blocked === 'confirm') {
                 const drift = (result.drift ?? []).map((row) => row.file)
                 return {

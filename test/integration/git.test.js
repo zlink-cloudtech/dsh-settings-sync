@@ -63,7 +63,16 @@ test('a hung git process is killed at the timeout', async (t) => {
   const bin = path.join(root, 'bin')
   await mkdir(bin, { recursive: true })
   const fake = path.join(bin, 'git')
-  await writeFile(fake, '#!/bin/sh\nsleep 30\n', 'utf8')
+  // The fake must hang without asking the shell for anything. `git()` replaces
+  // PATH with `bin`, so a `#!/bin/sh` + `sleep 30` script cannot find `sleep`
+  // and dies with 127 in a few milliseconds (dash), long before the 200ms
+  // timeout can fire. The running Node binary is absolute and always present,
+  // so the fixture blocks under every `/bin/sh`, including CI containers.
+  await writeFile(
+    fake,
+    `#!/bin/sh\nexec "${process.execPath}" -e 'setInterval(() => {}, 1000)'\n`,
+    'utf8',
+  )
   await chmod(fake, 0o755)
 
   await assert.rejects(

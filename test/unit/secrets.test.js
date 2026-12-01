@@ -77,7 +77,7 @@ test('secret scan reports the line number and masks the value', () => {
 test('secret scan accepts environment, interpolation, path, and URL references', () => {
   const content = [
     'apiKeyEnv: MIDEA_API_KEY',
-    'token: \${VAULT_TOKEN}',
+    'token: ${VAULT_TOKEN}',
     'dbPassword: /run/secrets/database-password',
     'endpoint: https://example.invalid/v1/chat',
     `callback: https://user:${'q'.repeat(16)}@example.invalid/path`,

@@ -113,7 +113,7 @@ export function installBundle(home, repoPath, profile = 'web') {
     })
   } catch (error) {
     const detail = String(error.stderr || error.stdout || error.message).trim().slice(-4000)
-    throw new Error(`dsh plugin add failed (DSH_HOME=${home}):\n${detail}`)
+    throw new Error(`dsh plugin add failed (DSH_HOME=${home}):\n${detail}`, { cause: error })
   }
 }
 
@@ -145,7 +145,7 @@ export async function bootHost({ home, port, logPath, profile = 'web' }) {
     await waitForRoute(port)
   } catch (error) {
     killGroup(child, 'SIGKILL')
-    throw new Error(`${error.message}\n--- ${logPath} ---\n${logTail(logPath)}`)
+    throw new Error(`${error.message}\n--- ${logPath} ---\n${logTail(logPath)}`, { cause: error })
   }
 
   return { child, home, port, logPath, url: `http://127.0.0.1:${port}/` }
