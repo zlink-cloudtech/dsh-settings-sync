@@ -1,0 +1,48 @@
+# AGENTS.md — dsh-settings-sync
+
+DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库，让多台设备之间上传与下载。
+同步范围是四个白名单文件；凭据、会话、日志、`node_modules` 永不进入仓库。
+
+## 仓库结构
+
+| 路径 | 作用 |
+| --- | --- |
+| `index.js` | Host 半区：绑定 profile、注册 `/settings-sync/api`、监听 profile 目录并去抖自动上传 |
+| `client.js` | Client 半区：设置页 `settings.section`，只与本插件同源路由通信 |
+| `lib/engine.js` | 同步引擎：快照、reconcile、镜像应用、备份/回滚、漂移锚点 |
+| `lib/git.js` | git 子进程封装（非交互、超时、远端探测） |
+| `lib/merge.js` | 按文件语义的合并（patch 行、package.json、lockfile） |
+| `lib/secrets.js` | 提交前凭据扫描 |
+| `docs/DETAIL.md` | 行为说明（Plugin Manager 详情页使用） |
+| `locale/` | bundle 元数据文案 |
+| `pnpm-lock.yaml` | 只锁定本仓库使用的 pnpm 版本（没有运行时依赖）；不是被同步的 profile lockfile |
+| `test/` | 全部测试；编写测试前必须读 `test/AGENTS.md` |
+
+## 不变量
+
+- `lib/engine.js` 不 import 任何 DSH 包，可在没有可用 profile 的机器上直接驱动。
+- 只读写 `SYNCED_FILES` 白名单；扩大白名单等于改变产品语义，必须同批改测试与文档。
+- 设置页只走本插件自己的同源路由，不依赖其他 Client 包。
+- 不新增运行时依赖；测试也不引入测试框架依赖（`node:test` 已够用）。
+- 包管理器是 **pnpm**（版本见 `package.json` 的 `packageManager`）；脚本、文档与命令统一用 pnpm，
+  不要用 npm/npx，也不要提交 npm 生成的 lockfile。
+- 任何命令或测试不得写入用户真实的 `$HOME/.dsh` 或 profile；需要 profile 时使用临时 `DSH_HOME`。
+- 不要执行会准备用户 profile 的 `dsh` 子命令。`dsh --version` 安全；`dsh web --help`、`dsh --dump-config`
+  之类必须在显式 `DSH_HOME` 下运行。端测一律通过 `test/support/dsh.js` 启动。
+- 不为了测试方便新增产品导出或放宽封装；确需改接口时先说明理由并同批记录到 `test/AGENTS.md`。
+
+## 验证
+
+- `pnpm check`：语法检查 + 单测 + 集成测（不需要 `dsh`）。
+- `pnpm test:coverage`：覆盖率闸门（行 90 / 分支 80 / 函数 85）。
+- `pnpm test:e2e`：真实 DSH 双设备端测（需要本机 `dsh`，显式运行，默认不跑）。
+
+## 测试（强制）
+
+编写、修改、审查任何测试用例，或改动 `test/**` 之前，**必须先读取并遵循 `test/AGENTS.md`**。
+本文件不重复测试细则；命令、分层、fixture、稳定性与端测规则都以 `test/AGENTS.md` 为准。
+
+## 文档同步
+
+行为或对外结果变化时，同批更新 `README.md`、`docs/DETAIL.md`、`locale/*.json` 与相应测试；
+只改代码不改文档视为未完成。

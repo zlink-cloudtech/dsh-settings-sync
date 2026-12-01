@@ -6,6 +6,7 @@
   "description": "Sync a DSH profile's configuration between devices through a git repository.",
   "keywords": ["dsh", "dsh-bundle", "sync", "backup", "git"],
   "license": "MIT",
+  "packageManager": "pnpm@12.23.0",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -22,8 +23,13 @@
     "icon.svg"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "check": "node --check index.js && node --check client.js && node --test test/*.test.js"
+    "test": "node --test \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
+    "test:unit": "node --test \"test/unit/**/*.test.js\"",
+    "test:integration": "node --test \"test/integration/**/*.test.js\"",
+    "test:watch": "node --test --watch \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
+    "test:e2e": "node --test --env-file=test/e2e/e2e.env --test-timeout=600000 \"test/e2e/**/*.e2e.js\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"lib/**\" --test-coverage-include=\"index.js\" --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=85 \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
+    "check": "node --check index.js && node --check client.js && pnpm test"
   },
   "dsh": {
     "bundle": {

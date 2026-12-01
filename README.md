@@ -38,8 +38,20 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 ## 测试
 
-```bash
-node --test test/*.test.js
-```
+测试集中在 `test/`，分 unit / integration / e2e 三层；编写或修改测试前先读 [`test/AGENTS.md`](test/AGENTS.md)。
 
-17 个用例覆盖合并规则、凭据扫描、双设备上传/下载、漂移确认、路由与同源校验。
+本项目使用 **pnpm**（版本见 `package.json` 的 `packageManager`），请用下面的 pnpm 命令，不要用 npm 运行脚本。
+运行测试只需 Node ≥ 22.8、pnpm 与本机 git；端测另需可执行的 `dsh`。
+根目录的 `pnpm-lock.yaml` 只锁定 pnpm 工具版本（本项目没有运行时依赖），与被同步的 profile lockfile 无关。
+
+| 命令 | 作用 |
+| --- | --- |
+| `pnpm test` | 单测 + 集成测（不需要 `dsh`，不碰 `~/.dsh`） |
+| `pnpm test:unit` | 纯函数、导出面、设置页静态契约 |
+| `pnpm test:integration` | 真实 git + 临时 profile + 假 Host 上下文 |
+| `pnpm test:e2e` | 真实 DSH 双设备端测（需要本机 `dsh`） |
+| `pnpm test:coverage` | 覆盖率闸门（行 90 / 分支 80 / 函数 85） |
+| `pnpm check` | 语法检查 + `pnpm test` |
+
+106 个单测/集成用例 + 7 个端测用例覆盖合并规则、凭据扫描、双设备上传/下载、空仓库播种、漂移确认、回滚、路由与同源校验。
+端测默认跳过；`DSH_E2E_KEEP=1 pnpm test:e2e` 会保留两个隔离实例，便于按 `test/AGENTS.md` 的清单做页面人工验证。

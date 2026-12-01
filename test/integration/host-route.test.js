@@ -1,0 +1,288 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { test } from 'node:test'
+
+import { apply } from '../../index.js'
+import { cleanupRoot, exists, makeRoot } from '../support/env.js'
+import { PATCH_B, PATCH_HOST } from '../support/fixtures.js'
+import { call, callRaw, startPlugin } from '../support/host.js'
+import { makeProfile, readProfile, writeProfile } from '../support/profile.js'
+import { makeBareRemote } from '../support/remote.js'
+
+async function setup(t, label = 'host-route') {
+  const root = await makeRoot(label)
+  t.after(() => cleanupRoot(root, t))
+  return root
+}
+
+/** A profile with the plugin applied, cleaned up with the test. */
+async function start(t, root, name, seed) {
+  const profile = await makeProfile(root, name, seed)
+  const harness = await startPlugin({ ...profile, name: 'web' })
+  t.after(() => harness.dispose())
+  return { profile, harness }
+}
+
+test('the route answers status, persists configuration, and refuses a foreign host', async (t) => {
+  const root = await setup(t)
+  const { harness } = await start(t, root, 'device-a')
+
+  const status = await call(harness, 'status')
+  assert.equal(status.status, 200)
+  assert.equal(status.body.ok, true)
+  assert.equal(status.body.data.profile, 'web')
+  assert.equal(status.body.data.config.branch, 'main')
+  assert.equal(status.body.data.remote, false)
+  assert.deepEqual(
+    status.body.data.diff.map((row) => row.status),
+    ['local-only', 'local-only', 'local-only', 'local-only'],
+    'an unconfigured repository reports every file as local only',
+  )
+
+  const saved = await call(harness, 'saveConfig', { repoUrl: '/tmp/x.git', branch: 'trunk', autoPush: true })
+  assert.equal(saved.status, 200)
+  assert.equal(saved.body.data.config.branch, 'trunk')
+  assert.equal(saved.body.data.config.autoPush, true)
+
+  const foreign = await call(harness, 'status', {}, { host: 'evil.example:3080', origin: 'http://evil.example:3080' })
+  assert.equal(foreign.status, 403)
+  assert.equal(foreign.body.ok, false)
+
+  const crossSite = await call(harness, 'status', {}, { origin: 'http://evil.example' })
+  assert.equal(crossSite.status, 403)
+
+  const unknown = await call(harness, 'nope')
+  assert.equal(unknown.status, 400)
+})
+
+test('the route rejects a wrong method, malformed JSON, an oversized body, and a broken origin', async (t) => {
+  const root = await setup(t)
+  const { harness } = await start(t, root, 'device-a')
+
+  const get = await callRaw(harness, { method: 'GET' })
+  assert.equal(get.status, 405)
+  assert.equal(get.headers.allow, 'POST')
+
+  const malformed = await callRaw(harness, { rawBody: '{not json' })
+  assert.equal(malformed.status, 400)
+  assert.equal(malformed.body.ok, false)
+
+  const oversized = await callRaw(harness, {
+    rawBody: JSON.stringify({ method: 'status', padding: 'x'.repeat(70 * 1024) }),
+  })
+  assert.equal(oversized.status, 400)
+  assert.match(String(oversized.body.error), /too large/)
+
+  const noHost = await callRaw(harness, { body: { method: 'status' }, headers: { host: undefined } })
+  assert.equal(noHost.status, 403)
+
+  const badOrigin = await callRaw(harness, { body: { method: 'status' }, headers: { origin: 'not a url' } })
+  assert.equal(badOrigin.status, 403)
+
+  for (const host of ['localhost:3080', '[::1]:3080']) {
+    const allowed = await callRaw(harness, {
+      body: { method: 'status' },
+      headers: { host, origin: `http://${host}` },
+    })
+    assert.equal(allowed.status, 200, `${host} reaches the same route as the bound address`)
+  }
+
+  const sameOriginWithoutOriginHeader = await callRaw(harness, {
+    body: { method: 'status' },
+    headers: { origin: undefined },
+  })
+  assert.equal(sameOriginWithoutOriginHeader.status, 200, 'a same-host client without an Origin header is allowed')
+})
+
+test('upload then download moves configuration between two devices through the route', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const a = await start(t, root, 'device-a', { patch: PATCH_HOST })
+  const b = await start(t, root, 'device-b', { patch: PATCH_B })
+  for (const { harness } of [a, b]) {
+    await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main', autoPull: true })
+  }
+
+  const emptyStatus = await call(a.harness, 'status')
+  assert.equal(emptyStatus.body.data.hasSnapshot, false, 'an empty repository is reported as having no snapshot')
+
+  const upload = await call(a.harness, 'push')
+  assert.equal(upload.status, 200, JSON.stringify(upload.body))
+  assert.equal(upload.body.data.ok, true)
+  assert.equal(upload.body.data.pushed, true)
+  assert.equal(upload.body.data.seeded, true, 'the first upload seeds the empty repository')
+
+  const seededStatus = await call(a.harness, 'status')
+  assert.equal(seededStatus.body.data.hasSnapshot, true)
+
+  const preview = await call(b.harness, 'pull', { dryRun: true })
+  assert.equal(preview.body.data.diff.length, 1, 'the differing file is reported before writing')
+
+  const download = await call(b.harness, 'pull', {})
+  assert.equal(download.body.data.ok, true, JSON.stringify(download.body.data))
+  assert.equal(download.body.data.restartRequired, true)
+  assert.equal(await readProfile(b.profile, 'cordis.patch.yml'), PATCH_HOST)
+  assert.ok(download.body.data.backupDir, 'a backup directory is recorded')
+
+  // The rollback point the download recorded is reachable through the same route.
+  const statusB = await call(b.harness, 'status')
+  assert.equal(statusB.body.data.rollback.dir, download.body.data.backupDir)
+  const undo = await call(b.harness, 'rollback')
+  assert.equal(undo.body.data.ok, true, JSON.stringify(undo.body.data))
+  assert.equal(undo.body.data.restartRequired, true)
+  assert.equal(await readProfile(b.profile, 'cordis.patch.yml'), PATCH_B)
+  const replay = await call(b.harness, 'rollback')
+  assert.equal(replay.body.ok, false)
+  assert.equal(replay.body.data.blocked, 'nothing-to-roll-back')
+  // Re-download for the credential check below, which needs B back in sync.
+  await call(b.harness, 'pull', { force: true })
+
+  // A credential-shaped edit cannot be uploaded through the route.
+  await writeProfile(
+    a.profile,
+    'cordis.patch.yml',
+    `${PATCH_HOST}    headers:\n      Authorization: "Bearer ${'m'.repeat(24)}"\n`,
+  )
+  const refused = await call(a.harness, 'push')
+  assert.equal(refused.body.data.ok, false)
+  assert.equal(refused.body.data.blocked, 'secrets')
+  assert.equal(refused.body.data.findings.length, 1)
+})
+
+test('a download with nothing configured leaves the profile intact', async (t) => {
+  const root = await setup(t)
+  const { profile, harness } = await start(t, root, 'device-only')
+  const before = await readProfile(profile, 'cordis.patch.yml')
+
+  const preview = await call(harness, 'pull', { dryRun: true })
+  assert.equal(preview.status, 200)
+  assert.equal(preview.body.ok, false)
+  assert.equal(preview.body.data.blocked, 'no-snapshot')
+
+  const applyResult = await call(harness, 'pull', {})
+  assert.equal(applyResult.body.ok, false)
+  assert.equal(applyResult.body.data.blocked, 'no-snapshot')
+
+  for (const file of ['package.json', 'cordis.patch.yml', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
+    assert.ok(await readProfile(profile, file), `${file} still exists`)
+  }
+  assert.equal(await readProfile(profile, 'cordis.patch.yml'), before)
+})
+
+test('the route asks before a first download replaces a configured profile', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const a = await start(t, root, 'device-a', { patch: PATCH_HOST })
+  // This device already has a patch row of its own and was never synced.
+  const c = await start(t, root, 'device-c', { patch: '# mine\n- id: agent-default-model\n  config:\n    provider: local\n' })
+  for (const { harness } of [a, c]) {
+    await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+  }
+  await call(a.harness, 'push')
+
+  const before = await readProfile(c.profile, 'cordis.patch.yml')
+  const refused = await call(c.harness, 'pull')
+  assert.equal(refused.status, 200)
+  assert.equal(refused.body.ok, false)
+  assert.equal(refused.body.data.blocked, 'confirm')
+  assert.equal(refused.body.data.reason, 'first-apply')
+  assert.equal(refused.body.data.ownConfig.patchRows, 1)
+  assert.equal(await readProfile(c.profile, 'cordis.patch.yml'), before)
+
+  const confirmed = await call(c.harness, 'pull', { confirm: true })
+  assert.equal(confirmed.body.data.ok, true, JSON.stringify(confirmed.body.data))
+  assert.equal(await readProfile(c.profile, 'cordis.patch.yml'), PATCH_HOST)
+})
+
+test('a row configuration seeds the repository without a settings visit', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const profile = await makeProfile(root, 'device-seeded')
+  const harness = await startPlugin({ ...profile, name: 'web' }, {
+    repoUrl: remote,
+    branch: 'trunk',
+    autoPush: true,
+  })
+  t.after(() => harness.dispose())
+
+  const status = await call(harness, 'status')
+  assert.equal(status.body.data.config.repoUrl, remote)
+  assert.equal(status.body.data.config.branch, 'trunk')
+  assert.equal(status.body.data.hasSnapshot, false)
+  const state = JSON.parse(await readFile(path.join(profile.home, 'settings-sync', 'state.json'), 'utf8'))
+  assert.equal(state.config.autoPush, true)
+})
+
+test('the plugin stays idle without a profile and resolves DSH_HOME when the Host omits one', async (t) => {
+  const root = await setup(t)
+
+  // No profile at all: apply must warn and register nothing.
+  const idle = await idleContext()
+  apply(idle.ctx, {})
+  assert.equal(idle.routes.size, 0)
+  assert.match(idle.logs.warn.join('\n'), /no profile is running/)
+
+  // A profile-launched Host may only expose DSH_HOME/DSH_PROFILE_DIR.
+  const profile = await makeProfile(root, 'device-env')
+  const previous = {
+    DSH_HOME: process.env.DSH_HOME,
+    DSH_PROFILE_DIR: process.env.DSH_PROFILE_DIR,
+    DSH_PROFILE: process.env.DSH_PROFILE,
+  }
+  process.env.DSH_HOME = profile.home
+  process.env.DSH_PROFILE_DIR = profile.profileDir
+  process.env.DSH_PROFILE = 'web'
+  const envHarness = await idleContext()
+  try {
+    apply(envHarness.ctx, {})
+    const status = await call(envHarness, 'status')
+    assert.equal(status.status, 200)
+    assert.equal(status.body.data.profile, 'web')
+    assert.ok(await exists(path.join(profile.home, 'settings-sync')), 'the engine is bound to DSH_HOME')
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    envHarness.dispose()
+  }
+})
+
+/** A minimal Host context with no profile facts. */
+async function idleContext() {
+  const routes = new Map()
+  const disposers = []
+  const logs = { info: [], warn: [], debug: [], error: [] }
+  const logger = {}
+  for (const level of Object.keys(logs)) logger[level] = (message) => logs[level].push(String(message))
+  const ctx = {
+    logger,
+    effect(fn) {
+      const dispose = fn()
+      if (typeof dispose === 'function') disposers.push(dispose)
+      return dispose
+    },
+    inject(_deps, callback) {
+      callback(ctx)
+      return () => undefined
+    },
+    webServer: {
+      register(route) {
+        routes.set(route.path, route)
+        return () => routes.delete(route.path)
+      },
+      getOrigin() {
+        return 'http://127.0.0.1:3080'
+      },
+    },
+  }
+  return {
+    ctx,
+    routes,
+    logs,
+    origin: 'http://127.0.0.1:3080',
+    host: '127.0.0.1:3080',
+    dispose: () => disposers.forEach((fn) => fn()),
+  }
+}

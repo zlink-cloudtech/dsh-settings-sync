@@ -1,0 +1,267 @@
+/**
+ * Two real DSH instances, one bare git remote.
+ *
+ * Everything here runs against isolated `DSH_HOME` directories under one
+ * test-owned root: the plugin is installed as a linked bundle, both Hosts boot
+ * for real, and the page's HTTP route drives upload, download, rollback, and
+ * the guard rails. Only the rendered page is out of scope; use
+ * `DSH_E2E_KEEP=1 pnpm test:e2e` for the manual GUI checklist in
+ * `test/AGENTS.md`.
+ *
+ * Run only through `pnpm test:e2e`; `verify` skips without the environment
+ * gate so a bare `node --test` never starts DSH.
+ */
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { after, before, suite, test } from 'node:test'
+
+import {
+  api,
+  bootHost,
+  bootUrl,
+  dumpConfig,
+  findDsh,
+  freePort,
+  installBundle,
+  stopHost,
+} from '../support/dsh.js'
+import { cleanupRoot, exists, makeRoot } from '../support/paths.js'
+
+const REPO = path.join(import.meta.dirname, '..', '..')
+const KEEP = process.env.DSH_E2E_KEEP === '1'
+const LAB_PATCH = `# profile patch written on device A
+- id: agent-default-model
+  config:
+    provider: lab-magpie
+    model: "midea/volcengine-deepseek-v4.1-flash"
+`
+
+/** The remote HEAD of one file, as a person would inspect it. */
+function remoteFile(remote, rel, branch = 'main') {
+  return execFileSync('git', ['--git-dir', remote, 'show', `${branch}:${rel}`], { encoding: 'utf8' })
+}
+
+function remoteBranchExists(remote, branch = 'main') {
+  try {
+    execFileSync('git', ['--git-dir', remote, 'rev-parse', '--verify', branch], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+function syncRepo(home) {
+  return path.join(home, 'settings-sync', 'repo')
+}
+
+function profilePath(home, file) {
+  return path.join(home, 'profiles', 'web', file)
+}
+
+async function readProfile(home, file) {
+  return await readFile(profilePath(home, file), 'utf8')
+}
+
+async function writeProfile(home, file, content) {
+  await writeFile(profilePath(home, file), content, 'utf8')
+}
+
+/** Start one isolated lab: two installed, booted Hosts and one bare remote. */
+async function createLab(root) {
+  const remote = path.join(root, 'remote.git')
+  await mkdir(remote, { recursive: true })
+  execFileSync('git', ['init', '--bare', '--initial-branch=main', remote], { stdio: 'ignore' })
+
+  const homeA = path.join(root, 'home-a')
+  const homeB = path.join(root, 'home-b')
+  await mkdir(homeA, { recursive: true })
+  await mkdir(homeB, { recursive: true })
+  installBundle(homeA, REPO)
+  installBundle(homeB, REPO)
+  await writeProfile(homeA, 'cordis.patch.yml', LAB_PATCH)
+
+  const a = await bootHost({ home: homeA, port: await freePort(), logPath: path.join(root, 'boot-a.log') })
+  try {
+    const b = await bootHost({ home: homeB, port: await freePort(), logPath: path.join(root, 'boot-b.log') })
+    return { root, remote, homeA, homeB, a, b }
+  } catch (error) {
+    await stopHost(a)
+    throw error
+  }
+}
+
+const disabled = process.env.DSH_E2E !== '1'
+
+suite('two-device settings sync', {
+  skip: disabled ? 'set DSH_E2E=1 (pnpm test:e2e) to run the real-DSH end-to-end suite' : false,
+  timeout: 300_000,
+}, () => {
+  /** @type {Awaited<ReturnType<typeof createLab>> | undefined} */
+  let lab
+  /** @type {string | undefined} */
+  let root
+
+  before(async () => {
+    const version = findDsh()
+    assert.ok(
+      version,
+      `the 'dsh' executable is required for the end-to-end suite (DSH_BIN=${process.env.DSH_BIN ?? 'dsh'})`,
+    )
+    root = await makeRoot('e2e')
+    lab = await createLab(root)
+  })
+
+  after(async (t) => {
+    if (!lab) {
+      // A partial lab still owns its root; stop what was started and clean up.
+      if (root && !KEEP) await cleanupRoot(root, t)
+      return
+    }
+    const { a, b } = lab
+    if (KEEP) {
+      t.diagnostic(`kept two isolated Hosts running:`)
+      t.diagnostic(`  A ${bootUrl(a.logPath) ?? a.url}  (pid ${a.child.pid}, log ${a.logPath})`)
+      t.diagnostic(`  B ${bootUrl(b.logPath) ?? b.url}  (pid ${b.child.pid}, log ${b.logPath})`)
+      t.diagnostic(`  lab root ${lab.root}`)
+      t.diagnostic(`  stop with: kill ${a.child.pid} ${b.child.pid}`)
+      return
+    }
+    await stopHost(a)
+    await stopHost(b)
+    await cleanupRoot(lab.root, t)
+  })
+
+  test('an unconfigured device refuses a download instead of clearing its profile', async () => {
+    const isolation = await api(lab.a.port, 'status')
+    assert.ok(isolation.body.data.profileDir.startsWith(lab.homeA),
+      'the instance is bound to its isolated DSH_HOME, not an inherited profile')
+    const before = await readProfile(lab.homeA, 'cordis.patch.yml')
+    const result = await api(lab.a.port, 'pull', {})
+    assert.equal(result.body.data.ok, false)
+    assert.equal(result.body.data.blocked, 'no-snapshot')
+    assert.equal(await readProfile(lab.homeA, 'cordis.patch.yml'), before)
+    assert.ok(await exists(profilePath(lab.homeA, 'package.json')))
+  })
+
+  test('an empty remote refuses a download and then accepts the first upload', async () => {
+    const saved = await api(lab.a.port, 'saveConfig', { repoUrl: lab.remote, branch: 'main', autoPull: true })
+    assert.equal(saved.body.data.ok, true, JSON.stringify(saved.body.data))
+
+    const empty = await api(lab.a.port, 'pull', {})
+    assert.equal(empty.body.data.blocked, 'no-snapshot')
+    assert.equal(empty.body.data.emptyRemote, true, 'the refusal names the empty repository')
+    assert.match(await readProfile(lab.homeA, 'cordis.patch.yml'), /lab-magpie/)
+
+    const status = await api(lab.a.port, 'status')
+    assert.equal(status.body.data.hasSnapshot, false)
+    assert.equal(status.body.data.config.repoUrl, lab.remote)
+
+    const push = await api(lab.a.port, 'push', {})
+    assert.equal(push.body.data.ok, true, JSON.stringify(push.body.data))
+    assert.equal(push.body.data.seeded, true, 'the first upload seeds the empty repository')
+    assert.ok(remoteBranchExists(lab.remote))
+    assert.match(remoteFile(lab.remote, 'profiles/web/cordis.patch.yml'), /lab-magpie/)
+    const seeded = await api(lab.a.port, 'status')
+    assert.equal(seeded.body.data.hasSnapshot, true)
+  })
+
+  test('device B previews, downloads, and composes the uploaded configuration', async () => {
+    await api(lab.b.port, 'saveConfig', { repoUrl: lab.remote, branch: 'main' })
+    const preview = await api(lab.b.port, 'pull', { dryRun: true })
+    assert.equal(preview.body.data.ok, true, JSON.stringify(preview.body.data))
+    assert.ok(preview.body.data.diff.length > 0, 'the preview lists the differing files')
+    assert.doesNotMatch(await readProfile(lab.homeB, 'cordis.patch.yml'), /lab-magpie/,
+      'a preview writes nothing')
+
+    const download = await api(lab.b.port, 'pull', {})
+    assert.equal(download.body.data.ok, true, JSON.stringify(download.body.data))
+    assert.equal(download.body.data.restartRequired, true)
+    assert.ok(download.body.data.backupDir)
+    assert.equal(await readProfile(lab.homeB, 'cordis.patch.yml'), LAB_PATCH)
+    assert.equal(await readProfile(lab.homeB, 'package.json'), await readProfile(lab.homeA, 'package.json'))
+
+    // Composition is what actually loads the downloaded rows: restart B and ask
+    // the launcher to dump the composed profile.
+    await stopHost(lab.b)
+    const composed = dumpConfig(lab.homeB)
+    assert.match(composed, /lab-magpie/, 'the downloaded row reaches the composed profile')
+    lab.b = await bootHost({
+      home: lab.homeB,
+      port: await freePort(),
+      logPath: path.join(lab.root, 'boot-b-2.log'),
+    })
+  })
+
+  test('a credential-shaped edit is refused and never reaches the remote', async () => {
+    await writeProfile(
+      lab.homeA,
+      'cordis.patch.yml',
+      `${LAB_PATCH}    headers:\n      Authorization: "Bearer ${'n'.repeat(24)}"\n`,
+    )
+    const refused = await api(lab.a.port, 'push', {})
+    assert.equal(refused.body.data.ok, false)
+    assert.equal(refused.body.data.blocked, 'secrets')
+    assert.equal(refused.body.data.findings.length >= 1, true)
+    assert.doesNotMatch(remoteFile(lab.remote, 'profiles/web/cordis.patch.yml'), /leaked/)
+    const leftovers = execFileSync('git', ['-C', syncRepo(lab.homeA), 'status', '--porcelain'], { encoding: 'utf8' })
+    assert.equal(leftovers.trim(), '', 'the refused snapshot is cleaned out of the worktree')
+
+    await writeProfile(lab.homeA, 'cordis.patch.yml', LAB_PATCH)
+  })
+
+  test('an unsynced local edit asks before a download replaces it', async () => {
+    await writeProfile(lab.homeA, 'pnpm-workspace.yaml', 'packages:\n  - .\nallowBuilds:\n  ssh2: true\n')
+    const upload = await api(lab.a.port, 'push', {})
+    assert.equal(upload.body.data.ok, true, JSON.stringify(upload.body.data))
+
+    await writeProfile(lab.homeB, 'pnpm-workspace.yaml', 'packages:\n  - .\nallowBuilds:\n  cpu-features: true\n')
+    const drift = await api(lab.b.port, 'pull', {})
+    assert.equal(drift.body.data.blocked, 'drift')
+    const forced = await api(lab.b.port, 'pull', { force: true })
+    assert.equal(forced.body.data.ok, true, JSON.stringify(forced.body.data))
+    assert.match(await readProfile(lab.homeB, 'pnpm-workspace.yaml'), /ssh2: true/)
+    assert.match(await readFile(path.join(forced.body.data.backupDir, 'pnpm-workspace.yaml'), 'utf8'), /cpu-features/,
+      'the replaced file is recoverable from the backup')
+  })
+
+  test('a download mirrors a deletion, and rollback restores it', async () => {
+    const repo = syncRepo(lab.homeA)
+    execFileSync('git', ['-C', repo, 'rm', '-q', 'profiles/web/pnpm-workspace.yaml'])
+    execFileSync('git', ['-C', repo, 'commit', '-q', '-m', 'drop the workspace file'])
+    execFileSync('git', ['-C', repo, 'push', '-q', 'origin', 'main'])
+
+    const mirrored = await api(lab.b.port, 'pull', {})
+    assert.equal(mirrored.body.data.ok, true, JSON.stringify(mirrored.body.data))
+    assert.deepEqual(mirrored.body.data.removed, ['pnpm-workspace.yaml'])
+    assert.equal(await exists(profilePath(lab.homeB, 'pnpm-workspace.yaml')), false)
+    assert.match(await readFile(path.join(mirrored.body.data.backupDir, 'pnpm-workspace.yaml'), 'utf8'), /ssh2/,
+      'the deleted file is in the backup')
+
+    const undo = await api(lab.b.port, 'rollback', {})
+    assert.equal(undo.body.data.ok, true, JSON.stringify(undo.body.data))
+    assert.match(await readProfile(lab.homeB, 'pnpm-workspace.yaml'), /ssh2/)
+    const after = await api(lab.b.port, 'status')
+    assert.notEqual(after.body.data.rollback?.dir, mirrored.body.data.backupDir, 'the used point is dropped')
+  })
+
+  test('a configured device that never synced asks before the first download', async () => {
+    await rm(path.join(lab.homeB, 'settings-sync', 'state.json'), { force: true })
+    await writeProfile(
+      lab.homeB,
+      'cordis.patch.yml',
+      `${await readProfile(lab.homeB, 'cordis.patch.yml')}- id: local-own-row\n  config:\n    mine: true\n`,
+    )
+
+    const first = await api(lab.b.port, 'pull', {})
+    assert.equal(first.body.data.blocked, 'confirm')
+    assert.equal(first.body.data.reason, 'first-apply')
+    assert.ok(first.body.data.ownConfig.patchRows >= 1, 'the confirmation lists the local configuration')
+    assert.match(await readProfile(lab.homeB, 'cordis.patch.yml'), /local-own-row/, 'nothing is written before consent')
+
+    const confirmed = await api(lab.b.port, 'pull', { confirm: true })
+    assert.equal(confirmed.body.data.ok, true, JSON.stringify(confirmed.body.data))
+    assert.doesNotMatch(await readProfile(lab.homeB, 'cordis.patch.yml'), /local-own-row/)
+  })
+})
