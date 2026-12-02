@@ -216,6 +216,9 @@ export function apply(ctx, rowConfig = {}) {
       web.webServer.register({
         kind: 'exact',
         path: API_PATH,
+        // DSH 0.2.3 already defaults to required; declaring it keeps the route
+        // behind host admission even if that default ever changes.
+        auth: 'required',
         handler: (req, res) => {
           void handleRequest(web, req, res)
         },

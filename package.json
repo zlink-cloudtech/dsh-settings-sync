@@ -21,7 +21,8 @@
   "homepage": "https://github.com/zlink-cloudtech/dsh-settings-sync#readme",
   "bugs": "https://github.com/zlink-cloudtech/dsh-settings-sync/issues",
   "engines": {
-    "node": ">=22.8.0"
+    "node": ">=22.8.0",
+    "dsh": ">=0.2.3-0"
   },
   "packageManager": "pnpm@12.23.0",
   "exports": {

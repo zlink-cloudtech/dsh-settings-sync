@@ -36,6 +36,14 @@ test('the manifest can be published: it is not private and names its licence', (
   assert.match(manifest.description, /\S/, 'the registry listing needs a description')
 })
 
+test('the manifest requires the host release that admits routes by default', () => {
+  assert.equal(
+    manifest.engines.dsh,
+    '>=0.2.3-0',
+    'DSH 0.2.3 made route admission required by default, and the range includes its prereleases',
+  )
+})
+
 test('the manifest points npm at the repository the README links to', () => {
   assert.equal(manifest.repository.type, 'git')
   assert.equal(manifest.repository.url, 'git+https://github.com/zlink-cloudtech/dsh-settings-sync.git')

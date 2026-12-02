@@ -6,7 +6,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 ## 安装
 
-前置条件：已安装 DSH；`PATH` 里有 `git`。插件安装由 DSH 的插件管理器完成，过程中还会用到 `pnpm`（启动器自带的包管理器优先，没有时取 `PATH` 里的 pnpm）。
+前置条件：DSH ≥ 0.2.3（该版本起 WebServer 路由默认要求准入）；`PATH` 里有 `git`。插件安装由 DSH 的插件管理器完成，过程中还会用到 `pnpm`（启动器自带的包管理器优先，没有时取 `PATH` 里的 pnpm）。
 
 本插件发布在 npm 上，包名是 `@zlink-cloudtech/dsh-settings-sync`，安装时由插件管理器从 registry 取包。
 

@@ -88,6 +88,7 @@ Seeding only applies while no remote is configured yet, so a later change on the
 
 ## Requirements and limits
 
+- DSH 0.2.3 or newer is required (`engines.dsh`). From that release a named WebServer route is admitted only for an authenticated peer unless it declares otherwise, and `/settings-sync/api` declares `auth: 'required'`.
 - `git` must be on `PATH`, with credentials already working for the remote (SSH agent, credential helper, or a token in the keychain). The plugin never prompts for credentials and never stores them.
 - The remote may be a brand new empty repository: the first upload creates the configured branch and writes the snapshot into it, so no "initialize with a README" step is needed.
 - The repository worktree is a normal git checkout under `$DSH_HOME/settings-sync/repo`; it can be inspected with ordinary git commands.
