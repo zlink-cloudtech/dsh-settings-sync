@@ -79,11 +79,14 @@ E2E 文件有环境门禁，裸跑会 skip，但也别依赖这一点。
 - 单个 lab 根目录，两个 `DSH_HOME` 都在根下；每条 `dsh` 命令显式传 `DSH_HOME`，并清掉继承的
   `DSH_PROFILE_DIR`/`DSH_PROFILE`（`support/dsh.js` 的 `labEnv`），启动前用 `assertTempPath` 校验。
 - 动态端口（`freePort()`），不要用 3099/3100；启动后轮询 `/settings-sync/api` 的 status。
+- Web Host 启动后先用 URL 里的 token 换一个会话 cookie，`support/dsh.js` 会自动完成这一步并带上 cookie；
+  需要手工 curl 时也要先访问 `/?token=...`。
 - 结束用 `stopHost()`（SIGTERM → 5s → SIGKILL）；实例以 detached + unref 启动，normal 模式必须显式停掉，
   keep 模式则让实例活过测试进程；进程退出时按进程组兜底清理；失败时保留 lab 并打印日志路径。
 - 人工 GUI 验证：`DSH_E2E_KEEP=1 pnpm test:e2e` 后打开两个实例 URL，在
-  **Settings → 配置同步** 检查：远端/分支显示正确、状态与按钮可用、首次下载确认框内容完整、
-  回滚提示正确、明暗主题下颜色与间距正常。自动端测不声称验证了渲染页，也不引入浏览器 mock/renderer。
+   **Settings → 配置同步** 检查：远端/分支显示正确、状态与按钮可用、首次下载确认框内容完整、
+   回滚提示正确、**插件数据** 列表与浏览框可用（目录进出、选文件、选当前目录）、告警弹窗文案完整、
+   明暗主题下颜色与间距正常。自动端测不声称验证了渲染页，也不引入浏览器 mock/renderer。
 
 ## 写测试的流程
 
@@ -99,8 +102,8 @@ E2E 文件有环境门禁，裸跑会 skip，但也别依赖这一点。
 - 覆盖率：行 ≥ 90%、分支 ≥ 80%、函数 ≥ 85%（`pnpm test:coverage`）。`client.js` 是浏览器脚本，
   Node 覆盖率无法插桩，由 `test/unit/client-contract.test.js` 静态契约覆盖；`scripts/version-check.js`
   同样不在采集范围（`--test-coverage-include` 只含 `lib/**` 与 `index.js`），由 `test/unit/version-check.test.js` 覆盖。
-- 当前基线：单测 + 集成测 121 个用例（约 9s，并行）；端测 7 个用例（约 15s）；覆盖率
-  行 97.5 / 分支 89.3 / 函数 92.0。用例数或耗时明显变化时更新本段。
+- 当前基线：单测 + 集成测 144 个用例（约 11s，并行）；端测 8 个用例（约 11s）；覆盖率
+  行 95.4 / 分支 87.2 / 函数 89.2。用例数或耗时明显变化时更新本段。
 - 不提交 `test.only`、无理由的 `skip`、调试 `console.log`、临时目录或 `TEST_KEEP_TMP` 产物。
 - 新增/删除命令、层或 helper 时，同批更新本文件与 `package.json`。
 - 不创建 `test/README.md`；测试规范只维护本文件。

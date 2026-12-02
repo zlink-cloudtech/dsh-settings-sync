@@ -92,14 +92,42 @@ window.__ModuleLoader__.load({
       'The package install failed: {log}': 'The package install failed: {log}',
       'Packages installed.': 'Packages installed.',
       'Repository worktree: {path}': 'Repository worktree: {path}',
-      'This page syncs the profile configuration only: package.json, cordis.patch.yml, pnpm-lock.yaml and pnpm-workspace.yaml. Credentials, sessions, logs, and installed packages stay on this device.':
-        'This page syncs the profile configuration only: package.json, cordis.patch.yml, pnpm-lock.yaml and pnpm-workspace.yaml. Credentials, sessions, logs, and installed packages stay on this device.',
+      'This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.':
+        'This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.',
       'remote-only': 'remote only',
       'local-only': 'local only',
       modified: 'modified',
       same: 'same',
       written: 'written',
       removed: 'removed',
+      'Plugin data': 'Plugin data',
+      'Files and folders under the Harness home that plugins keep their own settings in.':
+        'Files and folders under the Harness home that plugins keep their own settings in.',
+      'Browse…': 'Browse…',
+      'No data paths yet.': 'No data paths yet.',
+      'Remove': 'Remove',
+      'Reference list': 'Reference list',
+      'Add': 'Add',
+      'Choose a file or folder': 'Choose a file or folder',
+      'Home': 'Harness home',
+      'Select this folder': 'Select this folder',
+      'Close': 'Close',
+      'Warnings for {path}': 'Warnings for {path}',
+      'Add anyway': 'Add anyway',
+      '{size} in {count} file(s)': '{size} in {count} file(s)',
+      'This path is already in the list.': 'This path is already in the list.',
+      'This path usually holds credentials. Anyone who can read the repository can read it, and git history keeps it even after a later deletion.':
+        'This path usually holds credentials. Anyone who can read the repository can read it, and git history keeps it even after a later deletion.',
+      'This path can be very large. The repository grows with it and every upload reads it again.':
+        'This path can be very large. The repository grows with it and every upload reads it again.',
+      'This path holds data a plugin rebuilds automatically; restoring it can bring back stale state.':
+        'This path holds data a plugin rebuilds automatically; restoring it can bring back stale state.',
+      'This path holds MCP connector settings, including request headers that may carry credentials.':
+        'This path holds MCP connector settings, including request headers that may carry credentials.',
+      'Workspace list': 'Workspace list',
+      'Remote hosts': 'Remote hosts',
+      'Windows MCP versions': 'Windows MCP versions',
+      'Task board': 'Task board',
     }
 
     const ZH = {
@@ -180,14 +208,42 @@ window.__ModuleLoader__.load({
       'The package install failed: {log}': '依赖安装失败：{log}',
       'Packages installed.': '依赖已安装。',
       'Repository worktree: {path}': '仓库工作树：{path}',
-      'This page syncs the profile configuration only: package.json, cordis.patch.yml, pnpm-lock.yaml and pnpm-workspace.yaml. Credentials, sessions, logs, and installed packages stay on this device.':
-        '本页只同步 profile 配置：package.json、cordis.patch.yml、pnpm-lock.yaml、pnpm-workspace.yaml。凭据、会话、日志与已安装依赖都留在本机。',
+      'This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.':
+        '本页同步 profile 配置（package.json、cordis.patch.yml、pnpm-lock.yaml、pnpm-workspace.yaml），以及你在下面添加的插件数据路径。其余内容都留在本机。',
       'remote-only': '仅远端',
       'local-only': '仅本机',
       modified: '已修改',
       same: '一致',
       written: '已写入',
       removed: '已删除',
+      'Plugin data': '插件数据',
+      'Files and folders under the Harness home that plugins keep their own settings in.':
+        '插件保存在 Harness 主目录里的文件与目录，用来记住各自的设置。',
+      'Browse…': '浏览…',
+      'No data paths yet.': '还没有选择任何路径。',
+      'Remove': '移除',
+      'Reference list': '参考清单',
+      'Add': '添加',
+      'Choose a file or folder': '选择文件或目录',
+      'Home': 'Harness 主目录',
+      'Select this folder': '选择当前目录',
+      'Close': '关闭',
+      'Warnings for {path}': '{path} 的提醒',
+      'Add anyway': '仍然添加',
+      '{size} in {count} file(s)': '{size}，共 {count} 个文件',
+      'This path is already in the list.': '这个路径已经在清单里了。',
+      'This path usually holds credentials. Anyone who can read the repository can read it, and git history keeps it even after a later deletion.':
+        '这个路径通常存放凭据。能读到仓库的人都能读到它；即使之后删掉，git 历史里仍然可以查到。',
+      'This path can be very large. The repository grows with it and every upload reads it again.':
+        '这个路径可能非常大。仓库会跟着变大，而且每次上传都要重新读一遍。',
+      'This path holds data a plugin rebuilds automatically; restoring it can bring back stale state.':
+        '这个路径里是插件能自动重建的数据，恢复过来可能带回已经过期的状态。',
+      'This path holds MCP connector settings, including request headers that may carry credentials.':
+        '这个路径里是 MCP 连接器设置，其中的请求头可能带凭据。',
+      'Workspace list': '工作区列表',
+      'Remote hosts': '远程主机',
+      'Windows MCP versions': 'Windows MCP 版本',
+      'Task board': '任务板',
     }
 
     const CSS = `
@@ -219,6 +275,13 @@ window.__ModuleLoader__.load({
 .dsh-sync__confirm { border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-sm, 8px); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .dsh-sync__details { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsh-sync__details pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.dsh-sync__overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; background: var(--dsw-alias-bg-mask, color-mix(in srgb, var(--dsw-alias-label-primary) 40%, transparent)); }
+.dsh-sync__dialog { width: min(560px, 94vw); max-height: 72vh; overflow: auto; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.dsh-sync__crumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.dsh-sync__crumb { font-size: 12px; border: none; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; padding: 0; font-family: inherit; }
+@media (hover: hover) { .dsh-sync__crumb:hover { color: var(--dsw-alias-label-primary); } }
+.dsh-sync__entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px; border-radius: 8px; font-size: 13px; cursor: pointer; border: none; background: transparent; color: inherit; width: 100%; text-align: left; font-family: inherit; }
+@media (hover: hover) { .dsh-sync__entry:hover { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); } }
 `
 
     return {
@@ -231,6 +294,35 @@ window.__ModuleLoader__.load({
         }
         const t = ctx.locale.bind(NAMESPACE)
 
+        /** Warning identifiers the host reports, mapped to the text the page shows. */
+        const WARNING_TEXT = {
+          credentials: 'This path usually holds credentials. Anyone who can read the repository can read it, and git history keeps it even after a later deletion.',
+          sessions: 'This path can be very large. The repository grows with it and every upload reads it again.',
+          generated: 'This path holds data a plugin rebuilds automatically; restoring it can bring back stale state.',
+          connector: 'This path holds MCP connector settings, including request headers that may carry credentials.',
+        }
+
+        /** Reference entries, mapped to their localized name. */
+        const KNOWN_LABEL = {
+          workspace: 'Workspace list',
+          ssh: 'Remote hosts',
+          windowsMcp: 'Windows MCP versions',
+          taskBoard: 'Task board',
+        }
+
+        /** Human-readable size for the data list. */
+        const formatBytes = (bytes) => {
+          const value = Number(bytes ?? 0)
+          if (!Number.isFinite(value) || value <= 0) return '0 B'
+          const units = ['B', 'KB', 'MB', 'GB']
+          let size = value
+          let index = 0
+          while (size >= 1024 && index < units.length - 1) {
+            size /= 1024
+            index += 1
+          }
+          return size >= 10 || index === 0 ? `${Math.round(size)} ${units[index]}` : `${size.toFixed(1)} ${units[index]}`
+        }
         const format = (key, values) => {
           const template = t(key)
           return String(template).replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ''))
@@ -272,6 +364,8 @@ window.__ModuleLoader__.load({
           const [error, setError] = React.useState(null)
           const [notice, setNotice] = React.useState(null)
           const [refreshKey, setRefreshKey] = React.useState(0)
+          const [picker, setPicker] = React.useState(null)
+          const [pendingAdd, setPendingAdd] = React.useState(null)
 
           const load = React.useCallback(async () => {
             try {
@@ -425,7 +519,55 @@ window.__ModuleLoader__.load({
               }
             })
 
-          const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, debounceMs: 5000 }
+          const loadListing = async (rel) => {
+            setPicker((current) => ({ path: rel ?? '', crumbs: current?.crumbs ?? [], entries: [], loading: true, error: null }))
+            try {
+              const result = await post('browse', { path: rel ?? '' })
+              setPicker({ ...result.listing, loading: false, error: null })
+            } catch (failure) {
+              setPicker((current) => ({ ...(current ?? { path: '', crumbs: [], entries: [] }), loading: false, error: failure.message }))
+            }
+          }
+
+          const openPicker = () => {
+            void loadListing('')
+          }
+
+          const addPath = (rel) =>
+            act('data', async () => {
+              const current = draft?.dataPaths ?? status?.config?.dataPaths ?? []
+              if (current.includes(rel)) return { tone: 'warn', message: t('This path is already in the list.') }
+              const next = { ...(draft ?? status?.config ?? {}), dataPaths: [...current, rel] }
+              const saved = await post('saveConfig', next)
+              setDraft(saved.config)
+              setPicker(null)
+              setPendingAdd(null)
+              return { tone: 'ok', message: t('Saved configuration.') }
+            })
+
+          const removePath = (rel) =>
+            act('data', async () => {
+              const current = draft?.dataPaths ?? status?.config?.dataPaths ?? []
+              const next = { ...(draft ?? status?.config ?? {}), dataPaths: current.filter((value) => value !== rel) }
+              const saved = await post('saveConfig', next)
+              setDraft(saved.config)
+              return { tone: 'ok', message: t('Saved configuration.') }
+            })
+
+          const choosePath = async (rel) => {
+            try {
+              const result = await post('describeDataPath', { path: rel })
+              const warnings = (result.warnings ?? []).map((id) => WARNING_TEXT[id]).filter(Boolean)
+              if (warnings.length === 0) {
+                await addPath(result.path)
+                return
+              }
+              setPendingAdd({ path: result.path, warnings, bytes: result.bytes ?? 0, files: result.files ?? 0 })
+            } catch (failure) {
+              setError(failure.message)
+            }
+          }
+          const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, debounceMs: 5000, dataPaths: [] }
           const configured = String(config.repoUrl ?? '').trim().length > 0
           const pending = (status?.diff ?? []).filter((row) => row.status !== 'same')
           // An empty repository makes every local file "local only", which reads as
@@ -442,7 +584,7 @@ window.__ModuleLoader__.load({
               { className: 'dsh-sync__card' },
               h('h3', { className: 'dsh-sync__title' }, t('Settings sync')),
               h('p', { className: 'dsh-sync__hint' }, t('Back up and restore this profile through a git repository.')),
-              h('p', { className: 'dsh-sync__hint' }, t('This page syncs the profile configuration only: package.json, cordis.patch.yml, pnpm-lock.yaml and pnpm-workspace.yaml. Credentials, sessions, logs, and installed packages stay on this device.')),
+              h('p', { className: 'dsh-sync__hint' }, t('This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.')),
             ),
             h(
               'section',
@@ -520,6 +662,81 @@ window.__ModuleLoader__.load({
               ),
               h('p', { className: 'dsh-sync__hint' }, t('Upload after this device edits a synced file.')),
               status?.repoDir ? h('p', { className: 'dsh-sync__hint dsh-sync__path' }, format(t('Repository worktree: {path}'), { path: status.repoDir })) : null,
+            ),
+            h(
+              'section',
+              { className: 'dsh-sync__card' },
+              h('div', { className: 'dsh-sync__row dsh-sync__row--between' }, h('strong', null, t('Plugin data'))),
+              h('p', { className: 'dsh-sync__hint' }, t('Files and folders under the Harness home that plugins keep their own settings in.')),
+              (status?.dataPaths ?? []).length === 0
+                ? h('p', { className: 'dsh-sync__hint' }, t('No data paths yet.'))
+                : h(
+                    'ul',
+                    { className: 'dsh-sync__list' },
+                    (status?.dataPaths ?? []).map((row) =>
+                      h(
+                        'li',
+                        { className: 'dsh-sync__item', key: row.key },
+                        h(
+                          'span',
+                          null,
+                          h('span', { className: 'dsh-sync__path' }, row.key),
+                          h(
+                            'span',
+                            { className: 'dsh-sync__chip', style: { marginLeft: 8 } },
+                            row.exists === false
+                              ? t('local-only')
+                              : row.kind === 'directory'
+                                ? format(t('{size} in {count} file(s)'), { size: formatBytes(row.bytes ?? 0), count: row.files ?? 0 })
+                                : formatBytes(row.bytes ?? 0),
+                          ),
+                        ),
+                        h(
+                          'button',
+                          { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => removePath(row.key) },
+                          t('Remove'),
+                        ),
+                      ),
+                    ),
+                  ),
+              h(
+                'div',
+                { className: 'dsh-sync__row' },
+                h(
+                  'button',
+                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: openPicker },
+                  t('Browse…'),
+                ),
+              ),
+              (status?.knownData ?? []).filter((row) => !(status?.config?.dataPaths ?? []).includes(row.path)).length > 0
+                ? h(
+                    'details',
+                    { className: 'dsh-sync__details' },
+                    h('summary', null, t('Reference list')),
+                    h(
+                      'ul',
+                      { className: 'dsh-sync__list', style: { marginTop: 8 } },
+                      (status?.knownData ?? [])
+                        .filter((row) => !(status?.config?.dataPaths ?? []).includes(row.path))
+                        .map((row) =>
+                          h(
+                            'li',
+                            { className: 'dsh-sync__item', key: row.path },
+                            h(
+                              'span',
+                              { className: 'dsh-sync__path' },
+                              `${t(KNOWN_LABEL[row.id] ?? row.path)} · ${row.path}${row.exists === false ? '' : ` · ${formatBytes(row.bytes ?? 0)}`}`,
+                            ),
+                            h(
+                              'button',
+                              { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => { void choosePath(row.path) } },
+                              t('Add'),
+                            ),
+                          ),
+                        ),
+                    ),
+                  )
+                : null,
             ),
             h(
               'section',
@@ -730,6 +947,90 @@ window.__ModuleLoader__.load({
                 : null,
               error ? h('div', { className: 'dsh-sync__hint dsh-sync__error' }, error) : null,
             ),
+            picker
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog' },
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row dsh-sync__row--between' },
+                      h('strong', null, t('Choose a file or folder')),
+                      h('button', { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: () => setPicker(null) }, t('Close')),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__crumbs' },
+                      (picker.crumbs ?? []).map((crumb) =>
+                        h(
+                          'button',
+                          {
+                            className: 'dsh-sync__crumb',
+                            type: 'button',
+                            key: crumb.path || 'home',
+                            onClick: () => { void loadListing(crumb.path) },
+                          },
+                          crumb.path === '' ? t('Home') : crumb.path.split('/').pop(),
+                        ),
+                      ),
+                    ),
+                    picker.error ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, picker.error) : null,
+                    h(
+                      'ul',
+                      { className: 'dsh-sync__list' },
+                      (picker.entries ?? []).map((entry) =>
+                        h(
+                          'li',
+                          { key: entry.path },
+                          h(
+                            'button',
+                            {
+                              className: 'dsh-sync__entry',
+                              type: 'button',
+                              onClick: () => {
+                                if (entry.kind === 'directory') void loadListing(entry.path)
+                                else void choosePath(entry.path)
+                              },
+                            },
+                            h('span', null, entry.kind === 'directory' ? `${entry.name}/` : entry.name),
+                            h('span', { className: 'dsh-sync__hint' }, entry.kind === 'directory' ? '' : formatBytes(entry.size ?? 0)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: picker.loading === true, onClick: () => { void choosePath(picker.path) } },
+                        t('Select this folder'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+            pendingAdd
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog' },
+                    h('strong', null, format(t('Warnings for {path}'), { path: pendingAdd.path })),
+                    pendingAdd.warnings.map((warning) => h('p', { className: 'dsh-sync__hint dsh-sync__warn', key: warning }, t(warning))),
+                    h('p', { className: 'dsh-sync__hint' }, format(t('{size} in {count} file(s)'), { size: formatBytes(pendingAdd.bytes), count: pendingAdd.files })),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h('button', { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null, onClick: () => { void addPath(pendingAdd.path) } }, t('Add anyway')),
+                      h('button', { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => setPendingAdd(null) }, t('Cancel')),
+                    ),
+                  ),
+                )
+              : null,
           )
         }
 

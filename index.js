@@ -14,6 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { createEngine, SYNCED_FILES } from './lib/engine.js'
+import { dataAbsPath, describePath, listDirectory, normalizeDataPath, warningsFor } from './lib/data.js'
 
 export const name = 'settings-sync'
 
@@ -85,7 +86,7 @@ export function apply(ctx, rowConfig = {}) {
   }
 
   /**
-   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback'} action
+   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'browse' | 'describeDataPath'} action
    * @param {Record<string, any>} params
    */
   async function dispatch(action, params) {
@@ -101,6 +102,7 @@ export function apply(ctx, rowConfig = {}) {
           autoPush: Boolean(params.autoPush),
           autoPull: Boolean(params.autoPull),
           debounceMs: params.debounceMs,
+          ...(Array.isArray(params.dataPaths) ? { dataPaths: params.dataPaths } : {}),
         })
         lastConfig = {
           autoPush: config.autoPush,
@@ -108,6 +110,17 @@ export function apply(ctx, rowConfig = {}) {
           debounceMs: config.debounceMs,
         }
         return { ok: true, config }
+      }
+      case 'browse': {
+        const listing = await listDirectory(profile.home, String(params.path ?? ''))
+        return { ok: true, listing }
+      }
+      case 'describeDataPath': {
+        const result = normalizeDataPath(profile.home, String(params.path ?? ''))
+        if (!result.ok) throw new Error(result.message)
+        const absolute = dataAbsPath(profile.home, result.path)
+        const summary = await describePath(absolute)
+        return { ok: true, path: result.path, warnings: warningsFor(result.path), ...summary }
       }
       case 'push':
         return await serial(() => engine.push({ tryPush: true }))

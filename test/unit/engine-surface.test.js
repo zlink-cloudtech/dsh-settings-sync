@@ -38,6 +38,7 @@ test('the default configuration is stable and returned fresh each time', () => {
     autoPush: false,
     autoPull: true,
     debounceMs: 5000,
+    dataPaths: ['storages/workspace.json'],
   })
 
   first.branch = 'mutated'

@@ -1,7 +1,8 @@
 # AGENTS.md — dsh-settings-sync
 
 DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库，让多台设备之间上传与下载。
-同步范围是四个白名单文件；凭据、会话、日志、`node_modules` 永不进入仓库。
+同步范围是四个白名单文件，加上用户在设置页里挑选的插件数据路径（文件或目录）；凭据、会话、日志、
+`node_modules` 不在默认清单里，加入需要用户明确确认。
 
 ## 仓库结构
 
@@ -10,6 +11,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库�
 | `index.js` | Host 半区：绑定 profile、注册 `/settings-sync/api`、监听 profile 目录并去抖自动上传 |
 | `client.js` | Client 半区：设置页 `settings.section`，只与本插件同源路由通信 |
 | `lib/engine.js` | 同步引擎：快照、reconcile、镜像应用、备份/回滚、漂移锚点 |
+| `lib/data.js` | 插件数据路径：清单校验、目录树摘要、复制与镜像恢复、浏览列表（不 import DSH 包） |
 | `lib/git.js` | git 子进程封装（非交互、超时、远端探测） |
 | `lib/merge.js` | 按文件语义的合并（patch 行、package.json、lockfile） |
 | `lib/secrets.js` | 提交前凭据扫描 |
@@ -24,7 +26,8 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库�
 ## 不变量
 
 - `lib/engine.js` 不 import 任何 DSH 包，可在没有可用 profile 的机器上直接驱动。
-- 只读写 `SYNCED_FILES` 白名单；扩大白名单等于改变产品语义，必须同批改测试与文档。
+- 配置文件只读写 `SYNCED_FILES` 白名单；插件数据只读写配置里 `dataPaths` 列出的路径，且路径必须是
+  `$DSH_HOME` 内的相对路径。扩大任何一边的范围都等于改变产品语义，必须同批改测试与文档。
 - 设置页只走本插件自己的同源路由，不依赖其他 Client 包。
 - 不新增运行时依赖；devDependencies 只放 lint 工具（`eslint`、`@eslint/js`），测试仍不引入框架依赖（`node:test` 已够用）。
 - 包管理器是 **pnpm**（版本见 `package.json` 的 `packageManager`）；脚本、文档与命令统一用 pnpm，

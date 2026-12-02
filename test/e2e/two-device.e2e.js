@@ -264,4 +264,28 @@ suite('two-device settings sync', {
     assert.equal(confirmed.body.data.ok, true, JSON.stringify(confirmed.body.data))
     assert.doesNotMatch(await readProfile(lab.homeB, 'cordis.patch.yml'), /local-own-row/)
   })
+
+  test('a plugin data file travels to the other device through the route', async () => {
+    const content = '{"unit":{"version":1},"global":{"initialized":true}}\n'
+    await api(lab.a.port, 'saveConfig', { repoUrl: lab.remote, branch: 'main', dataPaths: ['storages/workspace.json'] })
+    await mkdir(path.join(lab.homeA, 'storages'), { recursive: true })
+    await writeFile(path.join(lab.homeA, 'storages', 'workspace.json'), content, 'utf8')
+    const upload = await api(lab.a.port, 'push', {})
+    assert.equal(upload.body.data.ok, true, JSON.stringify(upload.body.data))
+
+    // The second device keeps an empty list: the repository alone says what to restore.
+    await api(lab.b.port, 'saveConfig', { repoUrl: lab.remote, branch: 'main', dataPaths: [] })
+    const download = await api(lab.b.port, 'pull', {})
+    assert.equal(download.body.data.ok, true, JSON.stringify(download.body.data))
+    assert.equal(
+      await readFile(path.join(lab.homeB, 'storages', 'workspace.json'), 'utf8'),
+      content,
+      'the data file arrives even though this device never picked the path',
+    )
+
+    const status = await api(lab.b.port, 'status')
+    const row = status.body.data.dataPaths.find((entry) => entry.key === 'storages/workspace.json')
+    assert.ok(row, 'the page lists the restored path')
+    assert.equal(row.exists, true)
+  })
 })

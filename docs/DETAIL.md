@@ -15,14 +15,26 @@ Only the files that describe a profile's configuration:
 
 The list is a positive allowlist, not a filter over everything else. A file that DSH adds in a future release is not picked up by accident.
 
-## What it never syncs
+## Plugin data
+
+Plugins keep their own settings under the Harness home — a file such as `dsh-ssh.json`, a storage document such as `storages/workspace.json`, or a directory of them. The Harness publishes no registry of those paths (a storage domain is opened by name, and a plugin that writes its own file chooses the name), so the plugin keeps a list you control instead of guessing.
+
+- The list lives in the plugin's own configuration (`dataPaths`), one home-relative path per row. A row may name a file or a directory.
+- A first install seeds one row: `storages/workspace.json`. Every other known path is offered in a reference list and stays off until you add it.
+- **Browse…** opens a picker rooted at `$DSH_HOME`: enter a directory, click a file to choose it, or use **Select this folder** for the directory itself. Paths cannot climb above the home, so the stored form stays valid on a machine with a different home directory.
+- Adding a path that usually holds credentials (`.credentials.yaml`, `.env`, private keys), a very large directory (`sessions/`, `logs/`, `attachments/`), rebuilt data (projection caches, the context cache), or MCP connector settings shows a warning first. The warning explains the consequence and the path is still added once you confirm: the decision is yours.
+- Data paths are collected on a manual **Upload** only. They change far more often than the four configuration files, and some of them contain free text, so they are not part of the debounced automatic upload.
+
+Repository layout: a data path is stored under `profiles/<profile>/data/<path>`, mirroring the home. The manifest records `kind`, digest, byte size and, for a directory, the file and empty-directory counts.
+
+## What it never syncs on its own
 
 - `node_modules` and every installed package: each device installs them from `package.json`.
-- Credentials: `$DSH_HOME/.credentials.yaml`, `$DSH_HOME/.env`, MCP OAuth grants. Sign in again on the new device.
-- Session logs, logs, task board, projection caches, and the plugin manager's own state.
+- Credentials: `$DSH_HOME/.credentials.yaml`, `$DSH_HOME/.env`, MCP OAuth grants. They are not in the default list, and adding them takes an explicit confirmation — but the decision is yours.
+- Session logs, logs, the task board, projection caches, and the plugin manager's own state. Only the task board is offered in the reference list; the connector store and the caches are not.
 - The machine-local layer `$DSH_HOME/cordis.patch.yml`, which typically carries absolute paths written by other tools.
 
-An upload is also refused when the staged content looks like a credential (a literal API key, a bearer token, a private key block), so a careless edit cannot publish one.
+An upload is refused when the staged content looks like a credential (a literal API key, a bearer token, a private key block), whether it sits in a configuration file or in a data path, so a careless edit cannot publish one.
 
 ## Direction semantics
 
@@ -34,13 +46,17 @@ An unrelated repository is never overwritten. When the remote has commits that s
 
 **Download** makes the profile mirror the snapshot. All four synced files are copied to `$DSH_HOME/settings-sync/backups/<timestamp>/` and read back first, and only a verified backup lets the write phase start. Then each synced file follows the snapshot: a file it carries is written, a file it does not carry is **removed**, so rows from two different configurations can never mix. Only files in the allowlist are written or removed — `node_modules`, credentials, sessions and everything else are untouched. A download that would overwrite or remove edits this device made since its last sync is refused until you confirm.
 
+Data paths follow the snapshot of the repository, not this device's list: a laptop that never configured a path still receives it, which is what makes "install the plugin, then download" work. A path the snapshot carries is written, and a directory is mirrored — files the snapshot does not carry are removed **inside that directory** so its content matches. A path the snapshot does not carry at all is left exactly as it is: an absent entry usually means the uploading device never picked it, and deleting local data the snapshot never described would destroy work. Every restored file is written through a temporary file, ends up `0600`, and a directory is `0700`.
+
+Data paths are never merged line by line — their format belongs to the plugin that wrote them. When both sides changed one, the download asks first and then replaces it wholesale. The manifest's recorded format version (a top-level `version` field, or `unit.version` in a storage document) is shown in that confirmation, but it never blocks the write: this plugin cannot know which versions a plugin accepts.
+
 A download refuses outright when the repository holds no configuration snapshot yet, so applying an empty or unrelated repository still cannot clear a profile. The refusal is `blocked: no-snapshot`, and `emptyRemote: true` distinguishes "the repository is empty, upload from one device to seed it" from "the repository has content, but it is not a DSH configuration". On a repository that is still empty, the page therefore reads every local file as *waiting to be uploaded* rather than as a pending deletion.
 
 Drift protection is about edits a person made: `cordis.patch.yml`, `package.json` and the workspace file. The lockfile is exempt because every install rewrites it — its local bytes are an artifact of the last run, the merge rule already takes one side, and the backup keeps the old bytes.
 
 A first download onto a device that has never synced this repository needs its own confirmation, because no drift anchor exists yet. The engine treats the local profile as "configured" when `cordis.patch.yml` holds at least one patch row, or `package.json` carries a dependency or bundle the snapshot does not — a freshly bootstrapped profile has neither, so a clean device adopts a repository without a prompt. The refusal is `blocked: confirm` with `reason: first-apply`, and it carries `willWrite`, `willDelete` and `ownConfig` so the page can show exactly what would change. Only an explicit `confirm: true` (`force: true` still works) proceeds, and the backup point from the previous section is taken before the first byte changes.
 
-**Rollback** restores the newest backup point: overwritten files get their recorded bytes back, files the download created are removed again, files the download deleted reappear, and the profile install runs when package files move. Points are a stack (the newest five), and a point is consumed by the rollback that uses it — a second rollback reaches the download before it, or reports `nothing-to-roll-back`.
+**Rollback** restores the newest backup point: overwritten files get their recorded bytes back, files the download created are removed again, files the download deleted reappear, and the profile install runs when package files move. A data path is backed up only when the download is about to replace it, and a directory is restored the same mirrored way. Points are a stack (the newest five), and a point is consumed by the rollback that uses it — a second rollback reaches the download before it, or reports `nothing-to-roll-back`.
 
 ## How conflicts are handled
 

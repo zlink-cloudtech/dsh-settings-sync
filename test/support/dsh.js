@@ -16,6 +16,14 @@ import { waitFor } from './wait.js'
 
 const children = new Set()
 
+/**
+ * Authentication cookie per instance port.
+ *
+ * The Web host answers its first request with a token in the URL and trades it
+ * for a session cookie; every later request on that port must present it.
+ */
+const cookies = new Map()
+
 /** Environment for one isolated instance: only its own home is inherited state. */
 function labEnv(home) {
   const env = { ...process.env, DSH_HOME: home }
@@ -60,7 +68,10 @@ export async function freePort() {
 export async function api(port, method, params = {}) {
   const response = await fetch(`http://127.0.0.1:${port}/settings-sync/api`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(cookies.has(port) ? { cookie: cookies.get(port) } : {}),
+    },
     body: JSON.stringify({ method, params }),
     signal: AbortSignal.timeout(15_000),
   })
@@ -84,6 +95,35 @@ export async function waitForRoute(port, timeoutMs = 60_000) {
       return false
     }
   }, { timeoutMs, intervalMs: 250, label: `the settings-sync route on :${port}` })
+}
+
+/**
+ * Trade the token printed at boot for the session cookie the host expects.
+ *
+ * Older hosts accept the token directly and answer without a cookie; the
+ * lookup then yields undefined and requests go out unauthenticated as before.
+ *
+ * @param {string} url - the landing URL printed by the instance.
+ * @returns {Promise<string | undefined>} a `name=value` cookie header value.
+ */
+async function sessionCookie(url) {
+  try {
+    const response = await fetch(url, { redirect: 'manual' })
+    const header = response.headers.get('set-cookie')
+    if (!header) return undefined
+    return header.split(';')[0]
+  } catch {
+    return undefined
+  }
+}
+
+/** Wait until the instance prints its landing URL, then return it. */
+async function landingUrl(logPath, port, timeoutMs = 60_000) {
+  const pattern = new RegExp(`http://127\\.0\\.0\\.1:${port}/\\?token=\\S+`)
+  return await waitFor(() => {
+    const match = logTail(logPath, 200).match(pattern)
+    return match ? match[0] : false
+  }, { timeoutMs, intervalMs: 250, label: `the landing URL on :${port}` })
 }
 
 /** Last lines of a captured instance log, for failure messages. */
@@ -142,6 +182,9 @@ export async function bootHost({ home, port, logPath, profile = 'web' }) {
   child.once('exit', () => children.delete(child))
 
   try {
+    const url = await landingUrl(logPath, port)
+    const cookie = await sessionCookie(url)
+    if (cookie) cookies.set(port, cookie)
     await waitForRoute(port)
   } catch (error) {
     killGroup(child, 'SIGKILL')

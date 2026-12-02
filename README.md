@@ -2,7 +2,7 @@
 
 A DeepSeek Harness plugin that keeps one profile's configuration in a git repository, so several machines can upload and download it.
 
-同步范围是 **profile 配置**：`package.json`（bundle 与依赖）、`cordis.patch.yml`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`。凭据、会话、日志、`node_modules` 都不进仓库。
+同步范围分两部分。一是 **profile 配置**：`package.json`（bundle 与依赖）、`cordis.patch.yml`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`。二是 **插件数据**：你在设置页里挑选的文件与目录，例如 `storages/workspace.json`（工作区列表）或 `dsh-ssh.json`（远程主机）。插件源码不进来，`node_modules` 仍由包管理器按 `package.json` 重新安装。
 
 ## 安装
 
@@ -27,6 +27,17 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 3. 在 B 设备按上面 [安装](#安装) 一节装好本插件，再点 **下载并应用**：备份、对齐快照（多出的同步文件会被删除）、写入，然后按提示重启 DSH 生效；不满意可点 **回滚** 退回下载前。
 4. 需要自动同步时打开 **自动上传**（本机改配置文件后去抖上传）与 **启动时检查**。
 
+### 插件数据
+
+设置页的 **插件数据** 一节列出插件保存在 `$DSH_HOME` 下的文件与目录。一条路径可以是单个文件，也可以是一个目录。
+
+1. 点 **浏览…** 打开选择框：目录点进去，文件点一下选中，底部 **选择当前目录** 把整条目录加进清单。
+2. 清单可以随时增删。首次安装时预置一条 `storages/workspace.json`，其余常用路径在 **参考清单** 里，一键即可加入。
+3. 添加 `.credentials.yaml`、`sessions/`、`storages/mcp_connector.json` 这类路径时会先弹窗说明后果，确认后照常添加——决定权在用户。
+4. 数据路径只在点 **上传** 时收集，不参与去抖自动上传。
+
+恢复时，目录按 **这条目录以仓库为准** 处理：快照里有的文件写入，快照里没有的文件删除。但若整条路径在快照里都不存在，本机内容保持原样——这通常意味着上传那台设备没有选它，删掉会毁掉数据。
+
 ## 语义
 
 - **上传**：本机改过的文件覆盖仓库；本机没动过的文件保留远端合并结果，所以旧副本不会把别的设备的改动回退掉。
@@ -36,6 +47,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 - **回滚**：每次下载都会留下一个回滚点（保留最近 5 个），页面上的 **回滚** 按钮把 profile 恢复成下载前的样子：被覆盖的文件写回原字节、被下载新建的文件删除、被删掉的文件重新出现，然后自动 `pnpm install`。回滚点用掉即作废：再点会回滚到更早一次下载之前，没有更早的点时提示没有可回滚的内容。
 - **冲突**：`cordis.patch.yml` 按每行的 `id` 合并（这正是 Loader 的寻址方式），`package.json` 按结构合并（依赖并集、bundle 保序并集），lockfile 只取一侧再由 `pnpm install` 重生成。任何冲突都会在页面上列出来，不会写入 `<<<<<<<` 标记。
 - **安全**：文件白名单 + 提交前凭据扫描（疑似 API Key / Bearer / 私钥会拒绝上传）。
+- **插件数据**：清单存在配置里（`dataPaths`），路径一律相对 `$DSH_HOME` 保存，换设备后按新的主目录重新拼出绝对路径。还原依据是仓库里的清单，所以一台从没配置过的设备也能恢复别人上传的数据。数据文件不做逐行合并，两边都改过时要求确认后整份替换。
 
 ## 结构
 
@@ -44,6 +56,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 | `index.js` | Host 插件：绑定 profile、注册 HTTP 路由、目录监听与去抖自动上传 |
 | `client.js` | 设置页（`settings.section`），只与本插件的同源路由通信 |
 | `lib/engine.js` | 同步引擎：快照、reconcile、镜像应用（写入/删除）、备份点与回滚、anchor 漂移检测 |
+| `lib/data.js` | 插件数据路径：清单校验、目录树摘要、复制与镜像恢复、浏览列表 |
 | `lib/merge.js` | 按文件语义的三方合并 |
 | `lib/secrets.js` | 提交前凭据扫描 |
 | `lib/git.js` | git 子进程封装（非交互、超时） |
