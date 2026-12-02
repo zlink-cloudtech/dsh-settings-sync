@@ -249,6 +249,42 @@ test('the plugin stays idle without a profile and resolves DSH_HOME when the Hos
   }
 })
 
+test('the route lists versions and restores an earlier one', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const { profile, harness } = await start(t, root, 'device-a', { patch: PATCH_HOST })
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+  assert.equal((await call(harness, 'push')).body.data.ok, true)
+  await writeProfile(profile, 'cordis.patch.yml', PATCH_B)
+  assert.equal((await call(harness, 'push')).body.data.ok, true)
+
+  const listed = await call(harness, 'history', { limit: 10 })
+  assert.equal(listed.status, 200)
+  assert.equal(listed.body.data.ok, true)
+  assert.equal(listed.body.data.versions.length, 2)
+  assert.deepEqual(listed.body.data.versions[0].files, ['cordis.patch.yml'])
+  const oldest = listed.body.data.versions[1]
+
+  const preview = await call(harness, 'restoreVersion', { commit: oldest.hash, dryRun: true })
+  assert.equal(preview.body.data.ok, true, JSON.stringify(preview.body.data))
+  assert.deepEqual(preview.body.data.willWrite, ['cordis.patch.yml'])
+  assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_B, 'a preview writes nothing')
+
+  const refused = await call(harness, 'restoreVersion', { commit: oldest.hash })
+  assert.equal(refused.body.ok, false)
+  assert.equal(refused.body.data.blocked, 'confirm')
+  assert.equal(refused.body.data.reason, 'restore')
+  assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_B, 'the refusal leaves the profile alone')
+
+  const restored = await call(harness, 'restoreVersion', { commit: oldest.hash, confirm: true })
+  assert.equal(restored.body.data.ok, true, JSON.stringify(restored.body.data))
+  assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_HOST)
+  assert.ok(restored.body.data.backupDir, 'the restore records a rollback point')
+
+  const status = await call(harness, 'status')
+  assert.equal(status.body.data.rollback.dir, restored.body.data.backupDir)
+})
+
 /** A minimal Host context with no profile facts. */
 async function idleContext() {
   const routes = new Map()

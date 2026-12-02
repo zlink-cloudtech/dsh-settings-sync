@@ -75,6 +75,19 @@ Conflicts never use `<<<<<<<` markers: the plugin picks a side, reports it on th
 
 Rollback writes the recorded bytes back, removes the files the download created, restores the ones it deleted, and runs the install when package files moved. The profile is then byte-identical to what the download found, so the Host needs the same restart an apply needs. Rollback never refreshes the sync anchors: the restored files no longer match the repository, and the next download should say so instead of silently overwriting the rollback.
 
+## Version history
+
+Every upload and merge is a commit in the sync worktree, so the repository already is the history of this profile's configuration. The page lists the newest 20 versions — when it was made, its short hash, its subject, and the synced files it changed — and any of them can be written back to this device.
+
+- A version is restorable only when it is part of the configured branch's history. A commit that exists only on another branch is refused with `blocked: not-in-history`; a hash the repository does not know is `blocked: unknown-version`; a commit whose tree carries no snapshot is `blocked: no-snapshot`. A refusal never touches the profile.
+- The version is read through a temporary detached worktree at that commit, so neither the branch tip nor the sync worktree moves. A later upload therefore still records this device's current state instead of rewriting history.
+- Mirroring follows a download: a configuration file the version carries is written, a file it does not carry is removed, and a data path follows that version's manifest. A data path the version never described is left alone. A restore does not add the version's data paths to this device's list: the list stays the set chosen under **Plugin data**, and only listed paths are uploaded again.
+- The current profile is backed up first — a normal rollback point — so **Roll back** returns to the configuration that preceded the restore.
+- A restore that would change anything asks first (`blocked: confirm`, `reason: restore`) and reports the unsynced local edits it would replace (`drift`) in the same answer. It never refreshes the sync anchors: the profile no longer matches the branch tip, so the next download reports the difference instead of silently overwriting the restored state.
+- Moving package files runs the profile install, and the Host restart a download needs applies to a restore as well.
+
+Versions another device pushed appear in the list after this device fetches them (`Check`, or a download).
+
 ## Settings page
 
 **Settings → Settings sync** holds the remote URL, branch, the automatic-upload switch, the startup check switch, and the debounce quiet period, plus the buttons:
@@ -83,6 +96,7 @@ Rollback writes the recorded bytes back, removes the files the download created,
 - **Upload** — commits this device's state and pushes it.
 - **Download and apply** — merges, applies, backs up, and installs. It is disabled until a remote URL is configured.
 - **Apply anyway** — appears only when the download would overwrite unsynced local edits.
+- **Version history** — lists the newest 20 versions; **Restore** on a row previews what would change, then writes that version.
 
 The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`), the branch head, how many commits this device is ahead of or behind, and the findings of a refused upload.
 

@@ -128,6 +128,29 @@ window.__ModuleLoader__.load({
       'Remote hosts': 'Remote hosts',
       'Windows MCP versions': 'Windows MCP versions',
       'Task board': 'Task board',
+      'Version history': 'Version history',
+      'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
+        'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.',
+      'Refresh': 'Refresh',
+      'Loading versions…': 'Loading versions…',
+      'No versions yet.': 'No versions yet.',
+      'Restore': 'Restore',
+      'Restoring…': 'Restoring…',
+      'Restore this version?': 'Restore this version?',
+      'Version {hash} from {at}': 'Version {hash} from {at}',
+      'The restore will write: {files}': 'The restore will write: {files}',
+      'The restore will delete: {files}': 'The restore will delete: {files}',
+      'The restore would replace unsynced edits to: {files}': 'The restore would replace unsynced edits to: {files}',
+      'The current configuration is backed up before anything is written.':
+        'The current configuration is backed up before anything is written.',
+      'This device already matches that version.': 'This device already matches that version.',
+      'Restored the configuration from {at}.': 'Restored the configuration from {at}.',
+      'This version does not carry these files, so they were removed: {files}':
+        'This version does not carry these files, so they were removed: {files}',
+      'That version is no longer available.': 'That version is no longer available.',
+      'That version is not in the branch history yet; download the branch first.':
+        'That version is not in the branch history yet; download the branch first.',
+      'That version carries no configuration snapshot.': 'That version carries no configuration snapshot.',
     }
 
     const ZH = {
@@ -244,6 +267,29 @@ window.__ModuleLoader__.load({
       'Remote hosts': '远程主机',
       'Windows MCP versions': 'Windows MCP 版本',
       'Task board': '任务板',
+      'Version history': '版本历史',
+      'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
+        '每次上传都是这个 profile 的一个版本。回溯会把该版本的配置写回本机，并先备份当前配置。',
+      'Refresh': '刷新',
+      'Loading versions…': '正在读取版本…',
+      'No versions yet.': '还没有任何版本。',
+      'Restore': '回溯',
+      'Restoring…': '正在回溯…',
+      'Restore this version?': '回溯到这个版本？',
+      'Version {hash} from {at}': '版本 {hash} · {at}',
+      'The restore will write: {files}': '将会写入：{files}',
+      'The restore will delete: {files}': '将会删除：{files}',
+      'The restore would replace unsynced edits to: {files}': '回溯会覆盖本机未同步的修改：{files}',
+      'The current configuration is backed up before anything is written.':
+        '写入前会先备份当前配置。',
+      'This device already matches that version.': '本机已经是这个版本，无需回溯。',
+      'Restored the configuration from {at}.': '已回溯到 {at} 的配置。',
+      'This version does not carry these files, so they were removed: {files}':
+        '这个版本没有这些文件，已删除：{files}',
+      'That version is no longer available.': '这个版本已经不可用。',
+      'That version is not in the branch history yet; download the branch first.':
+        '该版本还不在当前分支的历史里，请先下载分支。',
+      'That version carries no configuration snapshot.': '这个版本没有配置快照。',
     }
 
     const CSS = `
@@ -338,6 +384,12 @@ window.__ModuleLoader__.load({
           }
         }
 
+        /** A short summary of the synced files one version changed. */
+        const fileLabel = (files) => {
+          const list = Array.isArray(files) ? files : []
+          return list.length <= 4 ? list.join(', ') : list.slice(0, 4).join(', ') + ' …'
+        }
+
         async function post(method, params) {
           const response = await fetch(API, {
             method: 'POST',
@@ -366,6 +418,10 @@ window.__ModuleLoader__.load({
           const [refreshKey, setRefreshKey] = React.useState(0)
           const [picker, setPicker] = React.useState(null)
           const [pendingAdd, setPendingAdd] = React.useState(null)
+          const [versions, setVersions] = React.useState(null)
+          const [versionsError, setVersionsError] = React.useState(null)
+          const [loadingVersions, setLoadingVersions] = React.useState(false)
+          const [restoreCandidate, setRestoreCandidate] = React.useState(null)
 
           const load = React.useCallback(async () => {
             try {
@@ -375,6 +431,19 @@ window.__ModuleLoader__.load({
               setError(null)
             } catch (failure) {
               setError(failure.message)
+            }
+          }, [])
+
+          const loadVersions = React.useCallback(async () => {
+            setLoadingVersions(true)
+            try {
+              const result = await post('history', {})
+              setVersions(result.versions ?? [])
+              setVersionsError(null)
+            } catch (failure) {
+              setVersionsError(failure.message)
+            } finally {
+              setLoadingVersions(false)
             }
           }, [])
 
@@ -519,6 +588,59 @@ window.__ModuleLoader__.load({
               }
             })
 
+          const previewRestore = async (version) => {
+            setBusy('restore-preview')
+            setError(null)
+            setNotice(null)
+            try {
+              const result = await post('restoreVersion', { commit: version.hash, dryRun: true })
+              setRestoreCandidate({
+                version: result.version ?? version,
+                pending: result.pending ?? [],
+                willWrite: result.willWrite ?? [],
+                willDelete: result.willDelete ?? [],
+                drift: result.drift ?? [],
+                notes: result.notes ?? [],
+              })
+            } catch (failure) {
+              setError(failure.message)
+            } finally {
+              setBusy(null)
+            }
+          }
+
+          const restoreVersion = () =>
+            act('restore', async () => {
+              const candidate = restoreCandidate
+              if (!candidate) return { tone: 'error', message: t('That version is no longer available.') }
+              const result = await post('restoreVersion', { commit: candidate.version.hash, confirm: true })
+              setRestoreCandidate(null)
+              if (result.blocked === 'unknown-version') {
+                return { tone: 'error', message: t('That version is no longer available.') }
+              }
+              if (result.blocked === 'not-in-history') {
+                return { tone: 'error', message: t('That version is not in the branch history yet; download the branch first.') }
+              }
+              if (result.blocked === 'no-snapshot') {
+                return { tone: 'warn', message: t('That version carries no configuration snapshot.') }
+              }
+              if (!result.ok) return { tone: 'error', message: String(result.message ?? '') }
+              if (!(result.applied ?? []).length && !(result.removed ?? []).length) {
+                return { tone: 'ok', message: t('This device already matches that version.') }
+              }
+              return {
+                tone: 'ok',
+                mode: 'restore',
+                message: format(t('Restored the configuration from {at}.'), { at: formatTime(result.version?.at) }),
+                restored: (result.applied ?? []).map((entry) => entry.file),
+                removed: result.removed ?? [],
+                backupDir: result.backupDir,
+                install: result.install,
+                restartRequired: result.restartRequired,
+                notes: result.notes,
+              }
+            })
+
           const loadListing = async (rel) => {
             setPicker((current) => ({ path: rel ?? '', crumbs: current?.crumbs ?? [], entries: [], loading: true, error: null }))
             try {
@@ -574,6 +696,10 @@ window.__ModuleLoader__.load({
           // a pending deletion on a synced device. It is the opposite: nothing has
           // been uploaded yet, so the files wait to be seeded.
           const seedPending = status?.remote === true && status?.hasSnapshot === false
+
+          React.useEffect(() => {
+            if (configured) void loadVersions()
+          }, [configured, refreshKey, loadVersions])
 
           return h(
             'div',
@@ -903,12 +1029,16 @@ window.__ModuleLoader__.load({
                       ? h(
                           'div',
                           { className: 'dsh-sync__hint', style: { marginTop: 6 } },
-                          format(
-                            notice.removed.length === 1
-                              ? t('The download deleted this file, which the repository does not carry: {files}')
-                              : t('The download removed these files, which the repository does not carry: {files}'),
-                            { files: notice.removed.join(', ') },
-                          ),
+                          notice.mode === 'restore'
+                            ? format(t('This version does not carry these files, so they were removed: {files}'), {
+                                files: notice.removed.join(', '),
+                              })
+                            : format(
+                                notice.removed.length === 1
+                                  ? t('The download deleted this file, which the repository does not carry: {files}')
+                                  : t('The download removed these files, which the repository does not carry: {files}'),
+                                { files: notice.removed.join(', ') },
+                              ),
                         )
                       : null,
                     notice.restored?.length
@@ -947,6 +1077,151 @@ window.__ModuleLoader__.load({
                 : null,
               error ? h('div', { className: 'dsh-sync__hint dsh-sync__error' }, error) : null,
             ),
+            h(
+              'section',
+              { className: 'dsh-sync__card' },
+              h(
+                'div',
+                { className: 'dsh-sync__row dsh-sync__row--between' },
+                h('strong', null, t('Version history')),
+                h(
+                  'button',
+                  {
+                    className: 'dsh-sync__button dsh-sync__button--secondary',
+                    type: 'button',
+                    disabled: busy !== null || !configured,
+                    onClick: () => { void loadVersions() },
+                  },
+                  loadingVersions ? t('Loading versions…') : t('Refresh'),
+                ),
+              ),
+              h(
+                'p',
+                { className: 'dsh-sync__hint' },
+                t('Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.'),
+              ),
+              versionsError ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, versionsError) : null,
+              !configured
+                ? h('p', { className: 'dsh-sync__hint' }, t('Configure a remote URL first.'))
+                : versions === null || loadingVersions
+                  ? h('p', { className: 'dsh-sync__hint' }, t('Loading versions…'))
+                  : (versions ?? []).length === 0
+                    ? h('p', { className: 'dsh-sync__hint' }, t('No versions yet.'))
+                    : h(
+                        'ul',
+                        { className: 'dsh-sync__list' },
+                        versions.map((version) =>
+                          h(
+                            'li',
+                            { className: 'dsh-sync__item', key: version.hash },
+                            h(
+                              'span',
+                              null,
+                              h('span', { className: 'dsh-sync__path' }, formatTime(version.at) + ' · ' + version.short),
+                              h('span', { className: 'dsh-sync__hint', style: { marginLeft: 8 } }, version.subject),
+                              version.files?.length
+                                ? h('span', { className: 'dsh-sync__chip', style: { marginLeft: 8 } }, fileLabel(version.files))
+                                : null,
+                            ),
+                            h(
+                              'button',
+                              {
+                                className: 'dsh-sync__button dsh-sync__button--secondary',
+                                type: 'button',
+                                disabled: busy !== null,
+                                onClick: () => { void previewRestore(version) },
+                              },
+                              busy === 'restore-preview' ? t('Loading…') : t('Restore'),
+                            ),
+                          ),
+                        ),
+                      ),
+            ),
+            restoreCandidate
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog' },
+                    h('strong', null, t('Restore this version?')),
+                    h(
+                      'p',
+                      { className: 'dsh-sync__hint' },
+                      format(t('Version {hash} from {at}'), {
+                        hash: restoreCandidate.version?.short ?? restoreCandidate.version?.hash ?? '',
+                        at: formatTime(restoreCandidate.version?.at),
+                      }),
+                    ),
+                    restoreCandidate.pending.length === 0
+                      ? h('p', { className: 'dsh-sync__hint' }, t('This device already matches that version.'))
+                      : h(
+                          'div',
+                          null,
+                          restoreCandidate.willWrite.length > 0
+                            ? h(
+                                'p',
+                                { className: 'dsh-sync__hint' },
+                                format(t('The restore will write: {files}'), { files: restoreCandidate.willWrite.join(', ') }),
+                              )
+                            : null,
+                          restoreCandidate.willDelete.length > 0
+                            ? h(
+                                'p',
+                                { className: 'dsh-sync__hint' },
+                                format(t('The restore will delete: {files}'), { files: restoreCandidate.willDelete.join(', ') }),
+                              )
+                            : null,
+                          restoreCandidate.drift.length > 0
+                            ? h(
+                                'p',
+                                { className: 'dsh-sync__hint dsh-sync__warn' },
+                                format(t('The restore would replace unsynced edits to: {files}'), {
+                                  files: restoreCandidate.drift.map((row) => row.file).join(', '),
+                                }),
+                              )
+                            : null,
+                          h(
+                            'p',
+                            { className: 'dsh-sync__hint' },
+                            t('The current configuration is backed up before anything is written.'),
+                          ),
+                        ),
+                    restoreCandidate.notes?.length
+                      ? h(
+                          'details',
+                          { className: 'dsh-sync__details' },
+                          h('summary', null, t('Notes')),
+                          h('pre', null, restoreCandidate.notes.join('\n')),
+                        )
+                      : null,
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--primary',
+                          type: 'button',
+                          disabled: busy !== null || restoreCandidate.pending.length === 0,
+                          onClick: restoreVersion,
+                        },
+                        busy === 'restore' ? t('Restoring…') : t('Restore'),
+                      ),
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--secondary',
+                          type: 'button',
+                          disabled: busy !== null,
+                          onClick: () => setRestoreCandidate(null),
+                        },
+                        t('Close'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
             picker
               ? h(
                   'div',

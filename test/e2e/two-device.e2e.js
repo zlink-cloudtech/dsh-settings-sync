@@ -288,4 +288,49 @@ suite('two-device settings sync', {
     assert.ok(row, 'the page lists the restored path')
     assert.equal(row.exists, true)
   })
+
+  test('the version list restores an earlier configuration', async () => {
+    // Two versions whose content this test controls: the marker survives only
+    // in the first one, so a restore of it is observable.
+    const marked = LAB_PATCH + '# marker for the version test\n'
+    await writeProfile(lab.homeA, 'cordis.patch.yml', marked)
+    const first = await api(lab.a.port, 'push', {})
+    assert.equal(first.body.data.ok, true, JSON.stringify(first.body.data))
+    const firstHead = await api(lab.a.port, 'status')
+    const firstShort = String(firstHead.body.data.head).split(' ')[0]
+
+    await writeProfile(lab.homeA, 'cordis.patch.yml', LAB_PATCH)
+    const second = await api(lab.a.port, 'push', {})
+    assert.equal(second.body.data.ok, true, JSON.stringify(second.body.data))
+
+    // The other device fetches both versions; its files already match the tip.
+    const synced = await api(lab.b.port, 'pull', {})
+    assert.equal(synced.body.data.ok, true, JSON.stringify(synced.body.data))
+
+    const listed = await api(lab.a.port, 'history', { limit: 50 })
+    assert.equal(listed.body.data.ok, true, JSON.stringify(listed.body.data))
+    const versions = listed.body.data.versions
+    assert.ok(versions.length >= 3, 'every upload and the dropped file are versions')
+    assert.equal(versions[0].hash.startsWith(versions[0].short), true)
+    assert.ok(versions[0].files.length > 0, 'a version names the files it changed')
+
+    const markedVersion = versions.find((version) => version.short === firstShort)
+    assert.ok(markedVersion, 'the version list names the recorded upload')
+    const preview = await api(lab.b.port, 'restoreVersion', { commit: markedVersion.hash, dryRun: true })
+    assert.equal(preview.body.data.ok, true, JSON.stringify(preview.body.data))
+    // The lockfile is an install artifact and may differ between devices; the
+    // edited configuration file is what this test is about.
+    assert.equal(preview.body.data.willWrite.includes('cordis.patch.yml'), true)
+    assert.deepEqual(preview.body.data.willDelete, [])
+
+    const restored = await api(lab.b.port, 'restoreVersion', { commit: markedVersion.hash, confirm: true })
+    assert.equal(restored.body.data.ok, true, JSON.stringify(restored.body.data))
+    assert.match(await readProfile(lab.homeB, 'cordis.patch.yml'), /marker for the version test/)
+    assert.ok(restored.body.data.backupDir, 'a restore leaves a rollback point')
+
+    const undo = await api(lab.b.port, 'rollback', {})
+    assert.equal(undo.body.data.ok, true, JSON.stringify(undo.body.data))
+    assert.doesNotMatch(await readProfile(lab.homeB, 'cordis.patch.yml'), /marker for the version test/,
+      'rollback returns the profile to the state before the restore')
+  })
 })

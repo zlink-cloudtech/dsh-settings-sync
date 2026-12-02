@@ -86,7 +86,7 @@ export function apply(ctx, rowConfig = {}) {
   }
 
   /**
-   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'browse' | 'describeDataPath'} action
+   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'restoreVersion' | 'browse' | 'describeDataPath'} action
    * @param {Record<string, any>} params
    */
   async function dispatch(action, params) {
@@ -137,6 +137,16 @@ export function apply(ctx, rowConfig = {}) {
         )
       case 'rollback':
         return await serial(() => engine.rollback({ installRunner: installProfile }))
+      case 'history':
+        return await engine.history({ limit: params.limit })
+      case 'restoreVersion':
+        return await serial(() =>
+          engine.restoreVersion(String(params.commit ?? ''), {
+            dryRun: params.dryRun === true,
+            confirm: params.confirm === true || params.force === true,
+            installRunner: installProfile,
+          }),
+        )
       default:
         throw new Error(`unknown method "${String(action)}"`)
     }
@@ -271,7 +281,7 @@ export function apply(ctx, rowConfig = {}) {
       }
       const body = raw ? JSON.parse(raw) : {}
       const method = String(body?.method ?? '')
-      if (method === 'push' || method === 'pull') running = method
+      if (method === 'push' || method === 'pull' || method === 'restoreVersion') running = method
       try {
         const data = await dispatch(method, body?.params ?? {})
         reply(200, { ok: data?.ok !== false, data })
