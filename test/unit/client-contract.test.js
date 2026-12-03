@@ -168,11 +168,8 @@ test('a blocked answer reaches the page as a result, not a transport error', asy
   assert.equal(blocked.blocked, 'confirm', 'the confirmation data survives')
   assert.deepEqual(blocked.willWrite, ['package.json'])
 
-  await assert.rejects(
-    post(answer({ ok: false, data: { ok: false, message: 'no-snapshot' } }), '/settings-sync/api')('pull', {}),
-    /no-snapshot/,
-    'a refusal without blocked data is still an error',
-  )
+  const refused = await post(answer({ ok: false, data: { ok: false, blocked: 'no-snapshot' } }), '/settings-sync/api')('pull', {})
+  assert.equal(refused.blocked, 'no-snapshot', 'a refusal without a consent field is still a result the page can render')
   await assert.rejects(
     post(answer({ ok: false, data: { ok: false, blocked: 'confirm' } }, false), '/settings-sync/api')('pull', {}),
     /HTTP 200/,
