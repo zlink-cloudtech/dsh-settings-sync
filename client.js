@@ -570,15 +570,13 @@ window.__ModuleLoader__.load({
           } catch {
             throw new Error(`HTTP ${response.status}`)
           }
-          if (!response.ok) {
-            throw new Error(payload?.error || payload?.data?.message || `HTTP ${response.status}`)
-          }
-          // A refusal is a result, not a transport failure: the answer carries
-          // `blocked` plus what the page needs to ask before trying again.
-          if (payload?.ok === false) {
-            if (payload?.data?.blocked) return payload.data
-            throw new Error(payload?.error || payload?.data?.message || `HTTP ${response.status}`)
-          }
+          // A refused operation is not a failed request. The route answers one
+          // with HTTP 200 and `{ ok: false, data }`, and that `data` is the whole
+          // answer: `blocked`, `willWrite`, `ownConfig`. Failing on
+          // `payload.ok` here would turn every confirmation into an error line
+          // and hide the buttons that ask for the consent.
+          if (!response.ok) throw new Error(payload?.error || payload?.data?.message || `HTTP ${response.status}`)
+          if (!payload?.data) throw new Error(payload?.error || `HTTP ${response.status}`)
           return payload.data
         }
 

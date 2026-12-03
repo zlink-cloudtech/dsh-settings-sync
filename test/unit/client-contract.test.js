@@ -160,6 +160,18 @@ test('a blocked answer reaches the page as a result, not a transport error', asy
     'a transport failure is not mistaken for a refusal',
   )
 })
+
+test('the page treats a refused operation as data, not as a failed request', () => {
+  const post = sliceBetween('async function post(', 'function SyncSection()')
+  assert.match(post, /if \(!response\.ok\) throw/, 'a failed request is still an error')
+  assert.match(post, /return payload\.data/, 'the caller receives the refusal payload')
+  assert.doesNotMatch(
+    post,
+    /payload\s*\?\.\s*ok\s*===\s*false/,
+    'the route answers a refusal with HTTP 200 and ok:false; failing there hides every confirmation',
+  )
+})
+
 test('every CSS class is used by the page and every page class is styled', () => {
   const styled = new Set([...css.matchAll(/\.(dsh-sync__[a-z0-9-]+)/g)].map((match) => match[1]))
   const used = new Set(

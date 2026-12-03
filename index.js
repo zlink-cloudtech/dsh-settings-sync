@@ -295,6 +295,10 @@ export function apply(ctx, rowConfig = {}) {
       if (method === 'push' || method === 'pull' || method === 'restoreVersion') running = method
       try {
         const data = await dispatch(method, body?.params ?? {})
+        // HTTP 200 with `ok: false` means the operation was *refused*: the
+        // envelope still carries `data`, and that is what the page renders
+        // (blocked, willWrite, ownConfig and the consent buttons). Only a
+        // request this handler could not run at all answers 400 without data.
         reply(200, { ok: data?.ok !== false, data })
       } finally {
         running = null

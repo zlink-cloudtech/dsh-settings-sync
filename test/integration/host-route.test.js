@@ -195,6 +195,10 @@ test('the route asks before a first download replaces a configured profile', asy
   assert.equal(refused.body.data.blocked, 'confirm')
   assert.equal(refused.body.data.reason, 'first-apply')
   assert.equal(refused.body.data.ownConfig.patchRows, 1)
+  assert.ok(
+    refused.body.data.willWrite.includes('cordis.patch.yml'),
+    'the refusal carries the files the page names before asking for consent',
+  )
   assert.equal(await readProfile(c.profile, 'cordis.patch.yml'), before)
 
   const confirmed = await call(c.harness, 'pull', { confirm: true })
