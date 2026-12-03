@@ -90,7 +90,7 @@ export function apply(ctx, rowConfig = {}) {
   }
 
   /**
-   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'restoreVersion' | 'browse' | 'describeDataPath'} action
+   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'versionDiff' | 'restoreVersion' | 'browse' | 'describeDataPath'} action
    * @param {Record<string, any>} params
    */
   async function dispatch(action, params) {
@@ -146,6 +146,8 @@ export function apply(ctx, rowConfig = {}) {
         return await serial(() => engine.rollback({ installRunner: installProfile }))
       case 'history':
         return await engine.history({ limit: params.limit })
+      case 'versionDiff':
+        return await engine.versionDiff(String(params.commit ?? ''))
       case 'restoreVersion':
         return await serial(() =>
           engine.restoreVersion(String(params.commit ?? ''), {

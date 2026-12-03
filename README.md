@@ -111,8 +111,9 @@ Applying a conflicting snapshot is refused before anything is written when the w
 
 ## Version history
 
-Every upload and merge is a commit in the sync worktree, so the repository already is the history of this profile's configuration. The page lists the newest 20 versions — when it was made, its short hash, its subject, the synced files it changed, and whether this device's DSH accepts the plugins it installs — and any of them can be written back to this device.
+Every upload and merge is a commit in the sync worktree, so the repository already is the history of this profile's configuration. The page lists the newest 20 versions — when it was made, its short hash, and whether this device's DSH accepts the plugins it installs — and any of them can be written back to this device. **View diff** opens what that version introduced: the files it touched and their patch, compared with the version it replaced on this branch (for a merge commit, the tip it landed on).
 
+- `versionDiff` answers with those files — whether each was added, modified or deleted, its added and removed line counts, and whether it is binary — plus the patch. It is read-only and offline: only this profile's subtree is compared (the repository manifest describes the snapshot instead of being part of it), the patch paths are profile-relative, and a hash the repository does not know is `blocked: unknown-version`. A change above roughly 2,000 added and removed lines comes back as the file list alone, and a patch longer than 200 KB is cut; both set `truncated`. A binary file is listed without a patch.
 - A version is restorable only when it is part of the configured branch's history: a commit only on another branch is `blocked: not-in-history`, a hash the repository does not know is `blocked: unknown-version`, and a commit whose tree carries no snapshot is `blocked: no-snapshot`. A refusal never touches the profile.
 - The version is read through a temporary detached worktree at that commit, so neither the branch tip nor the sync worktree moves. A later upload still records this device's current state instead of rewriting history.
 - Mirroring follows a download: a configuration file the version carries is written, a file it does not carry is removed, and a plugin data path follows that version's manifest; a path the version never described is left alone. A restore does not add the version's data paths to this device's list: only paths you listed are uploaded again.
@@ -132,9 +133,9 @@ Versions another device pushed appear in the list after this device fetches them
 - **Download and apply** — backs up, mirrors, installs, and asks for a restart. It is disabled until a remote URL is configured.
 - **Apply anyway** — appears only when the download would overwrite unsynced local edits.
 - **Download anyway** — appears when the branch tip names plugins this DSH rejects; it re-runs the download with the compatibility consent after the details are shown.
-- **Version history** — lists the newest 20 versions with a **Compatible**, **Conflict**, or **Unknown** chip; **Restore** on a row previews what would change, then writes that version. A conflicting version requires the risk checkbox before **Force restore** is enabled.
+- **Version history** — lists the newest 20 versions as when it was made and its short hash, with a **Compatible**, **Conflict**, or **Unknown** chip; **View diff** opens that version's changed files and patch; **Restore** on a row previews what would change, then writes that version. A conflicting version requires the risk checkbox before **Force restore** is enabled.
 
-The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`), the branch head, how many commits this device is ahead of or behind, and the findings of a refused upload.
+The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`), the branch head (a long commit message is shortened; hovering shows it in full), how many commits this device is ahead of or behind, and the findings of a refused upload.
 
 ## Configuration
 

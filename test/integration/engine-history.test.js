@@ -66,6 +66,135 @@ test('history lists every upload newest first with the files it touched', async 
   assert.deepEqual(oldest.files.sort(), ['cordis.patch.yml', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'])
 })
 
+test('a version diff shows the change that upload introduced', async (t) => {
+  const { root, remote } = await setup(t, 'diff-between-versions')
+  const device = await makeDevice(root, 'device-a')
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await device.engine.push()).ok, true)
+  await writeProfile(device, 'cordis.patch.yml', PATCH_B)
+  assert.equal((await device.engine.push()).ok, true)
+
+  const versions = (await device.engine.history()).versions
+  const diff = await device.engine.versionDiff(versions[0].hash)
+  assert.equal(diff.ok, true, diff.message)
+  assert.equal(diff.action, 'versionDiff')
+  assert.equal(diff.branch, 'main')
+  assert.equal(diff.version.hash, versions[0].hash, 'the answer names the version it describes')
+  assert.equal(diff.base.hash, versions[1].hash, 'a version is compared with the version it replaced')
+  assert.deepEqual(
+    diff.files.map((file) => ({ path: file.path, status: file.status })),
+    [{ path: 'cordis.patch.yml', status: 'modified' }],
+  )
+  assert.equal(diff.files[0].deletions > 0, true, 'the replaced rows are counted as removed')
+  assert.equal(diff.files[0].additions > 0, true, 'the new patch layer is counted as added')
+  assert.match(diff.patch, /^diff --git a\/cordis\.patch\.yml b\/cordis\.patch\.yml$/m, 'the patch path is profile-relative')
+  assert.match(diff.patch, /^\+\[\]$/m)
+  assert.match(diff.patch, /^-- id: agent-default-model$/m)
+  assert.doesNotMatch(diff.patch, /manifest\.json/, 'the repository manifest is not part of a version')
+  assert.equal(diff.truncated, false)
+})
+
+test('a version diff of the first upload lists what it introduced', async (t) => {
+  const { root, remote } = await setup(t, 'diff-first-version')
+  const device = await makeDevice(root, 'device-a')
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await device.engine.push()).ok, true)
+
+  const [only] = (await device.engine.history()).versions
+  const diff = await device.engine.versionDiff(only.hash)
+  assert.equal(diff.ok, true, diff.message)
+  assert.equal(diff.base, undefined, 'a root commit has nothing to compare with')
+  const patchFile = diff.files.find((file) => file.path === 'cordis.patch.yml')
+  assert.ok(patchFile, 'the first upload introduced the patch layer')
+  assert.equal(patchFile.status, 'added')
+  assert.match(diff.patch, /^\+# profile patch$/m, 'every row of a first upload reads as added')
+})
+
+test('a merge version is diffed against its first parent', async (t) => {
+  const { root, remote } = await setup(t, 'diff-merge')
+  const device = await makeDevice(root, 'device-a')
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await device.engine.push()).ok, true)
+
+  const repo = syncRepoDir(device)
+  execFileSync('git', ['-C', repo, 'checkout', '-q', '-b', 'side'], { stdio: 'ignore' })
+  await writeFile(path.join(repo, 'profiles', 'web', 'cordis.patch.yml'), '# from the side branch\n', 'utf8')
+  execFileSync('git', ['-C', repo, 'commit', '-q', '-am', 'a side branch upload'], { stdio: 'ignore' })
+  execFileSync('git', ['-C', repo, 'checkout', '-q', 'main'], { stdio: 'ignore' })
+  const tip = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  execFileSync('git', ['-C', repo, 'merge', '--no-ff', '-q', '-m', 'merge the side branch', 'side'], { stdio: 'ignore' })
+  const merged = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  assert.notEqual(merged, tip, 'the merge is its own version')
+
+  const diff = await device.engine.versionDiff(merged)
+  assert.equal(diff.ok, true, diff.message)
+  assert.equal(diff.base.hash, tip, 'a merge is compared with the tip it landed on')
+  assert.match(diff.patch, /^\+# from the side branch$/m)
+  assert.deepEqual(diff.files.map((file) => file.path), ['cordis.patch.yml'])
+})
+
+test('a version diff reports a binary file and cuts an unreadable one short', async (t) => {
+  const { root, remote } = await setup(t, 'diff-binary')
+  const device = await makeDevice(root, 'device-a')
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main', dataPaths: ['storages/workspace.json'] })
+  assert.equal((await device.engine.push()).ok, true)
+  await mkdir(path.dirname(homePath(device, 'storages/workspace.json')), { recursive: true })
+  await writeFile(homePath(device, 'storages/workspace.json'), Buffer.from([0, 1, 2, 3, 0, 255]))
+  assert.equal((await device.engine.push()).ok, true)
+
+  const binary = await device.engine.versionDiff((await device.engine.history()).versions[0].hash)
+  assert.equal(binary.ok, true, binary.message)
+  const dataFile = binary.files.find((file) => file.path === 'data/storages/workspace.json')
+  assert.ok(dataFile, 'the data file is part of the version diff')
+  assert.equal(dataFile.binary, true, 'a binary file has no line counts to report')
+  assert.equal(dataFile.additions, 0)
+  assert.equal(dataFile.deletions, 0)
+  assert.match(binary.patch, /^Binary files .* differ$/m)
+
+  // A single huge line stays under the line budget but still must not be sent whole.
+  await writeProfile(device, 'cordis.patch.yml', '# ' + 'x'.repeat(220_000) + '\n')
+  assert.equal((await device.engine.push()).ok, true)
+  const longLine = await device.engine.versionDiff((await device.engine.history()).versions[0].hash)
+  assert.equal(longLine.truncated, true, 'an oversized patch is cut')
+  assert.equal(longLine.patch.length, 200_000, 'the patch stops at the character cap')
+})
+
+test('a version diff lists files only when the change is too large to render', async (t) => {
+  const { root, remote } = await setup(t, 'diff-too-large')
+  const device = await makeDevice(root, 'device-a')
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await device.engine.push()).ok, true)
+  const rows = Array.from({ length: 2100 }, (_, index) => 'row ' + index).join('\n') + '\n'
+  await writeProfile(device, 'cordis.patch.yml', rows)
+  assert.equal((await device.engine.push()).ok, true)
+
+  const diff = await device.engine.versionDiff((await device.engine.history()).versions[0].hash)
+  assert.equal(diff.ok, true, diff.message)
+  assert.equal(diff.truncated, true, 'a change above the line budget is summarised, not rendered')
+  assert.equal(diff.patch, '')
+  assert.deepEqual(diff.files.map((file) => ({ path: file.path, status: file.status })), [
+    { path: 'cordis.patch.yml', status: 'modified' },
+  ])
+  assert.equal(diff.files[0].additions, 2100)
+})
+
+test('a version diff refuses a hash the repository does not know', async (t) => {
+  const { device } = await twoVersions(t, 'diff-unknown')
+  const before = await readProfile(device, 'cordis.patch.yml')
+
+  const unknown = await device.engine.versionDiff('0123456789abcdef0123456789abcdef01234567')
+  assert.equal(unknown.ok, false)
+  assert.equal(unknown.blocked, 'unknown-version')
+  assert.match(unknown.message, /no version/)
+  const empty = await device.engine.versionDiff('')
+  assert.equal(empty.ok, false)
+  assert.equal(empty.blocked, 'unknown-version')
+
+  assert.equal(await readProfile(device, 'cordis.patch.yml'), before, 'a refused diff leaves the profile alone')
+  const status = await device.engine.status()
+  assert.equal(status.dirty, false, 'showing a diff never touches the worktree')
+})
+
 test('history takes a bounded limit and reports an empty repository', async (t) => {
   const { device } = await twoVersions(t, 'history-limit')
   assert.equal((await device.engine.history({ limit: 1 })).versions.length, 1)

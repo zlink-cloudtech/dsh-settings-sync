@@ -272,6 +272,17 @@ test('the route lists versions and restores an earlier one', async (t) => {
   assert.deepEqual(listed.body.data.versions[0].files, ['cordis.patch.yml'])
   const oldest = listed.body.data.versions[1]
 
+  const diff = await call(harness, 'versionDiff', { commit: listed.body.data.versions[0].hash })
+  assert.equal(diff.status, 200)
+  assert.equal(diff.body.data.ok, true, JSON.stringify(diff.body.data))
+  assert.deepEqual(diff.body.data.files.map((file) => file.path), ['cordis.patch.yml'])
+  assert.equal(diff.body.data.base.hash, oldest.hash)
+  assert.match(diff.body.data.patch, /^\+\[\]$/m)
+  const missingDiff = await call(harness, 'versionDiff', { commit: 'not-a-version' })
+  assert.equal(missingDiff.body.ok, false)
+  assert.equal(missingDiff.body.data.blocked, 'unknown-version')
+  assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_B, 'showing a diff writes nothing')
+
   const preview = await call(harness, 'restoreVersion', { commit: oldest.hash, dryRun: true })
   assert.equal(preview.body.data.ok, true, JSON.stringify(preview.body.data))
   assert.deepEqual(preview.body.data.willWrite, ['cordis.patch.yml'])
