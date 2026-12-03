@@ -21,6 +21,8 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `index.js` | Host 半区：绑定 profile、注册 `/settings-sync/api`、监听 profile 目录并去抖自动上传 |
 | `client.js` | Client 半区：设置页 `settings.section`，只与本插件同源路由通信 |
 | `lib/engine.js` | 同步引擎：快照、reconcile、镜像应用、备份/回滚、版本历史与回溯、漂移锚点 |
+| `lib/compat.js` | 插件兼容性：按 `engines.dsh` / DSH peer / 平台限制判定快照是否能在本机运行 |
+| `lib/semver.js` | DSH 兼容性所需的 SemVer 范围解析与匹配（无运行时依赖） |
 | `lib/data.js` | 插件数据路径：清单校验、目录树摘要、复制与镜像恢复、浏览列表（不 import DSH 包） |
 | `lib/git.js` | git 子进程封装（非交互、超时、远端探测） |
 | `lib/merge.js` | 按文件语义的合并（patch 行、package.json、lockfile） |

@@ -151,6 +151,26 @@ window.__ModuleLoader__.load({
       'That version is not in the branch history yet; download the branch first.':
         'That version is not in the branch history yet; download the branch first.',
       'That version carries no configuration snapshot.': 'That version carries no configuration snapshot.',
+      'Plugin compatibility': 'Plugin compatibility',
+      'Compatible': 'Compatible',
+      'Conflict': 'Conflict',
+      'Unknown': 'Unknown',
+      'Compatibility details': 'Compatibility details',
+      '{plugin} requires {requirement} {range}; this DSH is {version}.':
+        '{plugin} requires {requirement} {range}; this DSH is {version}.',
+      '{plugin} requires {requirement} {range}; this device is {platform}.':
+        '{plugin} requires {requirement} {range}; this device is {platform}.',
+      'Not verifiable on this device: {plugins}': 'Not verifiable on this device: {plugins}',
+      'This repository configuration has plugin conflicts with this DSH ({version}).':
+        'This repository configuration has plugin conflicts with this DSH ({version}).',
+      'The plugin compatibility of this repository cannot be verified on this device.':
+        'The plugin compatibility of this repository cannot be verified on this device.',
+      'This version has plugin conflicts with this DSH ({version}).':
+        'This version has plugin conflicts with this DSH ({version}).',
+      'This version cannot be verified on this device.': 'This version cannot be verified on this device.',
+      'Restore anyway, accepting the risk': 'Restore anyway, accepting the risk',
+      'Force restore': 'Force restore',
+      'Download anyway': 'Download anyway',
     }
 
     const ZH = {
@@ -290,6 +310,26 @@ window.__ModuleLoader__.load({
       'That version is not in the branch history yet; download the branch first.':
         '该版本还不在当前分支的历史里，请先下载分支。',
       'That version carries no configuration snapshot.': '这个版本没有配置快照。',
+      'Plugin compatibility': '插件兼容性',
+      'Compatible': '正常',
+      'Conflict': '冲突',
+      'Unknown': '未知',
+      'Compatibility details': '兼容性详情',
+      '{plugin} requires {requirement} {range}; this DSH is {version}.':
+        '{plugin} 要求 {requirement} {range}，当前 DSH 为 {version}。',
+      '{plugin} requires {requirement} {range}; this device is {platform}.':
+        '{plugin} 要求 {requirement} {range}，当前设备为 {platform}。',
+      'Not verifiable on this device: {plugins}': '本机无法校验：{plugins}',
+      'This repository configuration has plugin conflicts with this DSH ({version}).':
+        '仓库中的配置与本机 DSH（{version}）存在插件冲突。',
+      'The plugin compatibility of this repository cannot be verified on this device.':
+        '仓库配置的插件兼容性无法在本机校验。',
+      'This version has plugin conflicts with this DSH ({version}).':
+        '这个版本与本机 DSH（{version}）存在插件冲突。',
+      'This version cannot be verified on this device.': '这个版本无法在本机校验插件兼容性。',
+      'Restore anyway, accepting the risk': '仍要回溯并自行承担风险',
+      'Force restore': '强制回溯',
+      'Download anyway': '仍然下载',
     }
 
     const CSS = `
@@ -312,6 +352,9 @@ window.__ModuleLoader__.load({
 .dsh-sync__button--primary:active:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); }
 .dsh-sync__button:disabled { opacity: 0.4; cursor: not-allowed; }
 .dsh-sync__chip { font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); }
+.dsh-sync__chip--ok { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
+.dsh-sync__chip--conflict { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
+.dsh-sync__chip--unknown { color: var(--dsw-alias-label-secondary); }
 .dsh-sync__ok { color: var(--dsw-alias-state-success-primary); }
 .dsh-sync__warn { color: var(--dsw-alias-state-warn-primary); }
 .dsh-sync__error { color: var(--dsw-alias-state-error-primary); }
@@ -390,6 +433,55 @@ window.__ModuleLoader__.load({
           return list.length <= 4 ? list.join(', ') : list.slice(0, 4).join(', ') + ' …'
         }
 
+        /** The status word shown for a version's plugin compatibility. */
+        const compatibilityLabel = (status) => {
+          if (status === 'conflict') return t('Conflict')
+          if (status === 'ok') return t('Compatible')
+          return t('Unknown')
+        }
+
+        /** The chip class for that status, spelled out so the stylesheet stays static. */
+        const compatibilityClass = (status) => {
+          if (status === 'conflict') return 'dsh-sync__chip dsh-sync__chip--conflict'
+          if (status === 'ok') return 'dsh-sync__chip dsh-sync__chip--ok'
+          return 'dsh-sync__chip dsh-sync__chip--unknown'
+        }
+
+        /** One unmet requirement, in the reader's language. */
+        const compatibilityReasonLine = (reason) => {
+          const values = {
+            plugin: `${reason?.plugin ?? ''}@${reason?.version ?? ''}`,
+            requirement: reason?.requirement ?? '',
+            range: reason?.range ?? '',
+            version: reason?.runtimeVersion ?? '',
+            platform: reason?.platform ?? '',
+          }
+          if (reason?.kind === 'platform') {
+            return format(t('{plugin} requires {requirement} {range}; this device is {platform}.'), values)
+          }
+          if (reason?.kind === 'version') {
+            return format(t('{plugin} requires {requirement} {range}; this DSH is {version}.'), values)
+          }
+          return String(reason?.detail ?? '')
+        }
+
+        /** The expandable evidence behind a conflict or an unverifiable verdict. */
+        const compatibilityDetails = (compatibility) => {
+          if (!compatibility || compatibility.status === 'ok') return null
+          const reasons = (compatibility.reasons ?? []).map(compatibilityReasonLine)
+          const unresolved = compatibility.unresolved ?? []
+          if (reasons.length === 0 && unresolved.length === 0) return null
+          return h(
+            'details',
+            { className: 'dsh-sync__details' },
+            h('summary', null, t('Compatibility details')),
+            reasons.length > 0 ? h('pre', null, reasons.join('\n')) : null,
+            unresolved.length > 0
+              ? h('pre', null, format(t('Not verifiable on this device: {plugins}'), { plugins: unresolved.join(', ') }))
+              : null,
+          )
+        }
+
         async function post(method, params) {
           const response = await fetch(API, {
             method: 'POST',
@@ -422,6 +514,7 @@ window.__ModuleLoader__.load({
           const [versionsError, setVersionsError] = React.useState(null)
           const [loadingVersions, setLoadingVersions] = React.useState(false)
           const [restoreCandidate, setRestoreCandidate] = React.useState(null)
+          const [restoreAck, setRestoreAck] = React.useState(false)
 
           const load = React.useCallback(async () => {
             try {
@@ -477,12 +570,14 @@ window.__ModuleLoader__.load({
               const result = await post('pull', { dryRun: true })
               const pending = result.diff ?? []
               return {
+                tone: result.compatibility?.status === 'conflict' ? 'warn' : 'ok',
                 message: pending.length > 0
                   ? format(t('{count} file(s) differ from the repository'), { count: pending.length })
                   : t('The repository is already up to date.'),
                 diff: pending,
                 notes: result.notes,
                 conflicts: result.conflicts,
+                compatibility: result.compatibility,
               }
             })
 
@@ -510,9 +605,28 @@ window.__ModuleLoader__.load({
               }
             })
 
-          const download = (confirm) =>
+          const download = (confirm, acceptCompatibility) =>
             act('download', async () => {
-              const result = await post('pull', { confirm: confirm === true })
+              const result = await post('pull', {
+                confirm: confirm === true,
+                ...(acceptCompatibility === true ? { acceptCompatibility: true } : {}),
+              })
+              if (result.blocked === 'compatibility') {
+                return {
+                  tone: 'warn',
+                  message: format(t('This repository configuration has plugin conflicts with this DSH ({version}).'), {
+                    version: result.compatibility?.runtimeVersion ?? '',
+                  }),
+                  compatibility: result.compatibility,
+                  confirmation: {
+                    reason: 'compatibility',
+                    willWrite: result.willWrite ?? [],
+                    willDelete: result.willDelete ?? [],
+                    drift: result.drift ?? [],
+                    ownConfig: result.ownConfig,
+                  },
+                }
+              }
               if (result.blocked === 'drift' || result.blocked === 'confirm') {
                 const drift = (result.drift ?? []).map((row) => row.file)
                 return {
@@ -592,6 +706,7 @@ window.__ModuleLoader__.load({
             setBusy('restore-preview')
             setError(null)
             setNotice(null)
+            setRestoreAck(false)
             try {
               const result = await post('restoreVersion', { commit: version.hash, dryRun: true })
               setRestoreCandidate({
@@ -601,6 +716,7 @@ window.__ModuleLoader__.load({
                 willDelete: result.willDelete ?? [],
                 drift: result.drift ?? [],
                 notes: result.notes ?? [],
+                compatibility: result.compatibility,
               })
             } catch (failure) {
               setError(failure.message)
@@ -613,8 +729,23 @@ window.__ModuleLoader__.load({
             act('restore', async () => {
               const candidate = restoreCandidate
               if (!candidate) return { tone: 'error', message: t('That version is no longer available.') }
-              const result = await post('restoreVersion', { commit: candidate.version.hash, confirm: true })
+              const conflict = candidate.compatibility?.status === 'conflict'
+              const result = await post('restoreVersion', {
+                commit: candidate.version.hash,
+                confirm: true,
+                ...(conflict ? { acceptCompatibility: true } : {}),
+              })
               setRestoreCandidate(null)
+              setRestoreAck(false)
+              if (result.blocked === 'compatibility') {
+                setRestoreCandidate({ ...candidate, compatibility: result.compatibility ?? candidate.compatibility })
+                return {
+                  tone: 'warn',
+                  message: format(t('This version has plugin conflicts with this DSH ({version}).'), {
+                    version: result.compatibility?.runtimeVersion ?? '',
+                  }),
+                }
+              }
               if (result.blocked === 'unknown-version') {
                 return { tone: 'error', message: t('That version is no longer available.') }
               }
@@ -888,6 +1019,38 @@ window.__ModuleLoader__.load({
                       h('span', { className: 'dsh-sync__hint' }, t('Branch head')),
                       h('span', { className: 'dsh-sync__path' }, status.head || t('No commits yet')),
                     ),
+                    status.compatibility
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__row dsh-sync__row--between' },
+                          h('span', { className: 'dsh-sync__hint' }, t('Plugin compatibility')),
+                          h(
+                            'span',
+                            { className: compatibilityClass(status.compatibility.status) },
+                            compatibilityLabel(status.compatibility.status),
+                          ),
+                        )
+                      : null,
+                    status.compatibility?.status === 'conflict'
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__confirm' },
+                          h(
+                            'p',
+                            { className: 'dsh-sync__hint dsh-sync__error' },
+                            format(t('This repository configuration has plugin conflicts with this DSH ({version}).'), {
+                              version: status.compatibility.runtimeVersion ?? '',
+                            }),
+                          ),
+                          compatibilityDetails(status.compatibility),
+                        )
+                      : status.compatibility?.status === 'unknown'
+                        ? h(
+                            'p',
+                            { className: 'dsh-sync__hint' },
+                            t('The plugin compatibility of this repository cannot be verified on this device.'),
+                          )
+                        : null,
                     h(
                       'div',
                       { className: 'dsh-sync__row dsh-sync__row--between' },
@@ -990,6 +1153,16 @@ window.__ModuleLoader__.load({
                           notice.confirmation.willDelete.length > 0
                             ? h('div', { className: 'dsh-sync__hint' }, format(t('The download will delete: {files}'), { files: notice.confirmation.willDelete.join(', ') }))
                             : null,
+                          notice.confirmation.reason === 'compatibility' ? compatibilityDetails(notice.compatibility) : null,
+                          (notice.confirmation.drift ?? []).length > 0
+                            ? h(
+                                'div',
+                                { className: 'dsh-sync__hint dsh-sync__warn' },
+                                format(t('This device has unsynced edits to: {files}'), {
+                                  files: notice.confirmation.drift.map((row) => row.file).join(', '),
+                                }),
+                              )
+                            : null,
                           (notice.confirmation.ownConfig?.patchRows ?? 0) > 0
                             ? h('div', { className: 'dsh-sync__hint' }, format(t('{count} patch row(s) in cordis.patch.yml'), { count: notice.confirmation.ownConfig.patchRows }))
                             : null,
@@ -1001,8 +1174,15 @@ window.__ModuleLoader__.load({
                             { className: 'dsh-sync__row', style: { marginTop: 4 } },
                             h(
                               'button',
-                              { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null, onClick: () => download(true) },
-                              t('Overwrite and apply'),
+                              {
+                                className: 'dsh-sync__button dsh-sync__button--primary',
+                                type: 'button',
+                                disabled: busy !== null,
+                                onClick: () => (
+                                  notice.confirmation.reason === 'compatibility' ? download(true, true) : download(true)
+                                ),
+                              },
+                              notice.confirmation.reason === 'compatibility' ? t('Download anyway') : t('Overwrite and apply'),
                             ),
                             h(
                               'button',
@@ -1011,6 +1191,11 @@ window.__ModuleLoader__.load({
                             ),
                           ),
                         )
+                      : null,
+                    notice.compatibility
+                      && !notice.confirmation
+                      && ((notice.compatibility.reasons ?? []).length > 0 || (notice.compatibility.unresolved ?? []).length > 0)
+                      ? h('div', { className: 'dsh-sync__confirm' }, compatibilityDetails(notice.compatibility))
                       : null,
                     notice.restartRequired
                       ? h(
@@ -1110,17 +1295,30 @@ window.__ModuleLoader__.load({
                     : h(
                         'ul',
                         { className: 'dsh-sync__list' },
-                        versions.map((version) =>
-                          h(
+                        versions.map((version) => {
+                          const compatibility = version.compatibility
+                          return h(
                             'li',
                             { className: 'dsh-sync__item', key: version.hash },
                             h(
-                              'span',
-                              null,
-                              h('span', { className: 'dsh-sync__path' }, formatTime(version.at) + ' · ' + version.short),
-                              h('span', { className: 'dsh-sync__hint', style: { marginLeft: 8 } }, version.subject),
-                              version.files?.length
-                                ? h('span', { className: 'dsh-sync__chip', style: { marginLeft: 8 } }, fileLabel(version.files))
+                              'div',
+                              { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                              h(
+                                'div',
+                                null,
+                                h('span', { className: 'dsh-sync__path' }, formatTime(version.at) + ' · ' + version.short),
+                                h('span', { className: 'dsh-sync__hint', style: { marginLeft: 8 } }, version.subject),
+                                version.files?.length
+                                  ? h('span', { className: 'dsh-sync__chip', style: { marginLeft: 8 } }, fileLabel(version.files))
+                                  : null,
+                                h(
+                                  'span',
+                                  { className: compatibilityClass(compatibility?.status), style: { marginLeft: 8 } },
+                                  compatibilityLabel(compatibility?.status),
+                                ),
+                              ),
+                              compatibility && compatibility.status !== 'ok'
+                                ? compatibilityDetails(compatibility)
                                 : null,
                             ),
                             h(
@@ -1133,8 +1331,8 @@ window.__ModuleLoader__.load({
                               },
                               busy === 'restore-preview' ? t('Loading…') : t('Restore'),
                             ),
-                          ),
-                        ),
+                          )
+                        }),
                       ),
             ),
             restoreCandidate
@@ -1153,6 +1351,32 @@ window.__ModuleLoader__.load({
                         at: formatTime(restoreCandidate.version?.at),
                       }),
                     ),
+                    restoreCandidate.compatibility?.status === 'conflict'
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__confirm' },
+                          h(
+                            'p',
+                            { className: 'dsh-sync__hint dsh-sync__error' },
+                            format(t('This version has plugin conflicts with this DSH ({version}).'), {
+                              version: restoreCandidate.compatibility.runtimeVersion ?? '',
+                            }),
+                          ),
+                          compatibilityDetails(restoreCandidate.compatibility),
+                          h(
+                            'label',
+                            { className: 'dsh-sync__switch' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: restoreAck,
+                              onChange: (event) => setRestoreAck(event.target.checked),
+                            }),
+                            t('Restore anyway, accepting the risk'),
+                          ),
+                        )
+                      : restoreCandidate.compatibility?.status === 'unknown'
+                        ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('This version cannot be verified on this device.'))
+                        : null,
                     restoreCandidate.pending.length === 0
                       ? h('p', { className: 'dsh-sync__hint' }, t('This device already matches that version.'))
                       : h(
@@ -1203,10 +1427,16 @@ window.__ModuleLoader__.load({
                         {
                           className: 'dsh-sync__button dsh-sync__button--primary',
                           type: 'button',
-                          disabled: busy !== null || restoreCandidate.pending.length === 0,
+                          disabled: busy !== null
+                            || restoreCandidate.pending.length === 0
+                            || (restoreCandidate.compatibility?.status === 'conflict' && !restoreAck),
                           onClick: restoreVersion,
                         },
-                        busy === 'restore' ? t('Restoring…') : t('Restore'),
+                        busy === 'restore'
+                          ? t('Restoring…')
+                          : restoreCandidate.compatibility?.status === 'conflict' && restoreAck
+                            ? t('Force restore')
+                            : t('Restore'),
                       ),
                       h(
                         'button',

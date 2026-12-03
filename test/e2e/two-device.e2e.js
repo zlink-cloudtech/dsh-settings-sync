@@ -165,6 +165,10 @@ suite('two-device settings sync', {
     assert.match(remoteFile(lab.remote, 'profiles/web/cordis.patch.yml'), /lab-magpie/)
     const seeded = await api(lab.a.port, 'status')
     assert.equal(seeded.body.data.hasSnapshot, true)
+    assert.equal(typeof seeded.body.data.compatibility?.runtimeVersion, 'string',
+      'the Host resolves the running DSH version from the launcher anchor')
+    assert.equal(seeded.body.data.compatibility.status, 'ok',
+      'a fresh profile only selects plugins this DSH accepts')
   })
 
   test('device B previews, downloads, and composes the uploaded configuration', async () => {
