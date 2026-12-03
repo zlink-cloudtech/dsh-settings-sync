@@ -28,10 +28,11 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `lib/merge.js` | 按文件语义的合并（patch 行、package.json、lockfile） |
 | `lib/secrets.js` | 提交前凭据扫描 |
 | `README.md` / `README-zh.md` | 英文 / 中文用户手册；分别是 en / zh 详情页正文 |
+| `docs/screenshots/` | 手册里引用的界面截图，按用途与语言成对；随 README 一起进包 |
 | `AGENTS.md` | 本文件：开发入口（不进包） |
 | `test/` | 全部测试；编写测试前必须读 `test/AGENTS.md`（不进包） |
 | `scripts/version-check.js` | `pnpm version:check <version>`：release 前校验 tag 与版本一致（不进包） |
-| `scripts/docs-check.js` | `pnpm docs:check`：链接、锚点、双语结构与 `meta.detail` 校验（不进包） |
+| `scripts/docs-check.js` | `pnpm docs:check`：链接、图片、锚点、双语结构与 `meta.detail` 校验（不进包） |
 | `eslint.config.js` | ESLint 扁平配置；只声明代码真正用到的 Node / 浏览器全局（不进包） |
 | `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → 文档校验 → tests）与 `release.yml`（发布门禁见 §发布） |
 | `locale/` | bundle 元数据文案与详情页路径 |
@@ -48,7 +49,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 - 任何命令或测试不得写入用户真实的 `$HOME/.dsh` 或 profile；需要 profile 时使用临时 `DSH_HOME`。
 - 不要执行会准备用户 profile 的 `dsh` 子命令。`dsh --version` 安全；`dsh web --help`、`dsh --dump-config` 之类必须在显式 `DSH_HOME` 下运行。端测一律通过 `test/support/dsh.js` 启动。
 - 不为了测试方便新增产品导出或放宽封装；确需改接口时先说明理由并同批记录到 `test/AGENTS.md`。
-- 发布的 tarball 只含 `files` 白名单：两份 README、`locale/*.json`、运行文件、patch 与 icon；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md` 不得进入。
+- 发布的 tarball 只含 `files` 白名单：两份 README、`docs/screenshots/`、`locale/*.json`、运行文件、patch 与 icon；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md` 不得进入。
 
 ## 环境与命令
 
@@ -58,7 +59,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | 命令 | 作用 |
 | --- | --- |
 | `pnpm lint` | ESLint（`eslint.config.js`，零 warning） |
-| `pnpm docs:check` | 文档链接、章节锚点、双语 README 结构与 `meta.detail` 校验 |
+| `pnpm docs:check` | 文档链接、内嵌图片、章节锚点、双语 README 结构与 `meta.detail` 校验 |
 | `pnpm test` | 单测 + 集成测（不需要 `dsh`） |
 | `pnpm test:unit` | 纯函数、导出面、设置页静态契约、文档门禁单测 |
 | `pnpm test:integration` | 真实 git + 临时 profile + 假 Host 上下文 |
@@ -92,6 +93,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 4. 章节标题就是锚点：被引用的标题保持纯文字、无标点；改名时同批改两份手册与所有引用，并跑 `pnpm docs:check`。
 5. 详情页正文是两份 README，它们的互链只放在 H1 之后一行；正文不要链接不会打进 npm 包的 `AGENTS.md` 或 `test/`。
 6. 新增文档前先在本节登记职责；不新建平行文档（`CONTRIBUTING.md`、`test/README.md` 之类）。
+7. README 里嵌的截图放在 `docs/screenshots/`，按用途与语言成对（`<用途>-en.png` / `<用途>-zh.png`），两份手册只引用本语言版本；`pnpm docs:check` 校验图片存在，`test/unit/publish-manifest.test.js` 校验它们进包。
 
 ### 变更 → 文档
 
@@ -104,6 +106,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | 目录与模块职责 | §仓库结构 |
 | 发布流程与门禁 | §发布 + `.github/workflows/` |
 | 元数据（title/description/detail） | `locale/*.json` + `test/unit/client-contract.test.js` + `test/unit/publish-manifest.test.js` |
+| README 截图 | 两份 README 的图片与说明 + `docs/screenshots/` + `package.json` 的 `files` |
 | 新增、删除或改名文档 | 本节矩阵与引用规则 + 全部引用 + `pnpm docs:check` |
 
 ## 发布
@@ -114,7 +117,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 - 版本只由 `pnpm version patch|minor|major` 提升（它同时提交并打 `vX.Y.Z` tag）；不要手改版本号后打 tag，CI 会拒绝。
 - CI 与 release 使用仓库 secret `NPM_TOKEN`（npm automation token，`@zlink-cloudtech` 写权限）；凭据只放 secret 或本机 `~/.npmrc`，不写进仓库。预发布 tag（版本号带 `-`）发到 `next` dist-tag。
 - 手工发布仍可用：只在干净的主分支上执行 `pnpm publish`（`prepublishOnly` 会先跑 `pnpm check`）；不用 `npm publish`。
-- 发布前用 `pnpm pack --dry-run` 检查 `files` 白名单：`README.md`、`README-zh.md`、`locale/*.json`、运行文件、patch 与 icon 必须在内；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md`、`node_modules` 不得进入。
+- 发布前用 `pnpm pack --dry-run` 检查 `files` 白名单：`README.md`、`README-zh.md`、`docs/screenshots/`、`locale/*.json`、运行文件、patch 与 icon 必须在内；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md`、`node_modules` 不得进入。
 - `dsh.bundle.patch` 的 `name`、`client.js` 里 `__ModuleLoader__.load` 的 `id`、`files`/`exports` 都必须与包名对得上（Loader 按包名找 Host 行，Client 模块也按包名查找）；改包名时三处同批改。`test/unit/publish-manifest.test.js` 守着这些契约。
 - 版本一旦发布不可覆盖；同一版本重复发布会失败，重试发布时重跑 workflow（Release 创建是幂等的）。
 - 想生成 provenance 证明时，给 release workflow 加 `id-token: write` 和 `pnpm publish --provenance`；当前未启用。

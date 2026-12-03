@@ -3,9 +3,10 @@
  *
  * A manual, the locale metadata that points at it, and the developer notes
  * only stay trustworthy while their references resolve. This checks the
- * Markdown links and `#anchors` of the repository documents, that the two
- * language manuals keep the same section structure and code blocks, and that
- * each locale's `meta.detail` names a Markdown file the package carries.
+ * Markdown links and `#anchors` of the repository documents, that every image a
+ * manual embeds exists beside it, that the two language manuals keep the same
+ * section structure and code blocks, and that each locale's `meta.detail` names
+ * a Markdown file the package carries.
  *
  * `pnpm docs:check` runs it for the repository; tests pass a temporary root
  * so every failure mode is exercised without touching the real documents.
@@ -110,6 +111,24 @@ export function linksOf(markdown) {
     }
   }
   return links
+}
+
+/**
+ * Markdown images outside code blocks.
+ * @param {string} markdown
+ * @returns {{ line: number, target: string }[]}
+ */
+export function imagesOf(markdown) {
+  const images = []
+  for (const line of linesOf(markdown)) {
+    if (line.code) continue
+    const text = line.text.replace(INLINE_CODE, '')
+    for (const match of text.matchAll(LINK)) {
+      if (match[1] !== '!') continue
+      images.push({ line: line.line, target: match[3] })
+    }
+  }
+  return images
 }
 
 /**
@@ -257,6 +276,50 @@ export async function checkManuals({ root }) {
 }
 
 /**
+ * Check that every local image a document embeds exists inside the repository.
+ *
+ * A manual is also the bundle's detail page, and the Host serves those images
+ * from the package: a renamed or deleted screenshot leaves a broken preview
+ * that no link check would catch.
+ *
+ * @param {{ root: string, documents?: string[] }} options
+ * @returns {Promise<{ file: string, line: number, message: string }[]>}
+ */
+export async function checkImages({ root, documents = DOCUMENTS }) {
+  const errors = []
+  for (const document of documents) {
+    const file = path.resolve(root, document)
+    let markdown
+    try {
+      markdown = await readFile(file, 'utf8')
+    } catch {
+      // A missing document is checkLinks' finding, not an image problem.
+      continue
+    }
+    for (const image of imagesOf(markdown)) {
+      const target = image.target.startsWith('<') ? image.target.slice(1, -1) : image.target
+      if (target === '') {
+        errors.push({ file: document, line: image.line, message: 'an image needs a path' })
+        continue
+      }
+      if (SCHEME.test(target) || target.startsWith('//')) continue
+      const targetFile = path.resolve(path.dirname(file), decode(target))
+      const relative = path.relative(path.resolve(root), targetFile)
+      if (relative.startsWith('..') || path.isAbsolute(relative)) {
+        errors.push({ file: document, line: image.line, message: `${target} leaves the repository` })
+        continue
+      }
+      try {
+        await readFile(targetFile)
+      } catch {
+        errors.push({ file: document, line: image.line, message: `${target} names an image that does not exist` })
+      }
+    }
+  }
+  return errors
+}
+
+/**
  * Check that every locale points at a Markdown document the package ships.
  * @param {{ root: string }} options
  * @returns {Promise<{ file: string, line: number, message: string }[]>}
@@ -312,6 +375,7 @@ export async function run({ root }) {
     ...(await checkManuals({ root })),
     ...(await checkLocales({ root })),
     ...(await checkLinks({ root })),
+    ...(await checkImages({ root })),
   ]
   return { errors }
 }
@@ -321,7 +385,7 @@ if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === here) {
   const root = process.argv[2] === undefined ? path.resolve(path.dirname(here), '..') : path.resolve(process.argv[2])
   const { errors } = await run({ root })
   if (errors.length === 0) {
-    console.log('docs:check: links, anchors, bilingual structure and meta.detail agree')
+    console.log('docs:check: links, images, anchors, bilingual structure and meta.detail agree')
   } else {
     for (const error of errors) console.error(`${error.file}${error.line === 0 ? '' : `:${error.line}`}: ${error.message}`)
     process.exitCode = 1

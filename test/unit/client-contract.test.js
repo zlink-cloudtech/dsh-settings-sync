@@ -129,6 +129,28 @@ test('the page calls exactly the methods the host dispatches', () => {
   assert.deepEqual([...called].sort(), [...handled].sort())
 })
 
+test('a blocked answer reaches the page as a result, not a transport error', async () => {
+  // The page renders a confirmation box from `blocked`; a throw would replace
+  // every confirmation with a raw message.
+  const body = sliceBetween('async function post(method, params) {', '\n        function SyncSection(')
+  const post = new Function('fetch', 'API', `return async function post(method, params) {${body}`)
+  const answer = (payload, ok = true) => async () => ({ ok, status: 200, json: async () => payload })
+
+  const blocked = await post(answer({ ok: false, data: { ok: false, blocked: 'confirm', willWrite: ['package.json'] } }), '/settings-sync/api')('pull', {})
+  assert.equal(blocked.blocked, 'confirm', 'the confirmation data survives')
+  assert.deepEqual(blocked.willWrite, ['package.json'])
+
+  await assert.rejects(
+    post(answer({ ok: false, data: { ok: false, message: 'no-snapshot' } }), '/settings-sync/api')('pull', {}),
+    /no-snapshot/,
+    'a refusal without blocked data is still an error',
+  )
+  await assert.rejects(
+    post(answer({ ok: false, data: { ok: false, blocked: 'confirm' } }, false), '/settings-sync/api')('pull', {}),
+    /HTTP 200/,
+    'a transport failure is not mistaken for a refusal',
+  )
+})
 test('every CSS class is used by the page and every page class is styled', () => {
   const styled = new Set([...css.matchAll(/\.(dsh-sync__[a-z0-9-]+)/g)].map((match) => match[1]))
   const used = new Set(
