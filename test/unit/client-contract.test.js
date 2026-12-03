@@ -85,6 +85,15 @@ test('hover feedback is gated so touch devices do not inherit it', () => {
   assert.match(css, /@media \(hover: hover\) \{ \.dsh-sync__button--primary:hover:not\(:disabled\)/)
 })
 
+test('a long branch head message is shortened and kept in a hover title', () => {
+  assert.match(client, /const HEAD_MESSAGE_LIMIT = \d+/, 'the page caps the commit message it shows inline')
+  assert.match(
+    client,
+    /title: head\.truncated \? head\.full : undefined/,
+    'the full commit message stays available on hover instead of widening the status row',
+  )
+})
+
 test('English and Chinese dictionaries carry the same keys and placeholders', () => {
   assert.deepEqual([...en.keys()].sort(), [...zh.keys()].sort(), 'no translation may be missing on either side')
   for (const [key, english] of en) {

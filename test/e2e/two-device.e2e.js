@@ -320,6 +320,9 @@ suite('two-device settings sync', {
 
     const markedVersion = versions.find((version) => version.short === firstShort)
     assert.ok(markedVersion, 'the version list names the recorded upload')
+    const diff = await api(lab.a.port, 'versionDiff', { commit: markedVersion.hash })
+    assert.equal(diff.body.data.ok, true, JSON.stringify(diff.body.data))
+    assert.match(diff.body.data.patch, /marker for the version test/, 'the diff shows the lines that upload added')
     const preview = await api(lab.b.port, 'restoreVersion', { commit: markedVersion.hash, dryRun: true })
     assert.equal(preview.body.data.ok, true, JSON.stringify(preview.body.data))
     // The lockfile is an install artifact and may differ between devices; the

@@ -170,6 +170,18 @@ window.__ModuleLoader__.load({
       'This version cannot be verified on this device.': 'This version cannot be verified on this device.',
       'Restore anyway, accepting the risk': 'Restore anyway, accepting the risk',
       'Force restore': 'Force restore',
+      'View diff': 'View diff',
+      'Changes in this version': 'Changes in this version',
+      'No changes in this version.': 'No changes in this version.',
+      '{count} file(s) changed': '{count} file(s) changed',
+      'Added': 'Added',
+      'Modified': 'Modified',
+      'Deleted': 'Deleted',
+      'Binary file': 'Binary file',
+      'This version changes too much to show as a diff; the changed files are listed above.':
+        'This version changes too much to show as a diff; the changed files are listed above.',
+      'The diff is cut off; only the first part is shown.':
+        'The diff is cut off; only the first part is shown.',
       'Download anyway': 'Download anyway',
     }
 
@@ -329,6 +341,18 @@ window.__ModuleLoader__.load({
       'This version cannot be verified on this device.': '这个版本无法在本机校验插件兼容性。',
       'Restore anyway, accepting the risk': '仍要回溯并自行承担风险',
       'Force restore': '强制回溯',
+      'View diff': '查看差异',
+      'Changes in this version': '这个版本改了什么',
+      'No changes in this version.': '这个版本没有改动。',
+      '{count} file(s) changed': '{count} 个文件有改动',
+      'Added': '新增',
+      'Modified': '修改',
+      'Deleted': '删除',
+      'Binary file': '二进制文件',
+      'This version changes too much to show as a diff; the changed files are listed above.':
+        '这个版本改动过多，不展示具体差异，只列出改动的文件。',
+      'The diff is cut off; only the first part is shown.':
+        '差异过长，只显示前面一部分。',
       'Download anyway': '仍然下载',
     }
 
@@ -367,6 +391,12 @@ window.__ModuleLoader__.load({
 .dsh-sync__details pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .dsh-sync__overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; background: var(--dsw-alias-bg-mask, color-mix(in srgb, var(--dsw-alias-label-primary) 40%, transparent)); }
 .dsh-sync__dialog { width: min(560px, 94vw); max-height: 72vh; overflow: auto; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.dsh-sync__dialog--wide { width: min(880px, 96vw); }
+.dsh-sync__diff { margin: 0; max-height: 52vh; overflow: auto; white-space: pre; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; }
+.dsh-sync__diff-add { color: var(--dsw-alias-state-success-primary); }
+.dsh-sync__diff-del { color: var(--dsw-alias-state-error-primary); }
+.dsh-sync__diff-hunk { color: var(--dsw-alias-label-secondary); }
+.dsh-sync__diff-meta { color: var(--dsw-alias-label-secondary); }
 .dsh-sync__crumbs { display: flex; flex-wrap: wrap; gap: 6px; }
 .dsh-sync__crumb { font-size: 12px; border: none; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; padding: 0; font-family: inherit; }
 @media (hover: hover) { .dsh-sync__crumb:hover { color: var(--dsw-alias-label-primary); } }
@@ -428,10 +458,54 @@ window.__ModuleLoader__.load({
           }
         }
 
-        /** A short summary of the synced files one version changed. */
-        const fileLabel = (files) => {
-          const list = Array.isArray(files) ? files : []
-          return list.length <= 4 ? list.join(', ') : list.slice(0, 4).join(', ') + ' …'
+        /** How many characters of a commit message the status row shows inline. */
+        const HEAD_MESSAGE_LIMIT = 48
+
+        /**
+         * A branch head as `<hash> <message>`, with the message shortened so one
+         * long subject cannot push the status row wide. The hash stays intact and
+         * the caller puts the untouched value in the element title, which the
+         * browser shows on hover.
+         */
+        const headLabel = (head) => {
+          const value = String(head ?? '')
+          if (value.length === 0) return { text: '', full: '', truncated: false }
+          const split = value.indexOf(' ')
+          if (split === -1) return { text: value, full: value, truncated: false }
+          const message = value.slice(split + 1)
+          if (message.length <= HEAD_MESSAGE_LIMIT) return { text: value, full: value, truncated: false }
+          return {
+            text: value.slice(0, split) + ' ' + message.slice(0, HEAD_MESSAGE_LIMIT - 1).trimEnd() + '…',
+            full: value,
+            truncated: true,
+          }
+        }
+
+        /**
+         * The colour class for one line of a unified patch.
+         *
+         * The patch is generated with fixed `a/` and `b/` prefixes, so a
+         * `---` or `+++` header is told apart from a removed or added line that
+         * happens to begin with dashes.
+         */
+        const diffLineClass = (line) => {
+          if (line.startsWith('@@')) return 'dsh-sync__diff-hunk'
+          if (line.startsWith('diff --git ') || line.startsWith('index ')) return 'dsh-sync__diff-meta'
+          if (line.startsWith('new file ') || line.startsWith('deleted file ') || line.startsWith('Binary files ')) {
+            return 'dsh-sync__diff-meta'
+          }
+          if (line.startsWith('--- a/') || line.startsWith('--- /dev/null')) return 'dsh-sync__diff-meta'
+          if (line.startsWith('+++ b/') || line.startsWith('+++ /dev/null')) return 'dsh-sync__diff-meta'
+          if (line.startsWith('+')) return 'dsh-sync__diff-add'
+          if (line.startsWith('-')) return 'dsh-sync__diff-del'
+          return undefined
+        }
+
+        /** The word one changed file carries in a version's diff. */
+        const diffStatusLabel = (status) => {
+          if (status === 'added') return t('Added')
+          if (status === 'deleted') return t('Deleted')
+          return t('Modified')
         }
 
         /** The status word shown for a version's plugin compatibility. */
@@ -522,6 +596,7 @@ window.__ModuleLoader__.load({
           const [loadingVersions, setLoadingVersions] = React.useState(false)
           const [restoreCandidate, setRestoreCandidate] = React.useState(null)
           const [restoreAck, setRestoreAck] = React.useState(false)
+          const [diffOpen, setDiffOpen] = React.useState(null)
 
           const load = React.useCallback(async () => {
             try {
@@ -709,6 +784,27 @@ window.__ModuleLoader__.load({
               }
             })
 
+          /**
+           * Show what one version changed. Read-only: nothing on this device is
+           * written, and a refusal arrives as an error line inside the dialog.
+           */
+          const showDiff = async (version) => {
+            setDiffOpen({ version, loading: true, error: null, files: [], patch: '', truncated: false })
+            try {
+              const result = await post('versionDiff', { commit: version.hash })
+              setDiffOpen({
+                version: result.version ?? version,
+                loading: false,
+                error: null,
+                files: result.files ?? [],
+                patch: result.patch ?? '',
+                truncated: result.truncated === true,
+              })
+            } catch (failure) {
+              setDiffOpen({ version, loading: false, error: failure.message, files: [], patch: '', truncated: false })
+            }
+          }
+
           const previewRestore = async (version) => {
             setBusy('restore-preview')
             setError(null)
@@ -829,6 +925,7 @@ window.__ModuleLoader__.load({
           }
           const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, debounceMs: 5000, dataPaths: [] }
           const configured = String(config.repoUrl ?? '').trim().length > 0
+          const head = headLabel(status?.head)
           const pending = (status?.diff ?? []).filter((row) => row.status !== 'same')
           // An empty repository makes every local file "local only", which reads as
           // a pending deletion on a synced device. It is the opposite: nothing has
@@ -1024,7 +1121,15 @@ window.__ModuleLoader__.load({
                       'div',
                       { className: 'dsh-sync__row dsh-sync__row--between' },
                       h('span', { className: 'dsh-sync__hint' }, t('Branch head')),
-                      h('span', { className: 'dsh-sync__path' }, status.head || t('No commits yet')),
+                      h(
+                        'span',
+                        {
+                          className: 'dsh-sync__path',
+                          title: head.truncated ? head.full : undefined,
+                          style: head.truncated ? { cursor: 'help' } : undefined,
+                        },
+                        status.head ? head.text : t('No commits yet'),
+                      ),
                     ),
                     status.compatibility
                       ? h(
@@ -1314,10 +1419,6 @@ window.__ModuleLoader__.load({
                                 'div',
                                 null,
                                 h('span', { className: 'dsh-sync__path' }, formatTime(version.at) + ' · ' + version.short),
-                                h('span', { className: 'dsh-sync__hint', style: { marginLeft: 8 } }, version.subject),
-                                version.files?.length
-                                  ? h('span', { className: 'dsh-sync__chip', style: { marginLeft: 8 } }, fileLabel(version.files))
-                                  : null,
                                 h(
                                   'span',
                                   { className: compatibilityClass(compatibility?.status), style: { marginLeft: 8 } },
@@ -1329,19 +1430,120 @@ window.__ModuleLoader__.load({
                                 : null,
                             ),
                             h(
-                              'button',
-                              {
-                                className: 'dsh-sync__button dsh-sync__button--secondary',
-                                type: 'button',
-                                disabled: busy !== null,
-                                onClick: () => { void previewRestore(version) },
-                              },
-                              busy === 'restore-preview' ? t('Loading…') : t('Restore'),
+                              'div',
+                              { className: 'dsh-sync__row' },
+                              h(
+                                'button',
+                                {
+                                  className: 'dsh-sync__button dsh-sync__button--secondary',
+                                  type: 'button',
+                                  disabled: busy !== null,
+                                  onClick: () => { void showDiff(version) },
+                                },
+                                t('View diff'),
+                              ),
+                              h(
+                                'button',
+                                {
+                                  className: 'dsh-sync__button dsh-sync__button--secondary',
+                                  type: 'button',
+                                  disabled: busy !== null,
+                                  onClick: () => { void previewRestore(version) },
+                                },
+                                busy === 'restore-preview' ? t('Loading…') : t('Restore'),
+                              ),
                             ),
                           )
                         }),
                       ),
             ),
+            diffOpen
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog dsh-sync__dialog--wide' },
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row dsh-sync__row--between' },
+                      h('strong', null, t('Changes in this version')),
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--secondary',
+                          type: 'button',
+                          onClick: () => setDiffOpen(null),
+                        },
+                        t('Close'),
+                      ),
+                    ),
+                    h(
+                      'p',
+                      { className: 'dsh-sync__hint' },
+                      formatTime(diffOpen.version?.at) + ' · ' + String(diffOpen.version?.short ?? ''),
+                    ),
+                    diffOpen.loading
+                      ? h('p', { className: 'dsh-sync__hint' }, t('Loading…'))
+                      : diffOpen.error
+                        ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, diffOpen.error)
+                        : diffOpen.files.length === 0
+                          ? h('p', { className: 'dsh-sync__hint' }, t('No changes in this version.'))
+                          : h(
+                              'ul',
+                              { className: 'dsh-sync__list' },
+                              diffOpen.files.map((file) =>
+                                h(
+                                  'li',
+                                  { className: 'dsh-sync__item', key: file.path },
+                                  h(
+                                    'span',
+                                    { className: 'dsh-sync__path', style: { overflowWrap: 'anywhere' } },
+                                    file.path,
+                                  ),
+                                  h(
+                                    'div',
+                                    { className: 'dsh-sync__row' },
+                                    file.binary
+                                      ? h('span', { className: 'dsh-sync__hint' }, t('Binary file'))
+                                      : h(
+                                          'span',
+                                          { className: 'dsh-sync__hint' },
+                                          '+' + String(file.additions ?? 0) + ' −' + String(file.deletions ?? 0),
+                                        ),
+                                    h('span', { className: 'dsh-sync__chip' }, diffStatusLabel(file.status)),
+                                  ),
+                                ),
+                              ),
+                            ),
+                    diffOpen.files.length > 0
+                      ? h(
+                          'p',
+                          { className: 'dsh-sync__hint' },
+                          format(t('{count} file(s) changed'), { count: diffOpen.files.length }),
+                        )
+                      : null,
+                    diffOpen.truncated
+                      ? h(
+                          'p',
+                          { className: 'dsh-sync__hint dsh-sync__warn' },
+                          diffOpen.patch.length === 0
+                            ? t('This version changes too much to show as a diff; the changed files are listed above.')
+                            : t('The diff is cut off; only the first part is shown.'),
+                        )
+                      : null,
+                    diffOpen.patch.length > 0
+                      ? h(
+                          'pre',
+                          { className: 'dsh-sync__diff' },
+                          diffOpen.patch.split('\n').map((line, index) =>
+                            h('span', { key: index, className: diffLineClass(line) }, line + '\n'),
+                          ),
+                        )
+                      : null,
+                  ),
+                )
+              : null,
             restoreCandidate
               ? h(
                   'div',
