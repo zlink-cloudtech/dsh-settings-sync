@@ -360,6 +360,7 @@ window.__ModuleLoader__.load({
 .dsh-sync__error { color: var(--dsw-alias-state-error-primary); }
 .dsh-sync__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .dsh-sync__item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.dsh-sync__item > .dsh-sync__button { flex: 0 0 auto; white-space: nowrap; }
 .dsh-sync__path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .dsh-sync__confirm { border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-sm, 8px); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .dsh-sync__details { font-size: 12px; color: var(--dsw-alias-label-secondary); }
