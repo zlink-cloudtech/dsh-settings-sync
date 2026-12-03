@@ -62,7 +62,7 @@ On a device that already carries a configuration of its own, the first download 
 **Settings → Settings sync → Plugin data** lists the files and directories that plugins keep under `$DSH_HOME`. A row may name one file or one directory.
 
 1. **Browse…** opens a picker rooted at `$DSH_HOME`: enter a directory, click a file to choose it, or press **Select this folder** to add the directory itself.
-2. The list is edited at any time. A first install seeds one row, `storages/workspace.json`; every other known path is offered in the reference list and stays off until you add it.
+2. The list is edited at any time. A first install seeds one row, `storages/workspace.json`; every other known path — including `$DSH_HOME/AGENTS.md`, the global instructions every session loads — is offered in the reference list and stays off until you add it.
 3. Adding a path that usually holds credentials (`.credentials.yaml`, `.env`, private keys), a very large directory (`sessions/`, `logs/`, `attachments/`), rebuilt data (projection caches, the context cache), or MCP connector settings shows a warning first. The warning explains the consequence, and the path is added once you confirm: the decision is yours.
 4. Data paths are collected on a manual **Upload** only, as described in [Use](#use).
 
@@ -88,7 +88,7 @@ An unrelated repository is never overwritten. When the remote has commits that s
 
 **Download** makes the profile mirror the snapshot. The four synced files are copied to `$DSH_HOME/settings-sync/backups/<timestamp>/` and read back first, and only a verified backup lets the write phase start. Each synced file then follows the snapshot: a file it carries is written, a file it does not carry is **removed**, so rows from two configurations can never mix. Only the allowlist is written or removed.
 
-A download that wrote `package.json`, the lockfile or the workspace file also installs the profile's dependencies, because a mirrored dependency list is unusable until something installs it. The install runs through the launcher's own package manager when it ships one, otherwise the `dsh` CLI that owns this installation, otherwise the `pnpm` on `PATH`. A failed install leaves the download applied and reports what the installer printed: fix the cause and run `dsh plugin --profile <name> install`, or **Roll back** to the state before the download.
+A download that wrote `package.json`, the lockfile or the workspace file also installs the profile's dependencies, because a mirrored dependency list is unusable until something installs it. The install runs through the launcher's own package manager when it ships one, otherwise the `dsh` CLI that owns this installation — handed this profile's `$DSH_HOME`, so the packages land in the profile the download applied to — otherwise the `pnpm` on `PATH`. A failed install leaves the download applied and reports what the installer printed: fix the cause and run `dsh plugin --profile <name> install`, or **Roll back** to the state before the download.
 
 A download refuses outright when the repository holds no configuration snapshot yet, so applying an empty or unrelated repository cannot clear a profile. The refusal is `blocked: no-snapshot`, and `emptyRemote: true` distinguishes "the repository is empty, upload from one device to seed it" from "the repository has content, but it is not a DSH configuration".
 

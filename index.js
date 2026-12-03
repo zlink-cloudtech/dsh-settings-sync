@@ -407,8 +407,13 @@ function deviceLabel(home) {
  * expose. A Host that exposes neither still owns a profile that `pnpm` can
  * install, which is the same last resort `dsh plugin` itself uses.
  *
+ * The CLI child is always handed this profile's `DSH_HOME`: the launcher
+ * resolves the home itself, and an inherited variable can name another home
+ * entirely (a shell, a second instance), so the install would otherwise land
+ * outside the profile whose download asked for it.
+ *
  * @param {any} ctx
- * @param {{ dir: string, name: string }} profile
+ * @param {{ home: string, dir: string, name: string }} profile
  * @returns {{ command: string, args: string[], env: Record<string, string>, via: string }}
  */
 function installInvocation(ctx, profile) {
@@ -422,7 +427,9 @@ function installInvocation(ctx, profile) {
     return {
       command: process.env.DSH_NODE_EXECUTABLE || process.execPath,
       args: [path.join(installDir, 'lib', 'bin.js'), 'plugin', '--profile', profile.name, 'install'],
-      env: {},
+      // The CLI resolves its own home from `$DSH_HOME`, so the profile that
+      // asked for the install is named explicitly.
+      env: { DSH_HOME: profile.home },
       via: 'the dsh CLI',
     }
   }

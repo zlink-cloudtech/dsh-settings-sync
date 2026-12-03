@@ -128,6 +128,7 @@ window.__ModuleLoader__.load({
       'Remote hosts': 'Remote hosts',
       'Windows MCP versions': 'Windows MCP versions',
       'Task board': 'Task board',
+      'Global instructions': 'Global instructions',
       'Version history': 'Version history',
       'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
         'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.',
@@ -299,6 +300,7 @@ window.__ModuleLoader__.load({
       'Remote hosts': '远程主机',
       'Windows MCP versions': 'Windows MCP 版本',
       'Task board': '任务板',
+      'Global instructions': '全局指令',
       'Version history': '版本历史',
       'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
         '每次上传都是这个 profile 的一个版本。回溯会把该版本的配置写回本机，并先备份当前配置。',
@@ -428,6 +430,7 @@ window.__ModuleLoader__.load({
           ssh: 'Remote hosts',
           windowsMcp: 'Windows MCP versions',
           taskBoard: 'Task board',
+          agents: 'Global instructions',
         }
 
         /** Human-readable size for the data list. */

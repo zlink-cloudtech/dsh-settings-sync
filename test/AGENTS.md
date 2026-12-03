@@ -27,7 +27,7 @@
 优先复用，禁止在测试文件里复制一套：
 
 - `support/paths.js`：`makeRoot(label)`、`cleanupRoot(root, t)`、`assertTempRoot()`、`assertTempPath()`、`assertOwned()`、`exists()`。
-- `support/env.js`：integration 专用；import 后隔离 git 身份与全局 config，清掉继承的 `DSH_HOME`/`DSH_PROFILE_DIR`/`DSH_PROFILE`（防止误绑用户真实 profile），并 re-export `paths` 的辅助函数。
+- `support/env.js`：integration 专用；import 后隔离 git 身份与全局 config，清掉继承的 `DSH_HOME`/`DSH_PROFILE_DIR`/`DSH_PROFILE`/`DSH_INSTALL_DIR`/`DSH_NODE_EXECUTABLE`（防止误绑用户真实 profile，或让安装调用到宿主的 CLI），并 re-export `paths` 的辅助函数。
 - `support/fixtures.js`：`PATCH_A`、`PATCH_B`、`packageJson()`、`pluginManifest()`、`LOCKFILE`、`WORKSPACE`。
 - `support/profile.js`：`seedProfile()`（`plugins` 会写入 `node_modules/<name>/package.json`）、`makeDevice()`（带 engine；可用 `{ dshVersion, platform, arch }` 固定兼容性判定的运行时）、`makeProfile()`（只建文件，供 host 测试）、`readProfile()`、`writeProfile()`、`removeProfile()`、`profilePath()`、`readStateFile()`。
 - `support/remote.js`：`makeBareRemote()`、`makeRemoteWithCommit()`、`remoteShow()`、`remoteHeads()`、`remoteBranchExists()`、`syncRepoDir()`、`dropRemoteFile()`。
@@ -53,11 +53,11 @@
 ## 端测（E2E）
 
 - 只有 `DSH_E2E=1`（由 `test/e2e/e2e.env` 注入）才执行；未设置时整组 skip。显式执行但找不到 `dsh` 时必须失败并给出安装/`DSH_BIN` 提示，不能静默通过。
-- 单个 lab 根目录，两个 `DSH_HOME` 都在根下；每条 `dsh` 命令显式传 `DSH_HOME`，并清掉继承的 `DSH_PROFILE_DIR`/`DSH_PROFILE`（`support/dsh.js` 的 `labEnv`），启动前用 `assertTempPath` 校验。
+- 单个 lab 根目录，两个 `DSH_HOME` 都在根下；每条 `dsh` 命令显式传 `DSH_HOME`，并清掉继承的 `DSH_PROFILE_DIR`/`DSH_PROFILE`/`DSH_INSTALL_DIR`/`DSH_NODE_EXECUTABLE`（`support/dsh.js` 的 `labEnv`），启动前用 `assertTempPath` 校验。`labEnv` 还把 pnpm store 指向该 home 下的 `pnpm-store`，所以 bundle 安装和下载触发的 profile 安装都不碰用户共享 store。
 - 动态端口（`freePort()`），不要用 3099/3100；启动后轮询 `/settings-sync/api` 的 status。
 - Web Host 启动后先用 URL 里的 token 换一个会话 cookie，`support/dsh.js` 会自动完成这一步并带上 cookie；需要手工 curl 时也要先访问 `/?token=...`。
 - 结束用 `stopHost()`（SIGTERM → 5s → SIGKILL）；实例以 detached + unref 启动，normal 模式必须显式停掉，keep 模式则让实例活过测试进程；进程退出时按进程组兜底清理；失败时保留 lab 并打印日志路径。
-- 人工 GUI 验证：`DSH_E2E_KEEP=1 pnpm test:e2e` 后打开两个实例 URL，在 **设置 → 配置同步** 检查：远端/分支显示正确、状态与按钮可用、分支最新提交说明过长时截断且悬浮可看完整、首次下载确认框内容完整、回滚提示正确、**插件数据** 列表与浏览框可用（目录进出、选文件、选当前目录）、**版本历史** 列表（只有时间 · 短哈希与兼容性标记）与回溯确认框可用（正常/冲突/未知状态、冲突详情、写入/删除清单、漂移提示、强制回溯勾选）、**查看差异** 对话框可用（文件清单与增删行数、二进制提示、patch 的增删着色与滚动、截断提示）、下载冲突版本时的 **仍然下载** 确认、告警弹窗文案完整、明暗主题下颜色与间距正常；另外打开插件详情页，确认中/英文分别显示 `README-zh.md` / `README.md` 的正文。自动端测不声称验证了渲染页，也不引入浏览器 mock/renderer。
+- 人工 GUI 验证：`DSH_E2E_KEEP=1 pnpm test:e2e` 后打开两个实例 URL，在 **设置 → 配置同步** 检查：远端/分支显示正确、状态与按钮可用、分支最新提交说明过长时截断且悬浮可看完整、首次下载确认框内容完整、回滚提示正确、**插件数据** 列表与浏览框可用（目录进出、选文件、选当前目录）、**版本历史** 列表（只有时间 · 短哈希与兼容性标记）与回溯确认框可用（正常/冲突/未知状态、冲突详情、写入/删除清单、漂移提示、强制回溯勾选）、**查看差异** 对话框可用（文件清单与增删行数、二进制提示、patch 的增删着色与滚动、截断提示）、下载冲突版本时的 **仍然下载** 确认、告警弹窗文案完整、明暗主题下颜色与间距正常；下载后确认设置页显示「依赖已安装。」、没有安装失败提示，且 **插件数据 → 参考清单** 里能看到「全局指令 · AGENTS.md」并能加入；另外打开插件详情页，确认中/英文分别显示 `README-zh.md` / `README.md` 的正文。自动端测不声称验证了渲染页，也不引入浏览器 mock/renderer。
 
 ## 写测试的流程
 
@@ -70,7 +70,7 @@
 ## 质量闸门
 
 - 覆盖率：行 ≥ 90%、分支 ≥ 80%、函数 ≥ 85%（`pnpm test:coverage`）。`client.js` 是浏览器脚本，Node 覆盖率无法插桩，由 `test/unit/client-contract.test.js` 静态契约覆盖；`scripts/version-check.js` 与 `scripts/docs-check.js` 同样不在采集范围（`--test-coverage-include` 只含 `lib/**` 与 `index.js`），分别由 `test/unit/version-check.test.js`、`test/unit/docs-check.test.js` 覆盖。
-- 当前基线：单测 + 集成测 198 个用例（约 12s，并行）；端测 9 个用例（约 14s）；覆盖率行 94.5 / 分支 85.7 / 函数 91.1。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
+- 当前基线：单测 + 集成测 211 个用例（约 13s，并行）；端测 9 个用例（约 14s）；覆盖率行 94.3 / 分支 85.8 / 函数 91.1。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
 - 不提交 `test.only`、无理由的 `skip`、调试 `console.log`、临时目录或 `TEST_KEEP_TMP` 产物。
 - 新增/删除命令、层或 helper 时，同批更新本文件；命令说明见 `@../AGENTS.md`（§环境与命令）。
 - 不创建 `test/README.md`；测试规范只维护本文件。

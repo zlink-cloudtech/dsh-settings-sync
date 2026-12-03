@@ -26,11 +26,20 @@ const cookies = new Map()
 
 /** Environment for one isolated instance: only its own home is inherited state. */
 function labEnv(home) {
-  const env = { ...process.env, DSH_HOME: home }
+  const env = {
+    ...process.env,
+    DSH_HOME: home,
+    // Keep every pnpm run inside the test-owned home: the bundle install and
+    // the profile install a download triggers must not share a user store.
+    npm_config_store_dir: path.join(home, 'pnpm-store'),
+  }
   // A profile-launched agent shell exports these; they would point a test
-  // instance at the user's real profile.
+  // instance at the user's real profile, or at another DSH installation than
+  // the one `dshBin()` starts.
   delete env.DSH_PROFILE_DIR
   delete env.DSH_PROFILE
+  delete env.DSH_INSTALL_DIR
+  delete env.DSH_NODE_EXECUTABLE
   return env
 }
 
@@ -146,7 +155,7 @@ export function installBundle(home, repoPath, profile = 'web') {
   assertTempPath(home)
   try {
     execFileSync(dshBin(), ['plugin', '--profile', profile, 'add', `link:${repoPath}`], {
-      env: { ...labEnv(home), npm_config_store_dir: path.join(home, 'pnpm-store') },
+      env: labEnv(home),
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: 180_000,

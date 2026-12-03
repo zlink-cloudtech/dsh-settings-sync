@@ -8,6 +8,7 @@ const client = await readFile(path.join(repo, 'client.js'), 'utf8')
 const host = await readFile(path.join(repo, 'index.js'), 'utf8')
 const localeEn = JSON.parse(await readFile(path.join(repo, 'locale', 'en.json'), 'utf8'))
 const localeZh = JSON.parse(await readFile(path.join(repo, 'locale', 'zh.json'), 'utf8'))
+const { KNOWN_DATA_PATHS } = await import('../../lib/data.js')
 
 /**
  * Slice a template/object literal out of the client source.
@@ -52,6 +53,15 @@ function dictionary(block) {
 
 const en = dictionary(enBlock)
 const zh = dictionary(zhBlock)
+
+/** The reference-list identifiers, mapped to the label the page translates. */
+const knownLabels = (() => {
+  const block = sliceBetween('const KNOWN_LABEL = {', '}')
+  const labels = new Map()
+  for (const match of block.matchAll(/^\s*(\w+): '((?:[^'\\]|\\.)*)',?\s*$/gm)) labels.set(match[1], match[2])
+  assert.ok(labels.size > 0, 'the page labels its reference entries')
+  return labels
+})()
 
 /** @param {string} value */
 function placeholders(value) {
@@ -125,6 +135,15 @@ test('the bundle metadata is localized and points at the shipped manuals', async
   }
 })
 
+test('every offered plugin-data path has a label translated on both sides', () => {
+  for (const entry of KNOWN_DATA_PATHS) {
+    const label = knownLabels.get(entry.id)
+    assert.ok(label, `client.js labels the reference entry "${entry.id}"`)
+    assert.ok(en.has(label), `en dictionary translates "${label}"`)
+    assert.ok(zh.has(label), `zh dictionary translates "${label}"`)
+  }
+})
+
 test('the page and the host agree on the route path', () => {
   const pagePath = client.match(/const API = '([^']+)'/)?.[1]
   const hostPath = host.match(/const API_PATH = '([^']+)'/)?.[1]
@@ -149,11 +168,8 @@ test('a blocked answer reaches the page as a result, not a transport error', asy
   assert.equal(blocked.blocked, 'confirm', 'the confirmation data survives')
   assert.deepEqual(blocked.willWrite, ['package.json'])
 
-  await assert.rejects(
-    post(answer({ ok: false, data: { ok: false, message: 'no-snapshot' } }), '/settings-sync/api')('pull', {}),
-    /no-snapshot/,
-    'a refusal without blocked data is still an error',
-  )
+  const refused = await post(answer({ ok: false, data: { ok: false, blocked: 'no-snapshot' } }), '/settings-sync/api')('pull', {})
+  assert.equal(refused.blocked, 'no-snapshot', 'a refusal without a consent field is still a result the page can render')
   await assert.rejects(
     post(answer({ ok: false, data: { ok: false, blocked: 'confirm' } }, false), '/settings-sync/api')('pull', {}),
     /HTTP 200/,

@@ -23,6 +23,10 @@ writeFileSync(gitConfig, '[init]\n\tdefaultBranch = main\n', 'utf8')
 delete process.env.DSH_HOME
 delete process.env.DSH_PROFILE_DIR
 delete process.env.DSH_PROFILE
+// A DSH agent shell also exports the launcher's install facts; a test resolves
+// them itself so an install never spawns the developer's real CLI.
+delete process.env.DSH_INSTALL_DIR
+delete process.env.DSH_NODE_EXECUTABLE
 
 process.env.GIT_CONFIG_GLOBAL = gitConfig
 process.env.GIT_CONFIG_NOSYSTEM = '1'
