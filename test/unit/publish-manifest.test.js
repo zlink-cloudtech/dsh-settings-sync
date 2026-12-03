@@ -69,7 +69,7 @@ test('every runtime module is published', async () => {
   for (const file of modules) assert.ok(ships(file), `${file} ships in the tarball`)
 })
 
-test('the bundle layer, its locales, and the detail document are published', async () => {
+test('the bundle layer, its locales, and the bilingual manuals are published', async () => {
   assert.ok(ships(manifest.dsh.bundle.patch.replace(/^\.\//, '')), 'the patch the bundle installs is in files')
   assert.ok(ships('icon.svg'), 'the icon the plugin list renders is in files')
 
@@ -85,6 +85,14 @@ test('the bundle layer, its locales, and the detail document are published', asy
     const text = JSON.parse(await readFile(path.join(packageRoot, 'locale', locale), 'utf8'))
     assert.ok(text.meta.title, `${locale} carries the plugin title`)
     assert.ok(ships(text.meta.detail), `${text.meta.detail} is in files`)
+  }
+})
+
+test('both language manuals ship and carry text', async () => {
+  for (const file of ['README.md', 'README-zh.md']) {
+    assert.ok(ships(file), `${file} ships in the tarball`)
+    const text = await readFile(path.join(packageRoot, file), 'utf8')
+    assert.ok(text.trim().length > 0, `${file} is not empty`)
   }
 })
 
