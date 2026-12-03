@@ -1,8 +1,18 @@
 # AGENTS.md — dsh-settings-sync
 
-DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库，让多台设备之间上传与下载。
-同步范围是四个白名单文件，加上用户在设置页里挑选的插件数据路径（文件或目录）；凭据、会话、日志、
-`node_modules` 不在默认清单里，加入需要用户明确确认。
+DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的插件数据存进 git 仓库，让多台设备之间上传与下载。本文件是 agent 开发本插件的入口：文档地图、结构、不变量、命令、开发流程、发布与文档治理。用户行为细节见 [README.md §How sync works](README.md#how-sync-works)。
+
+## 文档地图
+
+| 文档 | 读者 | 负责 | 进 npm 包 |
+| --- | --- | --- | --- |
+| `README.md` | 使用者 | 行为与用法的规范来源（英文手册，也是 en 详情页） | 是 |
+| `README-zh.md` | 中文使用者 | `README.md` 的中文镜像（也是 zh 详情页） | 是 |
+| `AGENTS.md` | agent / 维护者 | 本文件：开发入口 | 否 |
+| `test/AGENTS.md` | 测试编写者 | 测试细则唯一事实源 | 否 |
+| `locale/*.json` | 插件列表 | `title`、1 句 `description`、`meta.detail` 路径 | 是 |
+
+`README.md` 是行为的规范来源，`README-zh.md` 必须与它结构一致（标题层级、代码块、表格结构一一对应），不引入新事实。`locale/en.json` 的 `meta.detail` 指向 `README.md`，`locale/zh.json` 指向 `README-zh.md`；DSH 按语言链选详情页文档，声明的文件缺失会直接报错。
 
 ## 仓库结构
 
@@ -15,59 +25,98 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置存进 git 仓库�
 | `lib/git.js` | git 子进程封装（非交互、超时、远端探测） |
 | `lib/merge.js` | 按文件语义的合并（patch 行、package.json、lockfile） |
 | `lib/secrets.js` | 提交前凭据扫描 |
-| `eslint.config.js` | ESLint 扁平配置；只声明代码真正用到的 Node / 浏览器全局 |
-| `scripts/version-check.js` | `pnpm version:check <version>`：release 前校验 tag 与 `package.json` 版本一致 |
-| `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → tests）与 `release.yml`（`v*` tag 或手动重放：版本校验 → Release → npm） |
-| `docs/DETAIL.md` | 行为说明（Plugin Manager 详情页使用） |
-| `locale/` | bundle 元数据文案 |
+| `README.md` / `README-zh.md` | 英文 / 中文用户手册；分别是 en / zh 详情页正文 |
+| `AGENTS.md` | 本文件：开发入口（不进包） |
+| `test/` | 全部测试；编写测试前必须读 `test/AGENTS.md`（不进包） |
+| `scripts/version-check.js` | `pnpm version:check <version>`：release 前校验 tag 与版本一致（不进包） |
+| `scripts/docs-check.js` | `pnpm docs:check`：链接、锚点、双语结构与 `meta.detail` 校验（不进包） |
+| `eslint.config.js` | ESLint 扁平配置；只声明代码真正用到的 Node / 浏览器全局（不进包） |
+| `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → 文档校验 → tests）与 `release.yml`（发布门禁见 §发布） |
+| `locale/` | bundle 元数据文案与详情页路径 |
 | `pnpm-lock.yaml` | 锁定 pnpm 版本与 lint 的 devDependencies（没有运行时依赖）；不是被同步的 profile lockfile |
-| `test/` | 全部测试；编写测试前必须读 `test/AGENTS.md` |
+| `package.json` | 包清单：`files` 白名单、scripts、`dsh.bundle` / `dsh.client` |
 
 ## 不变量
 
 - `lib/engine.js` 不 import 任何 DSH 包，可在没有可用 profile 的机器上直接驱动。
-- 配置文件只读写 `SYNCED_FILES` 白名单；插件数据只读写配置里 `dataPaths` 列出的路径，且路径必须是
-  `$DSH_HOME` 内的相对路径。扩大任何一边的范围都等于改变产品语义，必须同批改测试与文档。
+- 配置文件只读写 `SYNCED_FILES` 白名单；插件数据只读写配置里 `dataPaths` 列出的路径，且路径必须是 `$DSH_HOME` 内的相对路径。扩大任何一边的范围都等于改变产品语义，必须同批改测试与文档。
 - 设置页只走本插件自己的同源路由，不依赖其他 Client 包。
-- 不新增运行时依赖；devDependencies 只放 lint 工具（`eslint`、`@eslint/js`），测试仍不引入框架依赖（`node:test` 已够用）。
-- 包管理器是 **pnpm**（版本见 `package.json` 的 `packageManager`）；脚本、文档与命令统一用 pnpm，
-  不要用 npm/npx，也不要提交 npm 生成的 lockfile。
+- 不新增运行时依赖；devDependencies 只放 lint 工具（`eslint`、`@eslint/js`），测试不引入框架依赖（`node:test` 已够用）。
+- 包管理器是 pnpm（版本见 `package.json` 的 `packageManager`）；脚本、文档与命令统一用 pnpm，不要用 npm/npx，也不要提交 npm 生成的 lockfile。
 - 任何命令或测试不得写入用户真实的 `$HOME/.dsh` 或 profile；需要 profile 时使用临时 `DSH_HOME`。
-- 不要执行会准备用户 profile 的 `dsh` 子命令。`dsh --version` 安全；`dsh web --help`、`dsh --dump-config`
-  之类必须在显式 `DSH_HOME` 下运行。端测一律通过 `test/support/dsh.js` 启动。
+- 不要执行会准备用户 profile 的 `dsh` 子命令。`dsh --version` 安全；`dsh web --help`、`dsh --dump-config` 之类必须在显式 `DSH_HOME` 下运行。端测一律通过 `test/support/dsh.js` 启动。
 - 不为了测试方便新增产品导出或放宽封装；确需改接口时先说明理由并同批记录到 `test/AGENTS.md`。
+- 发布的 tarball 只含 `files` 白名单：两份 README、`locale/*.json`、运行文件、patch 与 icon；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md` 不得进入。
 
-## 验证
+## 环境与命令
 
-- `pnpm lint`：ESLint（`eslint.config.js`，零 warning）；需要 Node ≥ 22.13（ESLint 10 的要求，运行时下限仍是 22.8）。
-- `pnpm check`：`pnpm lint` + 单测 + 集成测（不需要 `dsh`）。
-- `pnpm test:coverage`：覆盖率闸门（行 90 / 分支 80 / 函数 85）。
-- `pnpm test:e2e`：真实 DSH 双设备端测（需要本机 `dsh`，显式运行，默认不跑）。
-- `pnpm version:check <version>`：校验 `<version>`（tag，可带 `v`）与 `package.json` 的 `version` 完全一致。
+- Node ≥ 22.8（`package.json` 的 `engines.node`）；`pnpm lint` 需要 Node ≥ 22.13（ESLint 10 的要求，运行时下限仍是 22.8）。
+- pnpm 版本见 `package.json` 的 `packageManager`；`pnpm-lock.yaml` 只锁工具版本，与被同步的 profile lockfile 无关。
+
+| 命令 | 作用 |
+| --- | --- |
+| `pnpm lint` | ESLint（`eslint.config.js`，零 warning） |
+| `pnpm docs:check` | 文档链接、章节锚点、双语 README 结构与 `meta.detail` 校验 |
+| `pnpm test` | 单测 + 集成测（不需要 `dsh`） |
+| `pnpm test:unit` | 纯函数、导出面、设置页静态契约、文档门禁单测 |
+| `pnpm test:integration` | 真实 git + 临时 profile + 假 Host 上下文 |
+| `pnpm test:e2e` | 真实 DSH 双设备端测（需要本机 `dsh`） |
+| `pnpm test:coverage` | 覆盖率闸门（行 90 / 分支 80 / 函数 85） |
+| `pnpm test:watch` | 单测 + 集成测的 watch 模式 |
+| `pnpm check` | `pnpm lint` + `pnpm docs:check` + `pnpm test` |
+| `pnpm version:check <version>` | 校验 tag 与 `package.json` 的版本一致（见 §发布） |
+| `pnpm publish` / `pnpm pack --dry-run` | 手工发布与产物检查（见 §发布） |
+
+测试的分层、命名、fixture、稳定性、端测、用例与覆盖率基线以 `test/AGENTS.md` 为准；本表只列命令与门禁。
+
+## 开发流程
+
+1. 行为、拒绝语义、合并规则或用户可见流程变化：先改 `README.md`，同批改 `README-zh.md`；`meta` 变化同批改 `locale/*.json`。
+2. 命令、分层、fixture、用例或覆盖率基线变化：同批改 `test/AGENTS.md` 与 `package.json`。
+3. 目录与模块职责变化：同批改 §仓库结构。
+4. 发布流程变化：同批改 §发布 与 `.github/workflows/`。
+5. 提交前跑 `pnpm check`；涉及 Host 行为时再跑 `pnpm test:e2e`。纯文档改动同样要跑：`pnpm docs:check` 抓断链、错锚点与双语结构漂移。
+6. 分支命名与提交信息遵循全局 `~/.dsh/AGENTS.md`；一个提交只表达一个逻辑变更。
+
+## 文档职责
+
+一条会变化的事实只在一处展开完整解释；其它文档最多一句结论加引用。`README.md` 的行为描述是规范来源，`README-zh.md` 是它的镜像，`AGENTS.md` 与 `test/AGENTS.md` 只服务开发者。
+
+### 引用规范
+
+1. 跨文档引用写成 `[文档路径 §章节](路径#锚点)`，正文里同时出现可 grep 的 `路径 §章节`。例：`[README.md §How sync works](README.md#how-sync-works)`。
+2. 中文文档引用中文手册的对应章节，例如 `[README-zh.md §同步行为](README-zh.md#同步行为)`；英文文档引用英文手册。
+3. `@路径` 只用于 AGENTS 家族（如 `@test/AGENTS.md`），它是加载语义，不要改成普通链接；需要指某一节时写成 `@test/AGENTS.md`（§质量闸门）。
+4. 章节标题就是锚点：被引用的标题保持纯文字、无标点；改名时同批改两份手册与所有引用，并跑 `pnpm docs:check`。
+5. 详情页正文是两份 README，它们的互链只放在 H1 之后一行；正文不要链接不会打进 npm 包的 `AGENTS.md` 或 `test/`。
+6. 新增文档前先在本节登记职责；不新建平行文档（`CONTRIBUTING.md`、`test/README.md` 之类）。
+
+### 变更 → 文档
+
+| 变更 | 同批更新 |
+| --- | --- |
+| 行为、拒绝语义、合并规则、回滚/回溯 | `README.md` + `README-zh.md` + 相应测试 |
+| 安装流程、设置页控件、用户可见标签 | 两份 README + `client.js` 文案 + `test/unit/client-contract.test.js` |
+| 配置注入键（`repoUrl` 等） | `README.md` §Configuration + `index.js` / `client.js` + 测试 |
+| 命令、分层、fixture、用例与覆盖率基线 | `test/AGENTS.md` + `package.json` |
+| 目录与模块职责 | §仓库结构 |
+| 发布流程与门禁 | §发布 + `.github/workflows/` |
+| 元数据（title/description/detail） | `locale/*.json` + `test/unit/client-contract.test.js` + `test/unit/publish-manifest.test.js` |
+| 新增、删除或改名文档 | 本节矩阵与引用规则 + 全部引用 + `pnpm docs:check` |
 
 ## 发布
 
-- 发布由 tag 触发：`.github/workflows/release.yml` 在 `v*` tag 上依次做版本一致性校验 → tag 在 `main` 上 → `pnpm check`
-  → 创建 GitHub Release → `pnpm publish --no-git-checks`。正常流程不要手工 `pnpm publish`，否则会和自动发布重复。
-- 已存在的 tag 可手动重放：`workflow_dispatch` 的 `tag` 输入（`gh workflow run release.yml -f tag=vX.Y.Z`）。
-  用于 push 事件没发生（API / 网页建的 tag 不触发 `push`）或发布失败后的重试；重放会 checkout 那个 tag，
-  门禁与自动发布完全一致。
+- 发布由 tag 触发：`.github/workflows/release.yml` 在 `v*` tag 上依次做版本一致性校验 → tag 在 `main` 上 → `pnpm check`（lint + 文档校验 + 测试）→ 创建 GitHub Release → `pnpm publish --no-git-checks`。正常流程不要手工 `pnpm publish`，否则会和自动发布重复。
+- 已存在的 tag 可手动重放：`workflow_dispatch` 的 `tag` 输入（`gh workflow run release.yml -f tag=vX.Y.Z`）。用于 push 事件没发生（API / 网页建的 tag 不触发 `push`）或发布失败后的重试；重放会 checkout 那个 tag，门禁与自动发布完全一致。
 - 包名是 `@zlink-cloudtech/dsh-settings-sync`；`publishConfig.access` 为 `public`，发布账号需要该 npm 组织的写权限。
 - 版本只由 `pnpm version patch|minor|major` 提升（它同时提交并打 `vX.Y.Z` tag）；不要手改版本号后打 tag，CI 会拒绝。
-- CI 用仓库 secret `NPM_TOKEN`（npm automation token，`@zlink-cloudtech` 写权限）发布；凭据只放 secret 或本机
-  `~/.npmrc`，不写进仓库。预发布 tag（版本号带 `-`）发到 `next` dist-tag。
+- CI 与 release 使用仓库 secret `NPM_TOKEN`（npm automation token，`@zlink-cloudtech` 写权限）；凭据只放 secret 或本机 `~/.npmrc`，不写进仓库。预发布 tag（版本号带 `-`）发到 `next` dist-tag。
 - 手工发布仍可用：只在干净的主分支上执行 `pnpm publish`（`prepublishOnly` 会先跑 `pnpm check`）；不用 `npm publish`。
-- 发布前用 `pnpm pack --dry-run` 检查 `files` 白名单：`test/`、`scripts/`、`eslint.config.js`、`node_modules` 不得进入 tarball。
-- `dsh.bundle.patch` 的 `name`、`client.js` 里 `__ModuleLoader__.load` 的 `id` 都必须等于包名（Loader 按包名找
-  Host 行，Client 模块也按包名查找）；改包名时三处同批改。`test/unit/publish-manifest.test.js` 守着这些契约。
+- 发布前用 `pnpm pack --dry-run` 检查 `files` 白名单：`README.md`、`README-zh.md`、`locale/*.json`、运行文件、patch 与 icon 必须在内；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md`、`node_modules` 不得进入。
+- `dsh.bundle.patch` 的 `name`、`client.js` 里 `__ModuleLoader__.load` 的 `id`、`files`/`exports` 都必须与包名对得上（Loader 按包名找 Host 行，Client 模块也按包名查找）；改包名时三处同批改。`test/unit/publish-manifest.test.js` 守着这些契约。
 - 版本一旦发布不可覆盖；同一版本重复发布会失败，重试发布时重跑 workflow（Release 创建是幂等的）。
+- 想生成 provenance 证明时，给 release workflow 加 `id-token: write` 和 `pnpm publish --provenance`；当前未启用。
 
-## 测试（强制）
+## 测试
 
-编写、修改、审查任何测试用例，或改动 `test/**` 之前，**必须先读取并遵循 `test/AGENTS.md`**。
-本文件不重复测试细则；命令、分层、fixture、稳定性与端测规则都以 `test/AGENTS.md` 为准。
-
-## 文档同步
-
-行为或对外结果变化时，同批更新 `README.md`、`docs/DETAIL.md`、`locale/*.json` 与相应测试；
-只改代码不改文档视为未完成。
+编写、修改、审查任何测试用例，或改动 `test/**` 之前，**必须先读取并遵循 `@test/AGENTS.md`**。本文件不重复测试细则；命令、分层、fixture、稳定性、端测与覆盖率规则都以 `test/AGENTS.md` 为准。
