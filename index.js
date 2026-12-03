@@ -8,7 +8,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, watch } from 'node:fs'
+import { existsSync, readFileSync, watch } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
@@ -68,7 +68,6 @@ export function apply(ctx, rowConfig = {}) {
   /** Run the profile's package install so a downloaded dependency list takes effect. */
   const installProfile = async () => {
     const invocation = installInvocation(ctx, profile)
-    if (!invocation) return { ok: false, log: 'no package manager could be resolved for this profile' }
     return await new Promise((resolve) => {
       let log = ''
       const child = spawn(invocation.command, invocation.args, {
@@ -84,7 +83,9 @@ export function apply(ctx, rowConfig = {}) {
       child.stderr?.setEncoding('utf8')
       child.stdout?.on('data', collect)
       child.stderr?.on('data', collect)
-      child.on('error', (error) => resolve({ ok: false, log: `${log}\n${error.message}`.trim() }))
+      // Naming the source keeps "it failed" actionable: `pnpm on PATH` with
+      // ENOENT is a different repair than a package manager that exited 1.
+      child.on('error', (error) => resolve({ ok: false, log: `${invocation.via}: ${error.message}\n${log}`.trim() }))
       child.on('close', (code) => resolve({ ok: code === 0, log: log.trim().slice(-4000) }))
     })
   }
@@ -395,24 +396,52 @@ function deviceLabel(home) {
  * Resolve how this profile installs packages: the packaged application's own
  * manager first, then the `dsh` CLI, then a `pnpm` on PATH.
  *
+ * Scripting the order matters because none of the three exists everywhere. Only
+ * the desktop launcher passes `packageManager`; `DSH_INSTALL_DIR` is a variable
+ * DSH hands to the *shells* it spawns, not one it sets for itself, so a Host
+ * booted by `dsh web` has to derive the CLI from the launcher manifest it does
+ * expose. A Host that exposes neither still owns a profile that `pnpm` can
+ * install, which is the same last resort `dsh plugin` itself uses.
+ *
  * @param {any} ctx
  * @param {{ dir: string, name: string }} profile
- * @returns {{ command: string, args: string[], env: Record<string, string> } | undefined}
+ * @returns {{ command: string, args: string[], env: Record<string, string>, via: string }}
  */
 function installInvocation(ctx, profile) {
   const manager = ctx.profileContext?.packageManager
-  if (manager?.command) return { command: manager.command, args: manager.args, env: manager.env ?? {} }
+  if (manager?.command) {
+    return { command: manager.command, args: manager.args, env: manager.env ?? {}, via: 'the launcher package manager' }
+  }
 
-  const installDir = process.env.DSH_INSTALL_DIR
-  const nodeExecutable = process.env.DSH_NODE_EXECUTABLE || process.execPath
+  const installDir = installDirOf(ctx)
   if (installDir) {
     return {
-      command: nodeExecutable,
+      command: process.env.DSH_NODE_EXECUTABLE || process.execPath,
       args: [path.join(installDir, 'lib', 'bin.js'), 'plugin', '--profile', profile.name, 'install'],
       env: {},
+      via: 'the dsh CLI',
     }
   }
-  return undefined
+
+  return { command: 'pnpm', args: ['install'], env: {}, via: 'pnpm on PATH' }
+}
+
+/**
+ * The `@deepseek-ai/dsh` directory anchoring this installation, derived the way
+ * DSH derives `DSH_INSTALL_DIR` for the shells it spawns: the exported variable
+ * when there is one, otherwise the launcher manifest's directory. A candidate
+ * only counts when it carries the CLI entry point, so the desktop application's
+ * manifest does not win over a real `dsh` installation.
+ *
+ * @param {any} ctx
+ * @returns {string | undefined}
+ */
+function installDirOf(ctx) {
+  const candidates = []
+  if (process.env.DSH_INSTALL_DIR) candidates.push(process.env.DSH_INSTALL_DIR)
+  const anchor = ctx?.profileContext?.installAnchor
+  if (typeof anchor === 'string' && anchor.length > 0) candidates.push(path.dirname(anchor))
+  return candidates.find((dir) => existsSync(path.join(dir, 'lib', 'bin.js')))
 }
 
 /**

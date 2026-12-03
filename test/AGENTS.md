@@ -70,7 +70,7 @@
 ## 质量闸门
 
 - 覆盖率：行 ≥ 90%、分支 ≥ 80%、函数 ≥ 85%（`pnpm test:coverage`）。`client.js` 是浏览器脚本，Node 覆盖率无法插桩，由 `test/unit/client-contract.test.js` 静态契约覆盖；`scripts/version-check.js` 与 `scripts/docs-check.js` 同样不在采集范围（`--test-coverage-include` 只含 `lib/**` 与 `index.js`），分别由 `test/unit/version-check.test.js`、`test/unit/docs-check.test.js` 覆盖。
-- 当前基线：单测 + 集成测 205 个用例（约 14s，并行）；端测 9 个用例（约 14s）；覆盖率行 94.1 / 分支 85.7 / 函数 90.7。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
+- 当前基线：单测 + 集成测 200 个用例（约 19s，并行）；端测 9 个用例（约 14s）；覆盖率行 94.4 / 分支 85.9 / 函数 90.7。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
 - 不提交 `test.only`、无理由的 `skip`、调试 `console.log`、临时目录或 `TEST_KEEP_TMP` 产物。
 - 新增/删除命令、层或 helper 时，同批更新本文件；命令说明见 `@../AGENTS.md`（§环境与命令）。
 - 不创建 `test/README.md`；测试规范只维护本文件。

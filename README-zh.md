@@ -88,6 +88,8 @@ English: [README.md](README.md)
 
 **下载** 让 profile 镜像快照。先把四个同步文件全量复制到 `$DSH_HOME/settings-sync/backups/<时间戳>/` 并读回校验，只有备份校验通过才开始写入。随后每个同步文件都跟着快照走：快照里有的写入，快照里没有的 **删除**，两套配置的行不可能混在一起。写入与删除都只碰白名单。
 
+下载写入过 `package.json`、lockfile 或 workspace 文件时，应用后还要安装这份 profile 的依赖：镜像过来的清单要有人装才能用。安装依次使用启动器自带的包管理器、承载这次安装的 `dsh` CLI、`PATH` 上的 `pnpm`。安装失败不会撤消下载，页面会报出安装器打印的内容——修好原因后手动跑 `dsh plugin --profile <name> install`，或 **回滚** 到下载前的状态。
+
 仓库里还没有配置快照时下载会直接拒绝，所以空仓库或不相关的仓库都清不掉 profile。拒绝结果是 `blocked: no-snapshot`，`emptyRemote: true` 区分“仓库是空的，从一台设备上传即可播种”和“仓库有内容，但它不是 DSH 配置”。
 
 漂移保护针对的是人做的修改：`cordis.patch.yml`、`package.json` 与 workspace 文件。lockfile 豁免，因为每次安装都会重写它。下载会覆盖或删除本机自上次同步以来的修改时，先拒绝并要求确认。
