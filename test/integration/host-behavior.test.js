@@ -180,3 +180,65 @@ test('the DSH install directory is used when no package manager is exposed', asy
   const invocation = await readProfile(profile, 'install-ran.txt')
   assert.match(invocation, /^plugin --profile web install$/)
 })
+
+test('the launcher manifest locates the CLI when the environment does not', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  await seedUploader(t, root, remote)
+
+  const installDir = path.join(root, 'install')
+  await mkdir(path.join(installDir, 'lib'), { recursive: true })
+  await writeFile(
+    path.join(installDir, 'lib', 'bin.js'),
+    "require('node:fs').writeFileSync('install-ran.txt', process.argv.slice(2).join(' '))\n",
+    'utf8',
+  )
+  const anchor = path.join(installDir, 'package.json')
+  await writeFile(anchor, `${JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.2.3-alpha.3' })}\n`, 'utf8')
+  // `dsh web` gives a Host no DSH_INSTALL_DIR: it is a variable DSH exports to
+  // the shells it spawns, so the CLI has to be derived from the manifest.
+  const previous = process.env.DSH_INSTALL_DIR
+  delete process.env.DSH_INSTALL_DIR
+  t.after(() => {
+    if (previous === undefined) delete process.env.DSH_INSTALL_DIR
+    else process.env.DSH_INSTALL_DIR = previous
+  })
+
+  const profile = await makeProfile(root, 'device-b', { patch: PATCH_B, deps: { 'dsh-context': '0.1.0' } })
+  const harness = await startPlugin({ ...profile, name: 'web' }, {}, { installAnchor: anchor })
+  t.after(() => harness.dispose())
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+
+  const download = await call(harness, 'pull')
+  assert.equal(download.body.data.install?.ok, true, JSON.stringify(download.body.data))
+  assert.match(await readProfile(profile, 'install-ran.txt'), /^plugin --profile web install$/)
+})
+
+test('a Host that exposes no installer still installs through the pnpm on PATH', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  await seedUploader(t, root, remote)
+
+  const bin = path.join(root, 'bin')
+  await mkdir(bin, { recursive: true })
+  await writeFile(path.join(bin, 'pnpm'), '#!/bin/sh\nprintf "%s" "$*" > install-ran.txt\n', { encoding: 'utf8', mode: 0o755 })
+  const previousPath = process.env.PATH
+  const previousInstallDir = process.env.DSH_INSTALL_DIR
+  delete process.env.DSH_INSTALL_DIR
+  process.env.PATH = previousPath === undefined ? bin : `${bin}${path.delimiter}${previousPath}`
+  t.after(() => {
+    if (previousPath === undefined) delete process.env.PATH
+    else process.env.PATH = previousPath
+    if (previousInstallDir === undefined) delete process.env.DSH_INSTALL_DIR
+    else process.env.DSH_INSTALL_DIR = previousInstallDir
+  })
+
+  const profile = await makeProfile(root, 'device-b', { patch: PATCH_B, deps: { 'dsh-context': '0.1.0' } })
+  const harness = await startPlugin({ ...profile, name: 'web' })
+  t.after(() => harness.dispose())
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+
+  const download = await call(harness, 'pull')
+  assert.equal(download.body.data.install?.ok, true, JSON.stringify(download.body.data))
+  assert.equal(await readProfile(profile, 'install-ran.txt'), 'install', 'pnpm runs an install inside the profile')
+})

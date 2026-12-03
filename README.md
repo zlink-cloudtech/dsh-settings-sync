@@ -88,6 +88,8 @@ An unrelated repository is never overwritten. When the remote has commits that s
 
 **Download** makes the profile mirror the snapshot. The four synced files are copied to `$DSH_HOME/settings-sync/backups/<timestamp>/` and read back first, and only a verified backup lets the write phase start. Each synced file then follows the snapshot: a file it carries is written, a file it does not carry is **removed**, so rows from two configurations can never mix. Only the allowlist is written or removed.
 
+A download that wrote `package.json`, the lockfile or the workspace file also installs the profile's dependencies, because a mirrored dependency list is unusable until something installs it. The install runs through the launcher's own package manager when it ships one, otherwise the `dsh` CLI that owns this installation, otherwise the `pnpm` on `PATH`. A failed install leaves the download applied and reports what the installer printed: fix the cause and run `dsh plugin --profile <name> install`, or **Roll back** to the state before the download.
+
 A download refuses outright when the repository holds no configuration snapshot yet, so applying an empty or unrelated repository cannot clear a profile. The refusal is `blocked: no-snapshot`, and `emptyRemote: true` distinguishes "the repository is empty, upload from one device to seed it" from "the repository has content, but it is not a DSH configuration".
 
 Drift protection is about edits a person made: `cordis.patch.yml`, `package.json` and the workspace file. The lockfile is exempt because every install rewrites it. A download that would overwrite or remove edits this device made since its last sync is refused until you confirm.
