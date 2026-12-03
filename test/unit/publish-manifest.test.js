@@ -3,6 +3,8 @@ import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { imagesOf } from '../../scripts/docs-check.js'
+
 const packageRoot = path.resolve(import.meta.dirname, '..', '..')
 const manifest = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'))
 
@@ -93,6 +95,17 @@ test('both language manuals ship and carry text', async () => {
     assert.ok(ships(file), `${file} ships in the tarball`)
     const text = await readFile(path.join(packageRoot, file), 'utf8')
     assert.ok(text.trim().length > 0, `${file} is not empty`)
+  }
+})
+
+test('every image the manuals embed ships in the tarball', async () => {
+  for (const file of ['README.md', 'README-zh.md']) {
+    const text = await readFile(path.join(packageRoot, file), 'utf8')
+    for (const image of imagesOf(text)) {
+      const target = image.target.replace(/^<|>$/g, '')
+      if (/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(target) || target.startsWith('//')) continue
+      assert.ok(ships(target), `${file} embeds ${target}, so the package must carry it`)
+    }
   }
 })
 

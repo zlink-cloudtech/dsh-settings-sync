@@ -6,9 +6,11 @@ import { test } from 'node:test'
 
 import {
   anchorsOf,
+  checkImages,
   checkLinks,
   checkLocales,
   checkManuals,
+  imagesOf,
   run,
   slugify,
 } from '../../scripts/docs-check.js'
@@ -96,6 +98,21 @@ test('both manuals must share the same section levels and code blocks', async (t
   await write(root, 'README-zh.md', '# 标题\n\n## 一\n\n## 二\n\n```sh\npnpm check\n```\n')
   const reshaped = await checkManuals({ root })
   assert.match(reshaped.map((error) => error.message).join('\n'), /section structure differs from README\.md/)
+})
+
+test('an embedded image is found and must exist inside the repository', async (t) => {
+  const root = await makeRoot('docs-images')
+  t.after(() => cleanupRoot(root))
+  await write(root, 'README.md', '# Manual\n\n![shot](docs/shot.png)\n![gone](docs/missing.png)\n![out](../../outside.png)\n![web](https://example.com/a.png)\n')
+  await write(root, 'docs/shot.png', 'png')
+
+  assert.deepEqual(imagesOf('# Manual\n\n![shot](docs/shot.png)').map((image) => image.target), ['docs/shot.png'])
+  const errors = await checkImages({ root, documents: ['README.md'] })
+  assert.deepEqual(errors.map((error) => error.message), [
+    'docs/missing.png names an image that does not exist',
+    '../../outside.png leaves the repository',
+  ])
+  assert.deepEqual(errors.map((error) => error.line), [4, 5])
 })
 
 test('every locale points at a manual that exists', async (t) => {
