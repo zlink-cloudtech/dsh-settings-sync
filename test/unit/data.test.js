@@ -10,6 +10,7 @@ import {
   DEFAULT_DATA_PATHS,
   describeKnownDataPaths,
   hashPath,
+  KNOWN_DATA_PATHS,
   listDirectory,
   normalizeDataPath,
   normalizeDataPaths,
@@ -54,11 +55,27 @@ test('the reference list offers the task board but never a path it would warn ab
   const paths = rows.map((row) => row.path)
   assert.ok(paths.includes('task-board/ledger-v2.json'), 'the task board is still offered')
   assert.ok(!paths.includes('storages/mcp_connector.json'), 'the connector store is no longer offered')
+  assert.ok(paths.includes('AGENTS.md'), 'the global instructions file is offered')
   assert.deepEqual(
     rows.filter((row) => row.warnings.length > 0).map((row) => row.id),
     [],
     'an offered path is never one the settings page would warn about',
   )
+})
+
+test('the global instructions file is offered as one file under the Harness home', async (t) => {
+  const root = await home(t, 'data-known-agents')
+  const entry = KNOWN_DATA_PATHS.find((candidate) => candidate.id === 'agents')
+  assert.equal(entry?.path, 'AGENTS.md', 'the reference list names the home-root instructions file')
+
+  const before = (await describeKnownDataPaths(root)).find((row) => row.id === 'agents')
+  assert.equal(before.exists, false, 'a home without instructions shows the path as absent, not as an error')
+  assert.equal(before.path, 'AGENTS.md')
+
+  await writeFile(path.join(root, 'AGENTS.md'), '# Global rules\n', 'utf8')
+  const after = (await describeKnownDataPaths(root)).find((row) => row.id === 'agents')
+  assert.equal(after.exists, true)
+  assert.equal(after.kind, 'file')
 })
 
 test('a directory digest depends on content, not on creation order', async (t) => {

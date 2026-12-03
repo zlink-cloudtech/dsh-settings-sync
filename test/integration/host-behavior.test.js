@@ -242,3 +242,43 @@ test('a Host that exposes no installer still installs through the pnpm on PATH',
   assert.equal(download.body.data.install?.ok, true, JSON.stringify(download.body.data))
   assert.equal(await readProfile(profile, 'install-ran.txt'), 'install', 'pnpm runs an install inside the profile')
 })
+
+test('the launcher CLI is handed this profile home, not an inherited DSH_HOME', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  await seedUploader(t, root, remote)
+
+  const installDir = path.join(root, 'install')
+  await mkdir(path.join(installDir, 'lib'), { recursive: true })
+  await writeFile(
+    path.join(installDir, 'lib', 'bin.js'),
+    "require('node:fs').writeFileSync('install-ran.json', JSON.stringify({ argv: process.argv.slice(2), home: process.env.DSH_HOME ?? null }))\n",
+    'utf8',
+  )
+  const anchor = path.join(installDir, 'package.json')
+  await writeFile(anchor, `${JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.2.3-alpha.3' })}\n`, 'utf8')
+
+  // An inherited DSH_HOME can name another home: a shell started by a different
+  // instance, or a stale export. The install still belongs to the profile whose
+  // download asked for it, so the variable must not be trusted.
+  const previous = { DSH_HOME: process.env.DSH_HOME, DSH_INSTALL_DIR: process.env.DSH_INSTALL_DIR }
+  process.env.DSH_HOME = path.join(root, 'other-home')
+  delete process.env.DSH_INSTALL_DIR
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+
+  const profile = await makeProfile(root, 'device-b', { patch: PATCH_B, deps: { 'dsh-context': '0.1.0' } })
+  const harness = await startPlugin({ ...profile, name: 'web' }, {}, { installAnchor: anchor })
+  t.after(() => harness.dispose())
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+
+  const download = await call(harness, 'pull')
+  assert.equal(download.body.data.install?.ok, true, JSON.stringify(download.body.data))
+  const ran = JSON.parse(await readProfile(profile, 'install-ran.json'))
+  assert.deepEqual(ran.argv, ['plugin', '--profile', 'web', 'install'], 'the documented profile install runs')
+  assert.equal(ran.home, profile.home, 'the install lands in the profile the download applied to')
+})

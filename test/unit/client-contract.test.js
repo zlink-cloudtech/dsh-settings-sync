@@ -8,6 +8,7 @@ const client = await readFile(path.join(repo, 'client.js'), 'utf8')
 const host = await readFile(path.join(repo, 'index.js'), 'utf8')
 const localeEn = JSON.parse(await readFile(path.join(repo, 'locale', 'en.json'), 'utf8'))
 const localeZh = JSON.parse(await readFile(path.join(repo, 'locale', 'zh.json'), 'utf8'))
+const { KNOWN_DATA_PATHS } = await import('../../lib/data.js')
 
 /**
  * Slice a template/object literal out of the client source.
@@ -52,6 +53,15 @@ function dictionary(block) {
 
 const en = dictionary(enBlock)
 const zh = dictionary(zhBlock)
+
+/** The reference-list identifiers, mapped to the label the page translates. */
+const knownLabels = (() => {
+  const block = sliceBetween('const KNOWN_LABEL = {', '}')
+  const labels = new Map()
+  for (const match of block.matchAll(/^\s*(\w+): '((?:[^'\\]|\\.)*)',?\s*$/gm)) labels.set(match[1], match[2])
+  assert.ok(labels.size > 0, 'the page labels its reference entries')
+  return labels
+})()
 
 /** @param {string} value */
 function placeholders(value) {
@@ -122,6 +132,15 @@ test('the bundle metadata is localized and points at the shipped manuals', async
     assert.ok(String(meta.description).trim(), `${locale} has a description`)
     assert.equal(meta.detail, manuals[locale], `${locale} points at its language manual`)
     await assert.doesNotReject(readFile(path.join(repo, meta.detail), 'utf8'), `${locale} manual exists`)
+  }
+})
+
+test('every offered plugin-data path has a label translated on both sides', () => {
+  for (const entry of KNOWN_DATA_PATHS) {
+    const label = knownLabels.get(entry.id)
+    assert.ok(label, `client.js labels the reference entry "${entry.id}"`)
+    assert.ok(en.has(label), `en dictionary translates "${label}"`)
+    assert.ok(zh.has(label), `zh dictionary translates "${label}"`)
   }
 })
 

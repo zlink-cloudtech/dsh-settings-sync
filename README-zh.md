@@ -62,7 +62,7 @@ English: [README.md](README.md)
 **设置 → 配置同步 → 插件数据** 列出插件保存在 `$DSH_HOME` 下的文件与目录。一条路径可以是单个文件，也可以是一个目录。
 
 1. 点 **浏览…** 打开选择框：目录点进去，文件点一下选中，底部 **选择当前目录** 把整条目录加进清单。
-2. 清单可以随时增删。首次安装时预置一条 `storages/workspace.json`，其余常用路径在 **参考清单** 里，一键即可加入。
+2. 清单可以随时增删。首次安装时预置一条 `storages/workspace.json`；其余常用路径——包括 `$DSH_HOME/AGENTS.md`（本机所有会话都会加载的全局指令）——都在 **参考清单** 里，不加就不参与同步。
 3. 添加 `.credentials.yaml`、`.env`、私钥、`sessions/`、`logs/`、`attachments/` 这类路径，或投影缓存、上下文缓存、MCP 连接器设置时，会先弹窗说明后果，确认后照常添加——决定权在你。
 4. 数据路径只在手动 **上传** 时收集，见 [使用](#使用)。
 
@@ -88,7 +88,7 @@ English: [README.md](README.md)
 
 **下载** 让 profile 镜像快照。先把四个同步文件全量复制到 `$DSH_HOME/settings-sync/backups/<时间戳>/` 并读回校验，只有备份校验通过才开始写入。随后每个同步文件都跟着快照走：快照里有的写入，快照里没有的 **删除**，两套配置的行不可能混在一起。写入与删除都只碰白名单。
 
-下载写入过 `package.json`、lockfile 或 workspace 文件时，应用后还要安装这份 profile 的依赖：镜像过来的清单要有人装才能用。安装依次使用启动器自带的包管理器、承载这次安装的 `dsh` CLI、`PATH` 上的 `pnpm`。安装失败不会撤消下载，页面会报出安装器打印的内容——修好原因后手动跑 `dsh plugin --profile <name> install`，或 **回滚** 到下载前的状态。
+下载写入过 `package.json`、lockfile 或 workspace 文件时，应用后还要安装这份 profile 的依赖：镜像过来的清单要有人装才能用。安装依次使用启动器自带的包管理器、承载这次安装的 `dsh` CLI（会把当前 profile 的 `$DSH_HOME` 传给它，所以包装在刚应用的那份 profile 上）、`PATH` 上的 `pnpm`。安装失败不会撤消下载，页面会报出安装器打印的内容——修好原因后手动跑 `dsh plugin --profile <name> install`，或 **回滚** 到下载前的状态。
 
 仓库里还没有配置快照时下载会直接拒绝，所以空仓库或不相关的仓库都清不掉 profile。拒绝结果是 `blocked: no-snapshot`，`emptyRemote: true` 区分“仓库是空的，从一台设备上传即可播种”和“仓库有内容，但它不是 DSH 配置”。
 

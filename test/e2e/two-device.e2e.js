@@ -172,6 +172,16 @@ suite('two-device settings sync', {
   })
 
   test('device B previews, downloads, and composes the uploaded configuration', async () => {
+    // A package file only device A carries, so the download has to write it and
+    // therefore run the profile install as well.
+    await writeProfile(
+      lab.homeA,
+      'pnpm-workspace.yaml',
+      `${await readProfile(lab.homeA, 'pnpm-workspace.yaml')}# written by the download test\n`,
+    )
+    const reseeded = await api(lab.a.port, 'push', {})
+    assert.equal(reseeded.body.data.ok, true, JSON.stringify(reseeded.body.data))
+
     await api(lab.b.port, 'saveConfig', { repoUrl: lab.remote, branch: 'main' })
     const preview = await api(lab.b.port, 'pull', { dryRun: true })
     assert.equal(preview.body.data.ok, true, JSON.stringify(preview.body.data))
@@ -183,6 +193,11 @@ suite('two-device settings sync', {
     assert.equal(download.body.data.ok, true, JSON.stringify(download.body.data))
     assert.equal(download.body.data.restartRequired, true)
     assert.ok(download.body.data.backupDir)
+    assert.equal(
+      download.body.data.install?.ok,
+      true,
+      `the download installs the downloaded packages: ${download.body.data.install?.log ?? 'no install ran'}`,
+    )
     assert.equal(await readProfile(lab.homeB, 'cordis.patch.yml'), LAB_PATCH)
     assert.equal(await readProfile(lab.homeB, 'package.json'), await readProfile(lab.homeA, 'package.json'))
 
