@@ -496,7 +496,13 @@ window.__ModuleLoader__.load({
           } catch {
             throw new Error(`HTTP ${response.status}`)
           }
-          if (!response.ok || payload?.ok === false) {
+          if (!response.ok) {
+            throw new Error(payload?.error || payload?.data?.message || `HTTP ${response.status}`)
+          }
+          // A refusal is a result, not a transport failure: the answer carries
+          // `blocked` plus what the page needs to ask before trying again.
+          if (payload?.ok === false) {
+            if (payload?.data?.blocked) return payload.data
             throw new Error(payload?.error || payload?.data?.message || `HTTP ${response.status}`)
           }
           return payload.data
