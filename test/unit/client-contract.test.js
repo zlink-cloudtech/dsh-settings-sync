@@ -105,13 +105,14 @@ test('every literal the page translates exists in both dictionaries', () => {
   }
 })
 
-test('the bundle metadata is localized and its detail document exists', async () => {
+test('the bundle metadata is localized and points at the shipped manuals', async () => {
   assert.deepEqual(paths(localeEn).sort(), paths(localeZh).sort(), 'both locale files describe the same fields')
+  const manuals = { en: 'README.md', zh: 'README-zh.md' }
   for (const [locale, meta] of [['en', localeEn.meta], ['zh', localeZh.meta]]) {
     assert.ok(String(meta.title).trim(), `${locale} has a title`)
     assert.ok(String(meta.description).trim(), `${locale} has a description`)
-    assert.equal(meta.detail, 'docs/DETAIL.md', `${locale} points at the shipped detail document`)
-    await assert.doesNotReject(readFile(path.join(repo, meta.detail), 'utf8'), `locale/${locale}.json detail exists`)
+    assert.equal(meta.detail, manuals[locale], `${locale} points at its language manual`)
+    await assert.doesNotReject(readFile(path.join(repo, meta.detail), 'utf8'), `${locale} manual exists`)
   }
 })
 

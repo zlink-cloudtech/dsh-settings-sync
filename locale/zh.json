@@ -2,6 +2,6 @@
   "meta": {
     "title": "配置同步",
     "description": "把同一个 profile 的配置、以及你选择的插件数据保存到 git 仓库，让多台设备之间互相上传与下载，并能回溯历史版本；应用前会检查该版本的插件是否与当前 DSH 兼容。",
-    "detail": "docs/DETAIL.md"
+    "detail": "README-zh.md"
   }
 }

@@ -1,7 +1,7 @@
 name: CI
 
-# Lint first, then the test suite: a pull request or a push to main cannot
-# land a tree that fails either gate.
+# Lint and the documentation reference check first, then the test suite: a
+# pull request or a push to main cannot land a tree that fails any gate.
 on:
   push:
     branches: [main]
@@ -28,6 +28,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm docs:check
 
   test:
     name: Tests

@@ -37,18 +37,19 @@
     "lib",
     "cordis.patch.yml",
     "locale/*.json",
-    "docs",
+    "README-zh.md",
     "icon.svg"
   ],
   "scripts": {
     "lint": "eslint . --max-warnings=0",
+    "docs:check": "node scripts/docs-check.js",
     "test": "node --test \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",
     "test:integration": "node --test \"test/integration/**/*.test.js\"",
     "test:watch": "node --test --watch \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
     "test:e2e": "node --test --env-file=test/e2e/e2e.env --test-timeout=600000 \"test/e2e/**/*.e2e.js\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"lib/**\" --test-coverage-include=\"index.js\" --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=85 \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
-    "check": "pnpm lint && pnpm test",
+    "check": "pnpm lint && pnpm docs:check && pnpm test",
     "version:check": "node scripts/version-check.js",
     "prepublishOnly": "pnpm check",
     "publish:dry": "pnpm publish --dry-run"
