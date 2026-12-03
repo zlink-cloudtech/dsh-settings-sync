@@ -67,6 +67,21 @@ A first download onto a device that has never synced this repository needs its o
 
 Conflicts never use `<<<<<<<` markers: the plugin picks a side, reports it on the page, and leaves the other version in git history.
 
+## Plugin compatibility
+
+A configuration snapshot names plugin versions, and DSH refuses to load a plugin whose requirements reject the running version. The plugin therefore checks the plugins a snapshot installs before applying it, instead of letting the next Host start discover the failure:
+
+- DSH evaluates a plugin's own `engines.dsh` range; without one it evaluates every `@deepseek-ai/dsh` or `@deepseek-ai/dsh-*` peer range. Prereleases participate in matching. The plugin applies the same rules with a built-in range matcher, so the engine still has no runtime dependency and no DSH import.
+- A plugin's `os` and `cpu` fields are checked against this device as well, because a Windows-only bundle cannot run on macOS even when its version range matches.
+- Every upload writes a `compatibility` section into the snapshot manifest for every selected bundle and for any other direct dependency a profile patch row names: the plugin name and version, `engines.dsh` or the DSH peer ranges, platform restrictions, the uploading runtime, and whether the installed version matches the lockfile and the dependency range. Only the fields that decide compatibility are recorded.
+- A helper package that a bundle inserts from its own dependency tree is not enumerated separately; the bundle's published requirement is the contract for its tree. The snapshot's direct dependencies are what another device installs at the top level, so those are what this check can see.
+- The verdict is made against the DSH **running on this device**, not the one that uploaded. It is `ok` when every bundle requirement matches, `conflict` when at least one does not, and `unknown` when the answer cannot be established.
+- `unknown` is deliberate: a version uploaded before these records existed, a snapshot whose plugin is not installed locally at the lockfile-pinned version, or a Host that cannot report its DSH version all stay unknown. An unknown verdict never silently becomes "compatible", but it also never blocks an apply.
+- A local `compatibility.json` exemption for the exact `plugin@version` on this exact DSH version counts as accepting the version requirement. Platform restrictions are not covered by a version exemption.
+- The Settings page shows the verdict for the branch tip and for every version in the history, and expands the details: the plugin, the requirement, its range, and the running version.
+
+Applying a conflicting snapshot is refused before anything is written when the write would change `package.json` or the lockfile — the files that decide which plugins the next Host loads: `pull` and `restoreVersion` return `blocked: compatibility` with `reason: incompatible-plugins` and the same detail rows. The page asks for a separate acknowledgement — **Download anyway** or **Force restore** — and sends `acceptCompatibility: true`. That consent bypasses only the compatibility check; a first-apply or drift confirmation is still required on its own. A version that only changes the patch layer or plugin data still shows the verdict, and the restore dialog still asks for the checkbox, but no plugin files move.
+
 ## After a download
 
 `package.json` and the lockfile changes take effect only through the profile's package manager, so an apply that *writes* one of them runs the same install the Plugin Manager runs. A removal never triggers an install: the installer would recreate the very file the mirror just removed. Bundle selection and patch rows are composed when the Host starts, so **restart the Host** (`dsh <profile>` again, or the desktop app) to load the downloaded configuration. The page states this after every apply.
@@ -85,6 +100,7 @@ Every upload and merge is a commit in the sync worktree, so the repository alrea
 - The current profile is backed up first — a normal rollback point — so **Roll back** returns to the configuration that preceded the restore.
 - A restore that would change anything asks first (`blocked: confirm`, `reason: restore`) and reports the unsynced local edits it would replace (`drift`) in the same answer. It never refreshes the sync anchors: the profile no longer matches the branch tip, so the next download reports the difference instead of silently overwriting the restored state.
 - Moving package files runs the profile install, and the Host restart a download needs applies to a restore as well.
+- A version whose plugins this DSH rejects is refused with `blocked: compatibility` when the restore would change package files, until `acceptCompatibility: true` accompanies the call. The preview already carries the same verdict and details, so the page can explain the conflict before the button is pressed; the confirmation adds a risk checkbox and changes **Restore** to **Force restore**.
 
 Versions another device pushed appear in the list after this device fetches them (`Check`, or a download).
 
@@ -96,7 +112,8 @@ Versions another device pushed appear in the list after this device fetches them
 - **Upload** — commits this device's state and pushes it.
 - **Download and apply** — merges, applies, backs up, and installs. It is disabled until a remote URL is configured.
 - **Apply anyway** — appears only when the download would overwrite unsynced local edits.
-- **Version history** — lists the newest 20 versions; **Restore** on a row previews what would change, then writes that version.
+- **Download anyway** — appears when the branch tip names plugins this DSH rejects; it re-runs the download with the compatibility consent after the details are shown.
+- **Version history** — lists the newest 20 versions with a **Compatible**, **Conflict**, or **Unknown** chip; **Restore** on a row previews what would change, then writes that version. A conflicting version additionally requires the risk checkbox before **Force restore** is enabled.
 
 The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`), the branch head, how many commits this device is ahead of or behind, and the findings of a refused upload.
 
@@ -122,4 +139,4 @@ Seeding only applies while no remote is configured yet, so a later change on the
 - The remote may be a brand new empty repository: the first upload creates the configured branch and writes the snapshot into it, so no "initialize with a README" step is needed.
 - The repository worktree is a normal git checkout under `$DSH_HOME/settings-sync/repo`; it can be inspected with ordinary git commands.
 - Sessions are deliberately out of scope. A session log is an append-only binary artifact bound to an absolute working directory, so it cannot be merged across devices; `/export` remains the way to carry one over.
-- The engine is plain Node with no DSH imports (`lib/engine.js`, `lib/merge.js`, `lib/secrets.js`, `lib/git.js`), so the same code can be driven from a shell script on a machine whose profile cannot start.
+- The engine is plain Node with no DSH imports (`lib/engine.js`, `lib/compat.js`, `lib/semver.js`, `lib/merge.js`, `lib/secrets.js`, `lib/git.js`), so the same code can be driven from a shell script on a machine whose profile cannot start.

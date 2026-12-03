@@ -22,7 +22,7 @@ function profileDirOf(profile) {
  *
  * @param {string} profileDir
  * @param {{ deps?: Record<string, string>, bundles?: string[], patch?: string,
- *   lockfile?: string, workspace?: string, omit?: string[] }} [seed]
+ *   lockfile?: string, workspace?: string, omit?: string[], plugins?: Array<Record<string, any>> }} [seed]
  * @returns {Promise<Record<string, string>>} the files that were written.
  */
 export async function seedProfile(profileDir, seed = {}) {
@@ -38,6 +38,12 @@ export async function seedProfile(profileDir, seed = {}) {
     if (seed.omit?.includes(file)) continue
     await writeFile(path.join(profileDir, file), content, 'utf8')
     written[file] = content
+  }
+  for (const plugin of seed.plugins ?? []) {
+    const name = String(plugin.name)
+    const dir = path.join(profileDir, 'node_modules', ...name.split('/'))
+    await mkdir(dir, { recursive: true })
+    await writeFile(path.join(dir, 'package.json'), `${JSON.stringify(plugin, null, 2)}\n`, 'utf8')
   }
   return written
 }
@@ -60,14 +66,18 @@ export async function makeProfile(root, name, seed = {}) {
  * @param {string} root
  * @param {string} name
  * @param {Parameters<typeof seedProfile>[1]} [seed]
+ * @param {{ dshVersion?: string, platform?: string, arch?: string }} [options]
  */
-export async function makeDevice(root, name, seed = {}) {
+export async function makeDevice(root, name, seed = {}, options = {}) {
   const profile = await makeProfile(root, name, seed)
   const engine = createEngine({
     home: profile.home,
     profileName: 'web',
     profileDir: profile.profileDir,
     deviceId: name,
+    dshVersion: options.dshVersion ?? '0.2.3-alpha.3',
+    platform: options.platform ?? 'linux',
+    arch: options.arch ?? 'x64',
   })
   return { ...profile, engine }
 }

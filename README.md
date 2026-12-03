@@ -4,6 +4,8 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 同步范围分两部分。一是 **profile 配置**：`package.json`（bundle 与依赖）、`cordis.patch.yml`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`。二是 **插件数据**：你在设置页里挑选的文件与目录，例如 `storages/workspace.json`（工作区列表）或 `dsh-ssh.json`（远程主机）。插件源码不进来，`node_modules` 仍由包管理器按 `package.json` 重新安装。
 
+应用配置前会先检查插件与当前 DSH 是否兼容：版本历史里每个版本都会标出 **正常**、**冲突** 或 **未知**，冲突可以展开查看是哪个插件、哪条版本要求不满足；仍然要回溯或下载时需要再次确认（强制应用）。
+
 ## 安装
 
 前置条件：已安装 DSH；`PATH` 里有 `git`。插件安装由 DSH 的插件管理器完成，过程中还会用到 `pnpm`（启动器自带的包管理器优先，没有时取 `PATH` 里的 pnpm）。
@@ -29,7 +31,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 ### 版本历史
 
-设置页的 **版本历史** 列出仓库里最近的 20 个提交：时间、短哈希、说明，以及这个版本改动过的同步文件。每行的 **回溯** 先展示会写入、删除哪些文件，确认后把该版本的配置写回本机。先备份当前 profile（所以 **回滚** 能退回回溯前），文件按版本镜像——版本里没有的同步文件会被删除；数据路径按该版本的清单恢复，版本从未记录过的路径保持原样，恢复出来的数据路径也不会自动加进本机的 **插件数据** 清单。分支最新提交和同步工作树都不动，回溯后的下一次上传仍记录本机当前状态；也正因为如此，回溯不刷新同步锚点，下一次下载会提示有差异。
+设置页的 **版本历史** 列出仓库里最近的 20 个提交：时间、短哈希、说明、这个版本改动过的同步文件，以及它和本机 DSH 的 **插件兼容性**（正常 / 冲突 / 未知）。每行的 **回溯** 先展示会写入、删除哪些文件，确认后把该版本的配置写回本机。版本与当前 DSH 冲突时，确认框会列出不满足的插件要求，必须勾选风险确认、再点 **强制回溯** 才会执行；当回溯会改动 `package.json` / lockfile 时，后端在没有 `acceptCompatibility` 时会直接拒绝（`blocked: compatibility`）。先备份当前 profile（所以 **回滚** 能退回回溯前），文件按版本镜像——版本里没有的同步文件会被删除；数据路径按该版本的清单恢复，版本从未记录过的路径保持原样，恢复出来的数据路径也不会自动加进本机的 **插件数据** 清单。分支最新提交和同步工作树都不动，回溯后的下一次上传仍记录本机当前状态；也正因为如此，回溯不刷新同步锚点，下一次下载会提示有差异。
 
 只接受当前分支历史里的版本：别的分支上的提交、仓库里不存在的哈希、没有配置快照的提交都会被拒绝，且不会改动 profile。另一个设备刚推上来的版本要先 **检查** 或下载，才会出现在列表里。
 
@@ -55,6 +57,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 - **冲突**：`cordis.patch.yml` 按每行的 `id` 合并（这正是 Loader 的寻址方式），`package.json` 按结构合并（依赖并集、bundle 保序并集），lockfile 只取一侧再由 `pnpm install` 重生成。任何冲突都会在页面上列出来，不会写入 `<<<<<<<` 标记。
 - **安全**：文件白名单 + 提交前凭据扫描（疑似 API Key / Bearer / 私钥会拒绝上传）。
 - **插件数据**：清单存在配置里（`dataPaths`），路径一律相对 `$DSH_HOME` 保存，换设备后按新的主目录重新拼出绝对路径。还原依据是仓库里的清单，所以一台从没配置过的设备也能恢复别人上传的数据。数据文件不做逐行合并，两边都改过时要求确认后整份替换。
+- **插件兼容性**：每次上传会把仓库快照里各 bundle、以及 profile patch 行引用的直接依赖的 DSH 版本要求（`engines.dsh`，没有时取 `@deepseek-ai/dsh*` 的 peerDependencies，以及 `os` / `cpu` 平台限制）写进 `manifest.json` 的 `compatibility` 段。版本历史和状态卡片用本机正在运行的 DSH 版本逐条判断，显示 **正常 / 冲突 / 未知**；冲突会列出插件、要求范围和本机版本。当一次下载或回溯会改动 `package.json` / lockfile 时，冲突版本默认被拒绝（`blocked: compatibility`），确认风险后分别用「仍然下载」或「强制回溯」继续；只改 patch 或插件数据时仍会在回溯确认框里提示并要求勾选，但不需要强制同意。旧版本没有这段记录时，只有本机安装的插件版本与快照 lockfile 完全一致才会校验，否则显示 **未知**，不会当成正常。
 
 ## 结构
 
@@ -64,6 +67,8 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 | `client.js` | 设置页（`settings.section`），只与本插件的同源路由通信 |
 | `lib/engine.js` | 同步引擎：快照、reconcile、镜像应用（写入/删除）、备份点与回滚、版本历史与回溯、anchor 漂移检测 |
 | `lib/data.js` | 插件数据路径：清单校验、目录树摘要、复制与镜像恢复、浏览列表 |
+| `lib/compat.js` | 插件兼容性判定：`engines.dsh` / DSH peer、平台限制、本机豁免与旧版本回退 |
+| `lib/semver.js` | DSH 兼容性所需的 SemVer 范围匹配子集（无运行时依赖） |
 | `lib/merge.js` | 按文件语义的三方合并 |
 | `lib/secrets.js` | 提交前凭据扫描 |
 | `lib/git.js` | git 子进程封装（非交互、超时） |
@@ -89,7 +94,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 | `pnpm test:coverage` | 覆盖率闸门（行 90 / 分支 80 / 函数 85） |
 | `pnpm check` | lint + `pnpm test` |
 
-155 个单测/集成用例 + 9 个端测用例覆盖合并规则、凭据扫描、双设备上传/下载、空仓库播种、漂移确认、回滚、版本历史与回溯、路由与同源校验。
+186 个单测/集成用例 + 9 个端测用例覆盖合并规则、凭据扫描、插件兼容性、双设备上传/下载、空仓库播种、漂移确认、回滚、版本历史与回溯、路由与同源校验。
 端测默认跳过；`DSH_E2E_KEEP=1 pnpm test:e2e` 会保留两个隔离实例，便于按 `test/AGENTS.md` 的清单做页面人工验证。
 
 ## 发布

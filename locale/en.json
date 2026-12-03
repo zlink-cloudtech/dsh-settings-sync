@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Settings sync",
-    "description": "Keeps one profile's configuration and the plugin data you pick in a git repository so several devices can upload and download it, and restores an earlier version when needed.",
+    "description": "Keeps one profile's configuration and the plugin data you pick in a git repository so several devices can upload and download it, restores an earlier version when needed, and checks every version against the plugins this DSH accepts before applying it.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -8,8 +8,9 @@
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { watch } from 'node:fs'
+import { readFileSync, watch } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -40,6 +41,9 @@ export function apply(ctx, rowConfig = {}) {
     profileName: profile.name,
     profileDir: profile.dir,
     deviceId: deviceLabel(profile.home),
+    dshVersion: resolveDshVersion(ctx),
+    platform: process.platform,
+    arch: process.arch,
     log: (line) => ctx.logger?.debug?.(`settings-sync: ${line}`),
   })
 
@@ -132,6 +136,9 @@ export function apply(ctx, rowConfig = {}) {
             // `force` is the older name and stays accepted.
             confirm: params.confirm === true || params.force === true,
             force: params.force === true,
+            // A separate consent: an explicit restore may still name plugins
+            // this DSH rejects, so the page has to ask before overriding that.
+            acceptCompatibility: params.acceptCompatibility === true,
             installRunner: installProfile,
           }),
         )
@@ -144,6 +151,7 @@ export function apply(ctx, rowConfig = {}) {
           engine.restoreVersion(String(params.commit ?? ''), {
             dryRun: params.dryRun === true,
             confirm: params.confirm === true || params.force === true,
+            acceptCompatibility: params.acceptCompatibility === true,
             installRunner: installProfile,
           }),
         )
@@ -312,6 +320,55 @@ function resolveProfile(ctx) {
     return { home, dir, name: process.env.DSH_PROFILE || path.basename(dir) }
   }
   return undefined
+}
+
+/**
+ * The DSH version this Host is running.
+ *
+ * A launched profile hands the launcher's own `package.json` to plugins as
+ * `installAnchor`. DSH checks plugin requirements against the version of its
+ * `@deepseek-ai/dsh-app-boot` package, so the resolver reads that package when
+ * the anchor can find it and only falls back to the anchor's own version for
+ * the CLI package. No readable source means the version stays unknown rather
+ * than being guessed.
+ *
+ * @param {any} ctx
+ * @returns {string | undefined}
+ */
+function resolveDshVersion(ctx) {
+  const anchor = ctx?.profileContext?.installAnchor
+  if (typeof anchor !== 'string' || anchor.length === 0) return undefined
+  const own = readPackageManifest(anchor)
+  if (own?.name === '@deepseek-ai/dsh-app-boot') return own.version
+  try {
+    const appBoot = createRequire(anchor).resolve('@deepseek-ai/dsh-app-boot/package.json')
+    const manifest = readPackageManifest(appBoot)
+    if (manifest?.version !== undefined) return manifest.version
+  } catch {
+    // A packaged launcher may not expose app-boot as a resolvable dependency.
+  }
+  if (own?.name === '@deepseek-ai/dsh') return own.version
+  return undefined
+}
+
+/**
+ * Read the name and version from one package manifest.
+ *
+ * @param {string} filename
+ * @returns {{ name?: string, version?: string } | undefined}
+ */
+function readPackageManifest(filename) {
+  try {
+    const manifest = JSON.parse(readFileSync(filename, 'utf8'))
+    return {
+      ...(typeof manifest?.name === 'string' ? { name: manifest.name } : {}),
+      ...(typeof manifest?.version === 'string' && manifest.version.trim() !== ''
+        ? { version: manifest.version.trim() }
+        : {}),
+    }
+  } catch {
+    return undefined
+  }
 }
 
 /**

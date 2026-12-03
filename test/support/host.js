@@ -21,7 +21,8 @@ const API_PATH = '/settings-sync/api'
  * Build a fake context for one profile.
  *
  * @param {{ home: string, dir: string, name?: string }} profile
- * @param {{ origin?: string, packageManager?: { command: string, args: string[], env?: Record<string, string> } }} [options]
+ * @param {{ origin?: string, packageManager?: { command: string, args: string[], env?: Record<string, string> },
+ *   installAnchor?: string }} [options]
  */
 export function fakeContext(profile, options = {}) {
   const origin = options.origin ?? DEFAULT_ORIGIN
@@ -40,6 +41,7 @@ export function fakeContext(profile, options = {}) {
       dir: profile.dir,
       name: profile.name ?? 'web',
       ...(options.packageManager ? { packageManager: options.packageManager } : {}),
+      ...(options.installAnchor ? { installAnchor: options.installAnchor } : {}),
     },
     logger,
     effect(fn) {
@@ -81,7 +83,7 @@ export function fakeContext(profile, options = {}) {
  *
  * @param {{ home: string, dir: string, name?: string }} profile
  * @param {Record<string, unknown>} [rowConfig]
- * @param {{ origin?: string, packageManager?: object }} [options]
+ * @param {{ origin?: string, packageManager?: object, installAnchor?: string }} [options]
  */
 export async function startPlugin(profile, rowConfig = {}, options = {}) {
   const harness = fakeContext(profile, options)
@@ -98,6 +100,9 @@ export async function startPlugin(profile, rowConfig = {}, options = {}) {
         return false
       }
     }, { label: 'the row configuration to be persisted' })
+    await waitFor(() => exists(path.join(profile.home, 'settings-sync', 'repo', '.git')), {
+      label: 'the sync worktree to be initialised',
+    })
   }
   return harness
 }

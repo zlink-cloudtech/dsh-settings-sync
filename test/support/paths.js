@@ -78,7 +78,20 @@ export async function cleanupRoot(root, context) {
     context?.diagnostic?.(`kept test directory: ${root}`)
     return
   }
-  await rm(root, { recursive: true, force: true })
+  // A background bootstrap may still be creating the sync worktree when the
+  // test ends. Node's recursive removal can then see a directory it already
+  // emptied become non-empty again; retry briefly instead of failing a test
+  // that has nothing to do with cleanup.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rm(root, { recursive: true, force: true })
+      return
+    } catch (error) {
+      const retryable = error?.code === 'ENOTEMPTY' || error?.code === 'EBUSY'
+      if (!retryable || attempt >= 4) throw error
+      await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)))
+    }
+  }
 }
 
 /** Whether a path exists, for restore assertions. */

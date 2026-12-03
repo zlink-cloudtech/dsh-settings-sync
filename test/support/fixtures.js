@@ -33,3 +33,22 @@ export const WORKSPACE = 'packages:\n  - .\n'
 export function packageJson(deps = { 'dsh-context': '0.87.2' }, bundles = ['@deepseek-ai/dsh-base']) {
   return `${JSON.stringify({ name: 'dsh-profile-web', private: true, dependencies: deps, dsh: { profile: { bundles } } }, null, 2)}\n`
 }
+
+/**
+ * Build an installed plugin manifest with only the fields compatibility reads.
+ *
+ * @param {string} name
+ * @param {string} version
+ * @param {{ enginesDsh?: string, peerDsh?: Record<string, string>, os?: string[], cpu?: string[] }} [requirements]
+ * @returns {Record<string, unknown>}
+ */
+export function pluginManifest(name, version, requirements = {}) {
+  return {
+    name,
+    version,
+    ...(requirements.enginesDsh === undefined ? {} : { engines: { dsh: requirements.enginesDsh } }),
+    ...(requirements.peerDsh === undefined ? {} : { peerDependencies: requirements.peerDsh }),
+    ...(requirements.os === undefined ? {} : { os: requirements.os }),
+    ...(requirements.cpu === undefined ? {} : { cpu: requirements.cpu }),
+  }
+}

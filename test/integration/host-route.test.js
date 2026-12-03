@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { apply } from '../../index.js'
 import { cleanupRoot, exists, makeRoot } from '../support/env.js'
-import { PATCH_B, PATCH_HOST } from '../support/fixtures.js'
+import { PATCH_B, PATCH_HOST, pluginManifest } from '../support/fixtures.js'
 import { call, callRaw, startPlugin } from '../support/host.js'
 import { makeProfile, readProfile, writeProfile } from '../support/profile.js'
 import { makeBareRemote } from '../support/remote.js'
@@ -17,11 +17,18 @@ async function setup(t, label = 'host-route') {
 }
 
 /** A profile with the plugin applied, cleaned up with the test. */
-async function start(t, root, name, seed) {
+async function start(t, root, name, seed, options = {}) {
   const profile = await makeProfile(root, name, seed)
-  const harness = await startPlugin({ ...profile, name: 'web' })
+  const harness = await startPlugin({ ...profile, name: 'web' }, {}, options)
   t.after(() => harness.dispose())
   return { profile, harness }
+}
+
+/** A launcher anchor naming the DSH version the fake Host is running. */
+async function dshAnchor(root, version = '0.2.3-alpha.3') {
+  const anchor = path.join(root, `dsh-${version}.json`)
+  await writeFile(anchor, `${JSON.stringify({ name: '@deepseek-ai/dsh', version }, null, 2)}\n`, 'utf8')
+  return anchor
 }
 
 test('the route answers status, persists configuration, and refuses a foreign host', async (t) => {
@@ -283,6 +290,48 @@ test('the route lists versions and restores an earlier one', async (t) => {
 
   const status = await call(harness, 'status')
   assert.equal(status.body.data.rollback.dir, restored.body.data.backupDir)
+})
+
+test('the route reports plugin compatibility and requires the force consent', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const anchor = await dshAnchor(root)
+  const author = await start(
+    t,
+    root,
+    'device-a',
+    {
+      patch: PATCH_HOST,
+      deps: { 'dsh-old': '1.0.0' },
+      bundles: ['dsh-old'],
+      plugins: [pluginManifest('dsh-old', '1.0.0', { enginesDsh: '>=0.3.0' })],
+    },
+    { installAnchor: anchor },
+  )
+  await call(author.harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+  assert.equal((await call(author.harness, 'push')).body.data.ok, true)
+
+  const status = await call(author.harness, 'status')
+  assert.equal(status.body.data.compatibility.status, 'conflict')
+  assert.equal(status.body.data.compatibility.runtimeVersion, '0.2.3-alpha.3')
+
+  const history = await call(author.harness, 'history')
+  assert.equal(history.body.data.versions[0].compatibility.status, 'conflict')
+
+  const reader = await start(t, root, 'device-b', { patch: PATCH_B }, { installAnchor: anchor })
+  await call(reader.harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+  const preview = await call(reader.harness, 'pull', { dryRun: true })
+  assert.equal(preview.body.data.compatibility.status, 'conflict')
+
+  const before = await readProfile(reader.profile, 'package.json')
+  const refused = await call(reader.harness, 'pull', { confirm: true })
+  assert.equal(refused.body.ok, false)
+  assert.equal(refused.body.data.blocked, 'compatibility')
+  assert.equal(await readProfile(reader.profile, 'package.json'), before, 'a refused download writes nothing')
+
+  const forced = await call(reader.harness, 'pull', { confirm: true, acceptCompatibility: true })
+  assert.equal(forced.body.data.ok, true, JSON.stringify(forced.body.data))
+  assert.equal(JSON.parse(await readProfile(reader.profile, 'package.json')).dependencies['dsh-old'], '1.0.0')
 })
 
 /** A minimal Host context with no profile facts. */
