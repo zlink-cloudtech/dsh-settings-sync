@@ -4,6 +4,8 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 中文版：[README-zh.md](README-zh.md)
 
+![The Settings sync page: remote URL and branch, automatic upload switches, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
+
 ## What it syncs
 
 Only the files that describe a profile's configuration:
@@ -49,6 +51,10 @@ Installing writes only the profile's dependency entry and `dsh.profile.bundles`;
 3. On device B install the plugin, then press **Download and apply**: the current profile is backed up, the snapshot is mirrored onto the device, and the page asks you to restart DSH. **Roll back** returns to the state before the download.
 4. Turn on **Auto upload** (debounced upload after a local change) and **Check at startup** when the sync should run on its own.
 
+On a device that already carries a configuration of its own, the first download asks before it writes anything:
+
+![The first download on a configured device: the confirmation lists the files it would write and the local patch rows it would replace](docs/screenshots/download-confirm-en.png)
+
 **Upload** also copies the plugin data paths you picked, and it is the only action that does: plugin data changes far more often than the configuration files, and some of it holds free text, so it is not part of the debounced automatic upload.
 
 ## Plugin data
@@ -59,6 +65,10 @@ Installing writes only the profile's dependency entry and `dsh.profile.bundles`;
 2. The list is edited at any time. A first install seeds one row, `storages/workspace.json`; every other known path is offered in the reference list and stays off until you add it.
 3. Adding a path that usually holds credentials (`.credentials.yaml`, `.env`, private keys), a very large directory (`sessions/`, `logs/`, `attachments/`), rebuilt data (projection caches, the context cache), or MCP connector settings shows a warning first. The warning explains the consequence, and the path is added once you confirm: the decision is yours.
 4. Data paths are collected on a manual **Upload** only, as described in [Use](#use).
+
+The picker starts at the Harness home and opens one folder at a time:
+
+![The plugin-data picker: a breadcrumb, the folders and files of one directory, and Select this folder](docs/screenshots/plugin-data-en.png)
 
 The list lives in the plugin's own configuration (`dataPaths`), one home-relative path per row, so it stays valid on a machine with a different home directory. A path cannot climb above `$DSH_HOME`.
 
@@ -112,6 +122,10 @@ Applying a conflicting snapshot is refused before anything is written when the w
 ## Version history
 
 Every upload and merge is a commit in the sync worktree, so the repository already is the history of this profile's configuration. The page lists the newest 20 versions — when it was made, its short hash, its subject, the synced files it changed, and whether this device's DSH accepts the plugins it installs — and any of them can be written back to this device.
+
+Restoring a version previews what it would write, and the current configuration is backed up first:
+
+![The restore confirmation for an older version, listing the files it would write](docs/screenshots/restore-version-en.png)
 
 - A version is restorable only when it is part of the configured branch's history: a commit only on another branch is `blocked: not-in-history`, a hash the repository does not know is `blocked: unknown-version`, and a commit whose tree carries no snapshot is `blocked: no-snapshot`. A refusal never touches the profile.
 - The version is read through a temporary detached worktree at that commit, so neither the branch tip nor the sync worktree moves. A later upload still records this device's current state instead of rewriting history.
