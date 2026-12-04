@@ -24,6 +24,12 @@ async function start(t, root, name, seed, options = {}) {
   return { profile, harness }
 }
 
+/** The local calendar day of one instant, the way the version filter names days. */
+function localDay(instant) {
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${instant.getFullYear()}-${pad(instant.getMonth() + 1)}-${pad(instant.getDate())}`
+}
+
 /** A launcher anchor naming the DSH version the fake Host is running. */
 async function dshAnchor(root, version = '0.2.3-alpha.3') {
   const anchor = path.join(root, `dsh-${version}.json`)
@@ -61,6 +67,41 @@ test('the route answers status, persists configuration, and refuses a foreign ho
 
   const unknown = await call(harness, 'nope')
   assert.equal(unknown.status, 400)
+})
+
+test('the upload interval is normalised by the route and an old quiet period is migrated', async (t) => {
+  const root = await setup(t)
+  const { profile, harness } = await start(t, root, 'device-interval')
+
+  const clamped = await call(harness, 'saveConfig', {
+    repoUrl: '',
+    branch: 'main',
+    uploadIntervalValue: 0,
+    uploadIntervalUnit: 'week',
+  })
+  assert.equal(clamped.body.data.config.uploadIntervalValue, 1, 'a value below the range becomes the shortest interval')
+  assert.equal(clamped.body.data.config.uploadIntervalUnit, 'hour', 'an unknown unit becomes hours instead of being kept')
+
+  const longest = await call(harness, 'saveConfig', {
+    repoUrl: '',
+    branch: 'main',
+    uploadIntervalValue: 99,
+    uploadIntervalUnit: 'day',
+  })
+  assert.equal(longest.body.data.config.uploadIntervalValue, 30, 'a month is the longest interval')
+  assert.equal(longest.body.data.config.uploadIntervalUnit, 'day')
+
+  const partial = await call(harness, 'saveConfig', { repoUrl: '', branch: 'main', dataPaths: [] })
+  assert.equal(partial.body.data.config.uploadIntervalValue, 30, 'a save that names no interval keeps the stored one')
+  assert.equal(partial.body.data.config.uploadIntervalUnit, 'day')
+
+  const migrated = await call(harness, 'saveConfig', { repoUrl: '', branch: 'main', debounceMs: 3_600_000 })
+  assert.equal(migrated.body.data.config.uploadIntervalValue, 1, 'the old millisecond value migrates to hours')
+  assert.equal(migrated.body.data.config.uploadIntervalUnit, 'hour')
+
+  const state = JSON.parse(await readFile(path.join(profile.home, 'settings-sync', 'state.json'), 'utf8'))
+  assert.equal(state.config.uploadIntervalValue, 1, 'the normalised value is what the Host reads back')
+  assert.equal(state.config.debounceMs, undefined, 'the migrated key is gone from the stored configuration')
 })
 
 test('the API route is admitted only for an authenticated peer', async (t) => {
@@ -228,12 +269,16 @@ test('a row configuration seeds the repository without a settings visit', async 
     repoUrl: remote,
     branch: 'trunk',
     autoPush: true,
+    uploadIntervalValue: 6,
+    uploadIntervalUnit: 'hour',
   })
   t.after(() => harness.dispose())
 
   const status = await call(harness, 'status')
   assert.equal(status.body.data.config.repoUrl, remote)
   assert.equal(status.body.data.config.branch, 'trunk')
+  assert.equal(status.body.data.config.uploadIntervalValue, 6, 'the row seeds the upload interval')
+  assert.equal(status.body.data.config.uploadIntervalUnit, 'hour')
   assert.equal(status.body.data.hasSnapshot, false)
   const state = JSON.parse(await readFile(path.join(profile.home, 'settings-sync', 'state.json'), 'utf8'))
   assert.equal(state.config.autoPush, true)
@@ -321,6 +366,52 @@ test('the route lists versions and restores an earlier one', async (t) => {
 
   const status = await call(harness, 'status')
   assert.equal(status.body.data.rollback.dir, restored.body.data.backupDir)
+})
+
+test('the route filters the version list by day and by compatibility', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const anchor = await dshAnchor(root)
+  const { profile, harness } = await start(
+    t,
+    root,
+    'device-filter',
+    {
+      patch: PATCH_HOST,
+      deps: { 'dsh-old': '1.0.0' },
+      bundles: ['dsh-old'],
+      plugins: [pluginManifest('dsh-old', '1.0.0', { enginesDsh: '>=0.3.0' })],
+    },
+    { installAnchor: anchor },
+  )
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+  assert.equal((await call(harness, 'push')).body.data.ok, true)
+
+  const all = await call(harness, 'history', { limit: 10 })
+  assert.equal(all.body.data.ok, true, JSON.stringify(all.body.data))
+  const only = all.body.data.versions[0]
+  const day = localDay(new Date(only.at))
+
+  const byDay = await call(harness, 'history', { from: day, to: day })
+  assert.equal(byDay.body.data.ok, true, JSON.stringify(byDay.body.data))
+  assert.deepEqual(byDay.body.data.versions.map((version) => version.hash), [only.hash], 'the day of this upload holds it')
+  assert.equal(byDay.body.data.filter.from, day)
+  assert.equal(byDay.body.data.more, false)
+
+  const past = await call(harness, 'history', { from: '2000-01-01', to: '2000-01-02' })
+  assert.equal(past.body.data.ok, true)
+  assert.deepEqual(past.body.data.versions, [], 'a day with no upload lists nothing')
+
+  const verdict = await call(harness, 'history', { compatibility: [only.compatibility.status] })
+  assert.equal(verdict.body.data.ok, true, JSON.stringify(verdict.body.data))
+  assert.deepEqual(verdict.body.data.versions.map((version) => version.hash), [only.hash])
+  assert.deepEqual(verdict.body.data.filter.compatibility, [only.compatibility.status])
+
+  const refused = await call(harness, 'history', { from: '2000-02-30' })
+  assert.equal(refused.status, 200, 'a refused filter is a result, not a transport failure')
+  assert.equal(refused.body.ok, false)
+  assert.equal(refused.body.data.blocked, 'invalid-filter')
+  assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_HOST, 'a refused filter writes nothing')
 })
 
 test('the route reports plugin compatibility and requires the force consent', async (t) => {

@@ -18,7 +18,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 
 | 路径 | 作用 |
 | --- | --- |
-| `index.js` | Host 半区：绑定 profile、注册 `/settings-sync/api`、监听 profile 目录并去抖自动上传、应用配置后调起 profile 安装 |
+| `index.js` | Host 半区：绑定 profile、注册 `/settings-sync/api`、监听 profile 目录并按小时/天间隔自动上传、应用配置后调起 profile 安装 |
 | `client.js` | Client 半区：设置页 `settings.section`，只与本插件同源路由通信 |
 | `lib/engine.js` | 同步引擎：快照、reconcile、镜像应用、备份/回滚、版本历史与回溯、漂移锚点 |
 | `lib/compat.js` | 插件兼容性：按 `engines.dsh` / DSH peer / 平台限制判定快照是否能在本机运行 |

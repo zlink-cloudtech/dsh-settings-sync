@@ -4,7 +4,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 中文版：[README-zh.md](README-zh.md)
 
-![The Settings sync page: remote URL and branch, automatic upload switches, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
+![The Settings sync page: remote URL and branch, the automatic-upload switches and the upload interval, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
 
 ## What it syncs
 
@@ -49,13 +49,13 @@ Installing writes only the profile's dependency entry and `dsh.profile.bundles`;
 1. Open **Settings → Settings sync**, enter the remote URL and branch (for example `git@github.com:me/dsh-config.git` and `main`), and save.
 2. On device A press **Upload**: this device's configuration is committed and pushed. An empty repository works too — the first upload creates the configured branch and writes the snapshot.
 3. On device B install the plugin, then press **Download and apply**: the current profile is backed up, the snapshot is mirrored onto the device, and the page asks you to restart DSH. **Roll back** returns to the state before the download.
-4. Turn on **Auto upload** (debounced upload after a local change) and **Check at startup** when the sync should run on its own.
+4. Turn on **Auto upload** (a change on this device is uploaded once the interval has passed) and **Check at startup** when the sync should run on its own.
 
 On a device that already carries a configuration of its own, the first download asks before it writes anything:
 
 ![The first download on a configured device: the confirmation lists the files it would write and the local patch rows it would replace](docs/screenshots/download-confirm-en.png)
 
-**Upload** also copies the plugin data paths you picked, and it is the only action that does: plugin data changes far more often than the configuration files, and some of it holds free text, so it is not part of the debounced automatic upload.
+**Upload** also copies the plugin data paths you picked, and it is the only action that does: plugin data changes far more often than the configuration files, and some of it holds free text, so it is not part of the automatic upload.
 
 ## Plugin data
 
@@ -125,6 +125,8 @@ Applying a conflicting snapshot is refused before anything is written when the w
 
 Every upload and merge is a commit in the sync worktree, so the repository already is the history of this profile's configuration. The page lists the newest 20 versions — when it was made, its short hash, and whether this device's DSH accepts the plugins it installs — and any of them can be written back to this device. **View diff** opens what that version introduced: the files it touched and their patch, compared with the version it replaced on this branch (for a merge commit, the tip it landed on).
 
+- The list has two filters, and **Filter** applies them together: **From day** and **To day** name a calendar day (`YYYY-MM-DD`, precise to the day, either end may stay empty, and the same day twice is that one day), while the **Compatible**, **Conflict** and **Unknown** switches narrow by the verdict each row's chip shows — none checked means any. **All versions** clears both. A day is the local day of the machine running DSH, and a version's time is its commit time, so a row always falls inside the day it is filtered by. `history` takes `from`, `to` and `compatibility`, answers with `filter` (the days, the instants they resolved to, and the verdicts) plus `more` and `scanned`, and refuses a day that does not exist, a start day after the end day, or a verdict it does not know with `blocked: invalid-filter`.
+- A compatibility filter cannot be pushed down to git: each verdict is judged on this device from the snapshot that version carries, so one request examines at most the newest 100 versions of the requested range and stops as soon as the list is full. `scanned` says how many versions were examined, and `more` says the list is not the complete set of matches — the page states that instead of pretending nothing older matched.
 - `versionDiff` answers with those files — whether each was added, modified or deleted, its added and removed line counts, and whether it is binary — plus the patch. It is read-only and offline: only this profile's subtree is compared (the repository manifest describes the snapshot instead of being part of it), the patch paths are profile-relative, and a hash the repository does not know is `blocked: unknown-version`. A change above roughly 2,000 added and removed lines comes back as the file list alone, and a patch longer than 200 KB is cut; both set `truncated`. A binary file is listed without a patch.
 
 Restoring a version previews what it would write — the files and the line-by-line difference against this device's configuration — and the current configuration is backed up first:
@@ -143,7 +145,7 @@ Versions another device pushed appear in the list after this device fetches them
 
 ## Settings page
 
-**Settings → Settings sync** holds the remote URL, branch, the automatic-upload switch, the startup check switch, and the debounce quiet period, plus the buttons:
+**Settings → Settings sync** holds the remote URL, branch, the automatic-upload switch, the startup check switch, and the upload interval (a number of hours or days), plus the buttons:
 
 - **Check** — fetches the remote and lists files that would change, without writing anything.
 - **View diff** — next to the pending changes; shows what **Download and apply** would write, compared with this device's configuration. The summary starts closed: opening it lists the files with their line counts, and opening a file shows the lines that apply would write for it. It is a preview, so nothing is written.
@@ -151,7 +153,9 @@ Versions another device pushed appear in the list after this device fetches them
 - **Download and apply** — backs up, mirrors, installs, and asks for a restart. It is disabled until a remote URL is configured.
 - **Apply anyway** — appears only when the download would overwrite unsynced local edits.
 - **Download anyway** — appears when the branch tip names plugins this DSH rejects; it re-runs the download with the compatibility consent after the details are shown.
-- **Version history** — lists the newest 20 versions as when it was made and its short hash, with a **Compatible**, **Conflict**, or **Unknown** chip; **View diff** opens that version's changed files and patch; **Restore** on a row previews what would change — the file list and the patch against this device's configuration — then writes that version. A conflicting version requires the risk checkbox before **Force restore** is enabled.
+- **Version history** — lists the newest 20 versions as when it was made and its short hash, with a **Compatible**, **Conflict**, or **Unknown** chip; **From day** / **To day** with **Filter** narrow the list to a day range and **All versions** clears it, and the three verdict switches narrow it by plugin compatibility; **View diff** opens that version's changed files and patch; **Restore** on a row previews what would change — the file list and the patch against this device's configuration, both collapsed — then writes that version. A conflicting version requires the risk checkbox before **Force restore** is enabled.
+
+The automatic upload is scheduled rather than immediate: the first change this device makes starts the clock, and the change is uploaded once the configured interval has passed. The interval is between 1 hour and 30 days; a later edit does not push the deadline back, so a six-hour interval means an upload at most every six hours. A deadline that comes due while DSH is not running is uploaded at the next start, and a manual **Upload** ends the wait and starts the clock again.
 
 The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`), the branch head (a long commit message is shortened; hovering shows it in full), how many commits this device is ahead of or behind, and the findings of a refused upload.
 
@@ -166,10 +170,13 @@ The repository URL normally comes from the Settings page and is stored in `$DSH_
     branch: main
     autoPush: false
     autoPull: true
-    debounceMs: 5000
+    uploadIntervalValue: 6
+    uploadIntervalUnit: hour
 ```
 
 Seeding only applies while no remote is configured yet, so a later change on the Settings page is never overwritten by the patch.
+
+`uploadIntervalUnit` is `hour` or `day`, and the value is clamped to 1–720 hours or 1–30 days. A configuration written before the interval existed carries `debounceMs` instead; it is still accepted and migrated to whole hours, rounding up, so an existing patch row keeps working and a value below one hour becomes one hour.
 
 ## Requirements and limits
 

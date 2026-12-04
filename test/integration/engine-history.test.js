@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { cleanupRoot, exists, makeRoot } from '../support/env.js'
-import { PATCH_B, packageJson } from '../support/fixtures.js'
+import { PATCH_B, packageJson, pluginManifest } from '../support/fixtures.js'
 import { makeDevice, readProfile, writeProfile } from '../support/profile.js'
 import { dropRemoteFile, makeBareRemote, syncRepoDir } from '../support/remote.js'
 
@@ -39,6 +39,92 @@ async function twoVersions(t, label) {
   assert.equal((await device.engine.push()).ok, true)
   dropRemoteFile(device, 'profiles/web/pnpm-workspace.yaml', { message: 'drop the workspace file' })
   return { root, remote, device }
+}
+
+/** The local calendar day of one instant, the way a filter names days. */
+function localDay(instant) {
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${instant.getFullYear()}-${pad(instant.getMonth() + 1)}-${pad(instant.getDate())}`
+}
+
+/** `YYYY-MM-DDTHH:mm:ss±hh:mm` for one instant, so git stores exactly that moment. */
+function isoInstant(instant) {
+  const pad = (value) => String(value).padStart(2, '0')
+  const offset = -instant.getTimezoneOffset()
+  const magnitude = Math.abs(offset)
+  const clock = `${pad(instant.getHours())}:${pad(instant.getMinutes())}:${pad(instant.getSeconds())}`
+  return `${localDay(instant)}T${clock}${offset >= 0 ? '+' : '-'}${pad(Math.floor(magnitude / 60))}:${pad(magnitude % 60)}`
+}
+
+/** Commit one empty version at a chosen instant, straight into the sync worktree. */
+function commitAt(device, instant, message) {
+  const repo = syncRepoDir(device)
+  const stamp = isoInstant(instant)
+  execFileSync('git', ['-C', repo, 'commit', '--allow-empty', '-q', '-m', message], {
+    stdio: 'ignore',
+    env: { ...process.env, GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp },
+  })
+  return execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+}
+
+/** Run one engine call as if the clock read this instant. */
+async function at(instant, task) {
+  const stamp = isoInstant(instant)
+  const previous = {
+    author: process.env.GIT_AUTHOR_DATE,
+    committer: process.env.GIT_COMMITTER_DATE,
+  }
+  process.env.GIT_AUTHOR_DATE = stamp
+  process.env.GIT_COMMITTER_DATE = stamp
+  try {
+    return await task()
+  } finally {
+    for (const [key, value] of [['GIT_AUTHOR_DATE', previous.author], ['GIT_COMMITTER_DATE', previous.committer]]) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+}
+
+/** A device with one upload followed by one empty version per instant. */
+async function versionsAt(t, label, instants) {
+  const { root, remote } = await setup(t, label)
+  const device = await makeDevice(root, 'device-a')
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await device.engine.push()).ok, true)
+  const hashes = instants.map((instant, index) => commitAt(device, instant, `version ${index + 2}`))
+  return { device, hashes }
+}
+
+/**
+ * A device whose first upload conflicts with its DSH and whose second one is
+ * accepted: the two versions carry different recorded verdicts.
+ */
+async function verdicts(t, label, instants) {
+  const { root, remote } = await setup(t, label)
+  const device = await makeDevice(
+    root,
+    'device-a',
+    {
+      deps: { 'dsh-context': '0.87.2' },
+      bundles: ['dsh-context'],
+      plugins: [pluginManifest('dsh-context', '0.87.2', { enginesDsh: '>=0.9.0' })],
+    },
+    { dshVersion: '0.2.3-alpha.3' },
+  )
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  const first = await at(instants[0], () => device.engine.push())
+  assert.equal(first.ok, true, JSON.stringify(first))
+  // The same profile installed at a requirement this DSH accepts.
+  await writeFile(
+    path.join(device.profileDir, 'node_modules', 'dsh-context', 'package.json'),
+    `${JSON.stringify(pluginManifest('dsh-context', '0.87.2', { enginesDsh: '>=0.1.0' }), null, 2)}\n`,
+    'utf8',
+  )
+  await writeProfile(device, 'cordis.patch.yml', PATCH_B)
+  const second = await at(instants[1], () => device.engine.push())
+  assert.equal(second.ok, true, JSON.stringify(second))
+  return device
 }
 
 test('history lists every upload newest first with the files it touched', async (t) => {
@@ -208,6 +294,174 @@ test('history takes a bounded limit and reports an empty repository', async (t) 
   assert.equal(empty.ok, true)
   assert.deepEqual(empty.versions, [], 'a repository with no commit has no versions')
   assert.equal(empty.message, 'no versions yet')
+})
+
+test('history lists only the versions committed on the day it is asked for', async (t) => {
+  const { device, hashes } = await versionsAt(t, 'filter-one-day', [
+    new Date(2020, 2, 1, 10, 0, 0),
+    new Date(2020, 2, 2, 10, 0, 0),
+    new Date(2020, 2, 3, 10, 0, 0),
+  ])
+
+  const middle = await device.engine.history({ from: '2020-03-02', to: '2020-03-02' })
+  assert.equal(middle.ok, true, middle.message)
+  assert.deepEqual(
+    middle.versions.map((version) => version.hash),
+    [hashes[1]],
+    'a single day lists only the version committed inside it',
+  )
+  assert.equal(middle.filter.from, '2020-03-02')
+  assert.equal(middle.filter.to, '2020-03-02')
+  assert.equal(middle.filter.since, isoInstant(new Date(2020, 2, 2, 0, 0, 0)), 'the day starts at local midnight')
+  assert.equal(middle.filter.until, isoInstant(new Date(2020, 2, 2, 23, 59, 59)), 'the day ends at its last second')
+  assert.equal(middle.more, false)
+  assert.equal(middle.scanned, 1, 'the one listed version is judged for compatibility')
+})
+
+test('a day filter includes versions at both ends of the day', async (t) => {
+  const { device, hashes } = await versionsAt(t, 'filter-day-bounds', [
+    new Date(2020, 2, 1, 0, 0, 0),
+    new Date(2020, 2, 1, 23, 59, 59),
+    new Date(2020, 2, 2, 0, 0, 0),
+  ])
+
+  const day = await device.engine.history({ from: '2020-03-01', to: '2020-03-01' })
+  assert.deepEqual(
+    day.versions.map((version) => version.hash),
+    [hashes[1], hashes[0]],
+    'both ends of the day belong to it and the next midnight does not',
+  )
+})
+
+test('a day range spans every day between its ends', async (t) => {
+  const { device, hashes } = await versionsAt(t, 'filter-range', [
+    new Date(2020, 2, 1, 9, 0, 0),
+    new Date(2020, 2, 2, 9, 0, 0),
+    new Date(2020, 2, 3, 9, 0, 0),
+  ])
+
+  const since = await device.engine.history({ from: '2020-03-02' })
+  assert.deepEqual(since.versions.map((version) => version.hash), [hashes[2], hashes[1]], 'an open end keeps every later day')
+  assert.equal(since.filter.to, null)
+  const until = await device.engine.history({ to: '2020-03-01' })
+  assert.deepEqual(until.versions.map((version) => version.hash), [hashes[0]], 'an open start keeps every earlier day')
+  assert.equal(until.filter.from, null)
+  const span = await device.engine.history({ from: '2020-03-01', to: '2020-03-03' })
+  assert.deepEqual(span.versions.map((version) => version.hash), [hashes[2], hashes[1], hashes[0]])
+})
+
+test('a date filter keeps the newest matching versions and reports there are more', async (t) => {
+  const { device, hashes } = await versionsAt(t, 'filter-limit-days', [
+    new Date(2020, 2, 1, 8, 0, 0),
+    new Date(2020, 2, 1, 9, 0, 0),
+    new Date(2020, 2, 1, 10, 0, 0),
+  ])
+
+  const capped = await device.engine.history({ from: '2020-03-01', to: '2020-03-01', limit: 2 })
+  assert.deepEqual(capped.versions.map((version) => version.hash), [hashes[2], hashes[1]], 'the newest matches come first')
+  assert.equal(capped.more, true, 'another matching version exists beyond the page')
+  assert.equal(capped.scanned, 2, 'only the listed versions are judged for compatibility')
+  const whole = await device.engine.history({ from: '2020-03-01', to: '2020-03-01', limit: 5 })
+  assert.equal(whole.versions.length, 3)
+  assert.equal(whole.more, false)
+})
+
+test('history refuses a day that is not a calendar day and a reversed range', async (t) => {
+  const { device } = await twoVersions(t, 'filter-invalid')
+  const before = await readProfile(device, 'cordis.patch.yml')
+
+  for (const day of ['2026-02-30', '2026-13-01', '12/04/2026', '2026-12-4']) {
+    const refused = await device.engine.history({ from: day })
+    assert.equal(refused.ok, false, `${day} is not a day`)
+    assert.equal(refused.blocked, 'invalid-filter')
+    assert.match(refused.message, /calendar day/)
+  }
+  const reversed = await device.engine.history({ from: '2026-12-04', to: '2026-12-01' })
+  assert.equal(reversed.ok, false)
+  assert.equal(reversed.blocked, 'invalid-filter')
+  assert.match(reversed.message, /after the end day/)
+
+  assert.equal(await readProfile(device, 'cordis.patch.yml'), before, 'a refused filter writes nothing')
+  assert.equal((await device.engine.status()).dirty, false, 'a refused filter never touches the worktree')
+})
+
+test('a day without versions lists nothing', async (t) => {
+  const { device } = await twoVersions(t, 'filter-empty-day')
+  const empty = await device.engine.history({ from: '2020-03-01', to: '2020-03-01' })
+  assert.equal(empty.ok, true)
+  assert.deepEqual(empty.versions, [])
+  assert.equal(empty.message, 'no versions match the filter')
+})
+
+test('history filters versions by plugin compatibility', async (t) => {
+  const device = await verdicts(t, 'filter-verdict', [
+    new Date(2020, 2, 1, 10, 0, 0),
+    new Date(2020, 2, 2, 10, 0, 0),
+  ])
+  const listed = await device.engine.history()
+  assert.equal(listed.versions[0].compatibility.status, 'ok', 'the second upload is accepted by this DSH')
+  assert.equal(listed.versions[1].compatibility.status, 'conflict', 'the first upload is not')
+
+  const conflicts = await device.engine.history({ compatibility: ['conflict'] })
+  assert.deepEqual(conflicts.versions.map((version) => version.hash), [listed.versions[1].hash])
+  assert.deepEqual(conflicts.filter.compatibility, ['conflict'])
+  assert.equal(conflicts.scanned, 2, 'both candidates are judged')
+  assert.equal(conflicts.more, false)
+
+  const compatible = await device.engine.history({ compatibility: ['ok'] })
+  assert.deepEqual(compatible.versions.map((version) => version.hash), [listed.versions[0].hash])
+  const either = await device.engine.history({ compatibility: ['ok', 'conflict'] })
+  assert.equal(either.versions.length, 2, 'two verdicts keep both versions')
+  const any = await device.engine.history({ compatibility: [] })
+  assert.equal(any.filter, null, 'an empty verdict list hides nothing')
+})
+
+test('a compatibility filter combines with the day range', async (t) => {
+  const device = await verdicts(t, 'filter-verdict-day', [
+    new Date(2020, 2, 1, 10, 0, 0),
+    new Date(2020, 2, 2, 10, 0, 0),
+  ])
+
+  const conflicts = await device.engine.history({ from: '2020-03-01', to: '2020-03-01', compatibility: ['conflict'] })
+  assert.equal(conflicts.versions.length, 1, 'the first day holds the conflicting version')
+  const none = await device.engine.history({ from: '2020-03-01', to: '2020-03-01', compatibility: ['ok'] })
+  assert.deepEqual(none.versions, [], 'that day holds no compatible version')
+  assert.equal(none.more, false)
+})
+
+test('a compatibility filter stops once it has enough matches and says more remain', async (t) => {
+  const device = await verdicts(t, 'filter-verdict-limit', [
+    new Date(2020, 2, 1, 10, 0, 0),
+    new Date(2020, 2, 2, 10, 0, 0),
+  ])
+
+  const first = await device.engine.history({ compatibility: ['ok'], limit: 1 })
+  assert.equal(first.versions.length, 1)
+  assert.equal(first.scanned, 1, 'the first match ends the scan')
+  assert.equal(first.more, true, 'the older version is still unexamined')
+})
+
+test('a compatibility scan is bounded and reports what it examined', async (t) => {
+  const { device } = await twoVersions(t, 'filter-verdict-scan')
+  for (let index = 0; index < 98; index += 1) {
+    commitAt(device, new Date(2020, 2, 1, 10, 0, index % 60), `filler ${index + 1}`)
+  }
+  const listed = await device.engine.history({ limit: 100 })
+  assert.equal(listed.versions.length, 100, 'the branch now holds a full scan window')
+
+  const none = await device.engine.history({ compatibility: ['conflict'] })
+  assert.deepEqual(none.versions, [])
+  assert.equal(none.scanned, 100, 'the scan stops at its window instead of walking the whole branch')
+  assert.equal(none.more, true, 'unexamined older versions may still match')
+})
+
+test('history refuses a compatibility verdict it does not know', async (t) => {
+  const { device } = await twoVersions(t, 'filter-verdict-invalid')
+  const refused = await device.engine.history({ compatibility: ['maybe'] })
+  assert.equal(refused.ok, false)
+  assert.equal(refused.blocked, 'invalid-filter')
+  assert.match(refused.message, /compatibility/)
+  assert.equal((await device.engine.status()).dirty, false, 'a refused filter never touches the worktree')
 })
 
 test('restoring an earlier version mirrors it and leaves the branch tip alone', async (t) => {
