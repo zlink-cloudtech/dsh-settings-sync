@@ -30,7 +30,7 @@ English: [README.md](README.md)
 
 ## 安装
 
-前置条件：已安装 DSH；`PATH` 里有 `git`；插件管理器能用 `pnpm`（启动器自带的包管理器优先，没有时取 `PATH` 里的 pnpm）。
+前置条件：DSH ≥ 0.2.3（该版本起具名 WebServer 路由默认要求准入）；`PATH` 里有 `git`；插件管理器能用 `pnpm`（启动器自带的包管理器优先，没有时取 `PATH` 里的 pnpm）。
 
 本插件发布在 npm 上，包名是 `@zlink-cloudtech/dsh-settings-sync`。下面三种方式效果相同，任选一种：
 
@@ -171,6 +171,7 @@ English: [README.md](README.md)
 
 ## 要求与限制
 
+- 要求 DSH 0.2.3 或更高（`engines.dsh: >=0.2.3-0`）。该版本起具名 WebServer 路由默认只允许已认证的对端，`/settings-sync/api` 声明了 `auth: 'required'`。
 - `PATH` 里必须有 `git`，并且远端凭据已经可用（SSH agent、credential helper，或钥匙串里的 token）。插件从不提示输入凭据，也不保存凭据。
 - 远端可以是全新的空仓库：第一次上传会创建配置分支并写入快照，不需要先“用 README 初始化”。
 - 仓库工作树是 `$DSH_HOME/settings-sync/repo` 下的普通 git checkout，可以用常规 git 命令查看。
