@@ -63,6 +63,15 @@ test('the route answers status, persists configuration, and refuses a foreign ho
   assert.equal(unknown.status, 400)
 })
 
+test('the API route is admitted only for an authenticated peer', async (t) => {
+  const root = await setup(t)
+  const { harness } = await start(t, root, 'device-admission')
+
+  const route = harness.routes.get('/settings-sync/api')
+  assert.ok(route, 'the plugin registered its API route')
+  assert.equal(route.auth, 'required', 'the route declares the host admission the Settings page relies on')
+})
+
 test('the route rejects a wrong method, malformed JSON, an oversized body, and a broken origin', async (t) => {
   const root = await setup(t)
   const { harness } = await start(t, root, 'device-a')

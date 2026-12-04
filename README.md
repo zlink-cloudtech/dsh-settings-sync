@@ -30,7 +30,7 @@ An upload is refused when the staged content looks like a credential (a literal 
 
 ## Install
 
-Prerequisites: DSH is installed, `git` is on `PATH`, and the Plugin Manager can use `pnpm` (the launcher's own copy when it ships one, otherwise the one on `PATH`).
+Prerequisites: DSH 0.2.3 or newer (from that release a named WebServer route is admitted only for an authenticated peer), `git` is on `PATH`, and the Plugin Manager can use `pnpm` (the launcher's own copy when it ships one, otherwise the one on `PATH`).
 
 The plugin is published on npm as `@zlink-cloudtech/dsh-settings-sync`. Pick one install path:
 
@@ -171,6 +171,7 @@ Seeding only applies while no remote is configured yet, so a later change on the
 
 ## Requirements and limits
 
+- DSH 0.2.3 or newer is required (`engines.dsh: >=0.2.3-0`). From that release a named WebServer route is admitted only for an authenticated peer, and `/settings-sync/api` declares `auth: 'required'`.
 - `git` must be on `PATH`, with credentials already working for the remote (SSH agent, credential helper, or a token in the keychain). The plugin never prompts for credentials and never stores them.
 - The remote may be a brand new empty repository: the first upload creates the configured branch and writes the snapshot into it, so no "initialize with a README" step is needed.
 - The repository worktree is a normal git checkout under `$DSH_HOME/settings-sync/repo`; it can be inspected with ordinary git commands.
