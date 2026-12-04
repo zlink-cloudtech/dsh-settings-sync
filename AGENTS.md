@@ -74,7 +74,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 
 ## 开发流程
 
-1. 行为、拒绝语义、合并规则或用户可见流程变化：先改 `README.md`，同批改 `README-zh.md`；`meta` 变化同批改 `locale/*.json`。
+1. 行为、拒绝语义、合并规则或用户可见流程变化：先改 `README.md`，同批改 `README-zh.md`；`meta` 变化同批改 `locale/*.json`；设置页控件、标签或布局变化同批重拍命中的 `docs/screenshots/` 截图（§引用规范）。
 2. 命令、分层、fixture、用例或覆盖率基线变化：同批改 `test/AGENTS.md` 与 `package.json`。
 3. 目录与模块职责变化：同批改 §仓库结构。
 4. 发布流程变化：同批改 §发布 与 `.github/workflows/`。
@@ -94,13 +94,14 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 5. 详情页正文是两份 README，它们的互链只放在 H1 之后一行；正文不要链接不会打进 npm 包的 `AGENTS.md` 或 `test/`。
 6. 新增文档前先在本节登记职责；不新建平行文档（`CONTRIBUTING.md`、`test/README.md` 之类）。
 7. README 里嵌的截图放在 `docs/screenshots/`，按用途与语言成对（`<用途>-en.png` / `<用途>-zh.png`），两份手册只引用本语言版本；`pnpm docs:check` 校验图片存在，`test/unit/publish-manifest.test.js` 校验它们进包。
+8. 截图必须与当时的界面一致：设置页的控件、标签、布局或文案一改，就在临时 `DSH_HOME` 的 dev 实例里按同一视角重拍命中的截图，同批替换 en / zh 两版并核对图片说明。`pnpm docs:check` 只认文件存在，发现不了过期截图，所以这是评审项而不是自动门禁。
 
 ### 变更 → 文档
 
 | 变更 | 同批更新 |
 | --- | --- |
 | 行为、拒绝语义、合并规则、回滚/回溯 | `README.md` + `README-zh.md` + 相应测试 |
-| 安装流程、设置页控件、用户可见标签 | 两份 README + `client.js` 文案 + `test/unit/client-contract.test.js` |
+| 安装流程、设置页控件、用户可见标签 | 两份 README + `client.js` 文案 + `test/unit/client-contract.test.js` + 重拍命中的 `docs/screenshots/` 截图（§引用规范） |
 | 配置注入键（`repoUrl` 等） | `README.md` §Configuration + `index.js` / `client.js` + 测试 |
 | 命令、分层、fixture、用例与覆盖率基线 | `test/AGENTS.md` + `package.json` |
 | 目录与模块职责 | §仓库结构 |
