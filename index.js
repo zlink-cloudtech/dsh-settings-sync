@@ -147,6 +147,9 @@ export function apply(ctx, rowConfig = {}) {
             // A separate consent: an explicit restore may still name plugins
             // this DSH rejects, so the page has to ask before overriding that.
             acceptCompatibility: params.acceptCompatibility === true,
+            // The preview's line diff is opt-in: only the page's "view diff"
+            // asks for it, so a startup check stays a couple of file reads.
+            withPatch: params.withPatch === true,
             installRunner: installProfile,
           }),
         )
@@ -167,6 +170,7 @@ export function apply(ctx, rowConfig = {}) {
             dryRun: params.dryRun === true,
             confirm: params.confirm === true || params.force === true,
             acceptCompatibility: params.acceptCompatibility === true,
+            withPatch: params.withPatch === true,
             installRunner: installProfile,
           }),
         )

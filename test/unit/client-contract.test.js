@@ -202,6 +202,41 @@ test('a blocked answer reaches the page as a result, not a transport error', asy
   )
 })
 
+test('the page reads the configuration difference without writing anything', () => {
+  assert.match(
+    client,
+    /post\('pull', \{ dryRun: true, withPatch: true \}\)/,
+    'the pending diff is a dry run, so the button can never apply it',
+  )
+  assert.match(
+    client,
+    /post\('restoreVersion', \{ commit: version\.hash, dryRun: true, withPatch: true \}\)/,
+    'the restore preview carries the patch instead of costing a second worktree',
+  )
+  assert.match(
+    client,
+    /renderChangeSet\(restoreCandidate\.changes, t\(/,
+    'the restore confirmation renders the difference it would write',
+  )
+  // Both disclosures stay closed until they are opened: a lockfile rewrite must
+  // not flood the page or a confirmation dialog.
+  assert.match(
+    client,
+    /h\(\s*'details',\s*\{ className: 'dsh-sync__details' \},/,
+    'the change set opens from a summary instead of printing every file at once',
+  )
+  assert.match(
+    client,
+    /h\(\s*'details',\s*null,\s*h\('summary', null, head\),/,
+    'each file discloses its own patch',
+  )
+  assert.doesNotMatch(
+    client,
+    /open: true/,
+    'no disclosure starts open',
+  )
+})
+
 test('the page treats a refused operation as data, not as a failed request', () => {
   const post = sliceBetween('async function post(', 'function SyncSection()')
   assert.match(post, /if \(!response\.ok\) throw/, 'a failed request is still an error')

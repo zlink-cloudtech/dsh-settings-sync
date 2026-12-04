@@ -26,6 +26,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `lib/data.js` | 插件数据路径：清单校验、目录树摘要、复制与镜像恢复、浏览列表（不 import DSH 包） |
 | `lib/git.js` | git 子进程封装（非交互、超时、远端探测） |
 | `lib/merge.js` | 按文件语义的合并（patch 行、package.json、lockfile） |
+| `lib/diff.js` | 本机与目标配置之间的逐行差异与 patch 组装（纯函数，无 fs/git 依赖） |
 | `lib/secrets.js` | 提交前凭据扫描 |
 | `README.md` / `README-zh.md` | 英文 / 中文用户手册；分别是 en / zh 详情页正文 |
 | `docs/screenshots/` | 手册里引用的界面截图，按用途与语言成对；随 README 一起进包 |
