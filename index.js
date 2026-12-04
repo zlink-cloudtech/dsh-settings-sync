@@ -153,7 +153,12 @@ export function apply(ctx, rowConfig = {}) {
       case 'rollback':
         return await serial(() => engine.rollback({ installRunner: installProfile }))
       case 'history':
-        return await engine.history({ limit: params.limit })
+        return await engine.history({
+          limit: params.limit,
+          from: params.from,
+          to: params.to,
+          compatibility: params.compatibility,
+        })
       case 'versionDiff':
         return await engine.versionDiff(String(params.commit ?? ''))
       case 'restoreVersion':

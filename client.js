@@ -138,6 +138,19 @@ window.__ModuleLoader__.load({
       'Refresh': 'Refresh',
       'Loading versions…': 'Loading versions…',
       'No versions yet.': 'No versions yet.',
+      'From day': 'From day',
+      'To day': 'To day',
+      'Filter': 'Filter',
+      'All versions': 'All versions',
+      'Versions from {from} to {to}': 'Versions from {from} to {to}',
+      'Versions since {from}': 'Versions since {from}',
+      'Versions up to {to}': 'Versions up to {to}',
+      'No versions match this filter.': 'No versions match this filter.',
+      'The start day is after the end day.': 'The start day is after the end day.',
+      'Only the newest {count} versions in this range are listed.':
+        'Only the newest {count} versions in this range are listed.',
+      'Only the newest {count} versions were examined; older ones may match.':
+        'Only the newest {count} versions were examined; older ones may match.',
       'Restore': 'Restore',
       'Restoring…': 'Restoring…',
       'Restore this version?': 'Restore this version?',
@@ -312,6 +325,19 @@ window.__ModuleLoader__.load({
       'Refresh': '刷新',
       'Loading versions…': '正在读取版本…',
       'No versions yet.': '还没有任何版本。',
+      'From day': '起始日期',
+      'To day': '结束日期',
+      'Filter': '筛选',
+      'All versions': '全部版本',
+      'Versions from {from} to {to}': '显示 {from} 至 {to} 的版本',
+      'Versions since {from}': '显示 {from} 起的版本',
+      'Versions up to {to}': '显示截至 {to} 的版本',
+      'No versions match this filter.': '没有符合筛选条件的版本。',
+      'The start day is after the end day.': '起始日期晚于结束日期。',
+      'Only the newest {count} versions in this range are listed.':
+        '这里只列出该范围内最新的 {count} 个版本。',
+      'Only the newest {count} versions were examined; older ones may match.':
+        '只检查了最新的 {count} 个版本，更早的版本也可能符合。',
       'Restore': '回溯',
       'Restoring…': '正在回溯…',
       'Restore this version?': '回溯到这个版本？',
@@ -371,6 +397,7 @@ window.__ModuleLoader__.load({
 .dsh-sync__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dsh-sync__row--between { justify-content: space-between; }
 .dsh-sync__field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; min-width: 200px; }
+.dsh-sync__field--day { flex: 0 1 160px; min-width: 140px; }
 .dsh-sync__label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsh-sync__input, .dsh-sync__select { height: 30px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 0 10px; font-size: 13px; font-family: inherit; }
 .dsh-sync__switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
@@ -465,6 +492,16 @@ window.__ModuleLoader__.load({
             return String(iso)
           }
         }
+
+        /** Verdicts the version filter offers, in the order the list shows them. */
+        const VERSION_STATUSES = Object.freeze(['ok', 'conflict', 'unknown'])
+
+        /** The version filter that hides nothing: both days open, every verdict. */
+        const EMPTY_FILTER = Object.freeze({ from: '', to: '', compatibility: [] })
+
+        /** Whether a filter narrows nothing at all. */
+        const isEmptyFilter = (filter) =>
+          filter.from === '' && filter.to === '' && filter.compatibility.length === 0
 
         /** How many characters of a commit message the status row shows inline. */
         const HEAD_MESSAGE_LIMIT = 48
@@ -600,6 +637,10 @@ window.__ModuleLoader__.load({
           const [versions, setVersions] = React.useState(null)
           const [versionsError, setVersionsError] = React.useState(null)
           const [loadingVersions, setLoadingVersions] = React.useState(false)
+          const [filterDraft, setFilterDraft] = React.useState(EMPTY_FILTER)
+          const [filterApplied, setFilterApplied] = React.useState(null)
+          const [versionsMore, setVersionsMore] = React.useState(false)
+          const [versionsScanned, setVersionsScanned] = React.useState(0)
           const [restoreCandidate, setRestoreCandidate] = React.useState(null)
           const [restoreAck, setRestoreAck] = React.useState(false)
           const [diffOpen, setDiffOpen] = React.useState(null)
@@ -615,11 +656,32 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
-          const loadVersions = React.useCallback(async () => {
+          const loadVersions = React.useCallback(async (filter) => {
+            // A reversed range is answered here instead of by the engine: the
+            // engine would refuse it over the wire for the same reason.
+            if (filter.from !== '' && filter.to !== '' && filter.from > filter.to) {
+              setVersionsError(t('The start day is after the end day.'))
+              setVersions((current) => current ?? [])
+              return
+            }
             setLoadingVersions(true)
             try {
-              const result = await post('history', {})
+              const result = await post('history', {
+                from: filter.from,
+                to: filter.to,
+                compatibility: filter.compatibility,
+              })
+              if (result.ok === false) {
+                // A refused filter is a result, not a transport error: keep the
+                // list the reader is looking at and show why nothing moved.
+                setVersionsError(String(result.message ?? ''))
+                setVersions((current) => current ?? [])
+                return
+              }
               setVersions(result.versions ?? [])
+              setFilterApplied(isEmptyFilter(filter) ? null : { from: filter.from, to: filter.to, compatibility: filter.compatibility })
+              setVersionsMore(result.more === true)
+              setVersionsScanned(Number(result.scanned ?? 0))
               setVersionsError(null)
             } catch (failure) {
               setVersionsError(failure.message)
@@ -937,9 +999,26 @@ window.__ModuleLoader__.load({
           // a pending deletion on a synced device. It is the opposite: nothing has
           // been uploaded yet, so the files wait to be seeded.
           const seedPending = status?.remote === true && status?.hasSnapshot === false
+          // The filter the list is actually showing, in the reader's words.
+          const appliedFilterText = (() => {
+            if (filterApplied === null) return null
+            const days =
+              filterApplied.from !== '' && filterApplied.to !== ''
+                ? format(t('Versions from {from} to {to}'), { from: filterApplied.from, to: filterApplied.to })
+                : filterApplied.from !== ''
+                  ? format(t('Versions since {from}'), { from: filterApplied.from })
+                  : filterApplied.to !== ''
+                    ? format(t('Versions up to {to}'), { to: filterApplied.to })
+                    : null
+            const verdicts =
+              filterApplied.compatibility.length === 0
+                ? null
+                : t('Plugin compatibility') + ': ' + filterApplied.compatibility.map(compatibilityLabel).join(', ')
+            return [days, verdicts].filter(Boolean).join(' · ')
+          })()
 
           React.useEffect(() => {
-            if (configured) void loadVersions()
+            if (configured) void loadVersions(filterDraft)
           }, [configured, refreshKey, loadVersions])
 
           return h(
@@ -1410,7 +1489,7 @@ window.__ModuleLoader__.load({
                     className: 'dsh-sync__button dsh-sync__button--secondary',
                     type: 'button',
                     disabled: busy !== null || !configured,
-                    onClick: () => { void loadVersions() },
+                    onClick: () => { void loadVersions(filterDraft) },
                   },
                   loadingVersions ? t('Loading versions…') : t('Refresh'),
                 ),
@@ -1420,13 +1499,99 @@ window.__ModuleLoader__.load({
                 { className: 'dsh-sync__hint' },
                 t('Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.'),
               ),
+              h(
+                'div',
+                { className: 'dsh-sync__row' },
+                h(
+                  'label',
+                  { className: 'dsh-sync__field dsh-sync__field--day' },
+                  h('span', { className: 'dsh-sync__label' }, t('From day')),
+                  h('input', {
+                    className: 'dsh-sync__input',
+                    type: 'date',
+                    value: filterDraft.from,
+                    max: filterDraft.to === '' ? undefined : filterDraft.to,
+                    disabled: !configured || loadingVersions,
+                    onChange: (event) => setFilterDraft({ ...filterDraft, from: event.target.value }),
+                  }),
+                ),
+                h(
+                  'label',
+                  { className: 'dsh-sync__field dsh-sync__field--day' },
+                  h('span', { className: 'dsh-sync__label' }, t('To day')),
+                  h('input', {
+                    className: 'dsh-sync__input',
+                    type: 'date',
+                    value: filterDraft.to,
+                    min: filterDraft.from === '' ? undefined : filterDraft.from,
+                    disabled: !configured || loadingVersions,
+                    onChange: (event) => setFilterDraft({ ...filterDraft, to: event.target.value }),
+                  }),
+                ),
+                h(
+                  'div',
+                  { className: 'dsh-sync__row' },
+                  h('span', { className: 'dsh-sync__label' }, t('Plugin compatibility')),
+                  VERSION_STATUSES.map((status) =>
+                    h(
+                      'label',
+                      { className: 'dsh-sync__switch', key: status },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: filterDraft.compatibility.includes(status),
+                        disabled: !configured || loadingVersions,
+                        onChange: (event) => setFilterDraft({
+                          ...filterDraft,
+                          compatibility: event.target.checked
+                            ? [...filterDraft.compatibility, status]
+                            : filterDraft.compatibility.filter((entry) => entry !== status),
+                        }),
+                      }),
+                      compatibilityLabel(status),
+                    ),
+                  ),
+                ),
+                h(
+                  'button',
+                  {
+                    className: 'dsh-sync__button dsh-sync__button--secondary',
+                    type: 'button',
+                    disabled: busy !== null || !configured || loadingVersions,
+                    onClick: () => { void loadVersions(filterDraft) },
+                  },
+                  t('Filter'),
+                ),
+                h(
+                  'button',
+                  {
+                    className: 'dsh-sync__button dsh-sync__button--secondary',
+                    type: 'button',
+                    disabled: busy !== null || !configured || loadingVersions || isEmptyFilter(filterDraft),
+                    onClick: () => {
+                      setFilterDraft(EMPTY_FILTER)
+                      void loadVersions(EMPTY_FILTER)
+                    },
+                  },
+                  t('All versions'),
+                ),
+              ),
               versionsError ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, versionsError) : null,
+              appliedFilterText ? h('p', { className: 'dsh-sync__hint' }, appliedFilterText) : null,
+              versionsMore
+                ? h(
+                    'p',
+                    { className: 'dsh-sync__hint dsh-sync__warn' },
+                    filterApplied !== null && filterApplied.compatibility.length > 0
+                      ? format(t('Only the newest {count} versions were examined; older ones may match.'), { count: versionsScanned })
+                      : format(t('Only the newest {count} versions in this range are listed.'), { count: (versions ?? []).length }),
+                  )
+                : null,
               !configured
                 ? h('p', { className: 'dsh-sync__hint' }, t('Configure a remote URL first.'))
                 : versions === null || loadingVersions
                   ? h('p', { className: 'dsh-sync__hint' }, t('Loading versions…'))
                   : (versions ?? []).length === 0
-                    ? h('p', { className: 'dsh-sync__hint' }, t('No versions yet.'))
+                    ? h('p', { className: 'dsh-sync__hint' }, filterApplied ? t('No versions match this filter.') : t('No versions yet.'))
                     : h(
                         'ul',
                         { className: 'dsh-sync__list' },

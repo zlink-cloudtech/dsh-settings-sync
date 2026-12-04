@@ -38,6 +38,12 @@ const LAB_PATCH = `# profile patch written on device A
     model: "midea/volcengine-deepseek-v4.1-flash"
 `
 
+/** The local calendar day of one instant, the way the version filter names days. */
+function localDay(instant) {
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${instant.getFullYear()}-${pad(instant.getMonth() + 1)}-${pad(instant.getDate())}`
+}
+
 /** The remote HEAD of one file, as a person would inspect it. */
 function remoteFile(remote, rel, branch = 'main') {
   return execFileSync('git', ['--git-dir', remote, 'show', `${branch}:${rel}`], { encoding: 'utf8' })
@@ -335,6 +341,21 @@ suite('two-device settings sync', {
 
     const markedVersion = versions.find((version) => version.short === firstShort)
     assert.ok(markedVersion, 'the version list names the recorded upload')
+
+    // The page's two filter dimensions, over the real route.
+    const day = localDay(new Date(versions[0].at))
+    const byDay = await api(lab.a.port, 'history', { from: day, to: day })
+    assert.equal(byDay.body.data.ok, true, JSON.stringify(byDay.body.data))
+    assert.equal(byDay.body.data.versions.some((version) => version.hash === versions[0].hash), true,
+      'the day this device uploaded lists that upload')
+    const oldDay = await api(lab.a.port, 'history', { from: '2000-01-01', to: '2000-01-02' })
+    assert.deepEqual(oldDay.body.data.versions, [], 'a day with no upload lists nothing')
+    const byVerdict = await api(lab.a.port, 'history', { compatibility: [versions[0].compatibility.status] })
+    assert.equal(byVerdict.body.data.ok, true, JSON.stringify(byVerdict.body.data))
+    assert.equal(byVerdict.body.data.versions.length >= 1, true, 'the verdict the list shows can be filtered by')
+    const invalid = await api(lab.a.port, 'history', { from: '2000-02-30' })
+    assert.equal(invalid.body.ok, false)
+    assert.equal(invalid.body.data.blocked, 'invalid-filter')
     const diff = await api(lab.a.port, 'versionDiff', { commit: markedVersion.hash })
     assert.equal(diff.body.data.ok, true, JSON.stringify(diff.body.data))
     assert.match(diff.body.data.patch, /marker for the version test/, 'the diff shows the lines that upload added')
