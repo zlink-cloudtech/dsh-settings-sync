@@ -110,3 +110,19 @@ export async function readStateFile(home) {
     return undefined
   }
 }
+
+/**
+ * Merge a patch into the engine's `state.json`.
+ *
+ * The automatic-upload tests use it to age a recorded deadline: an interval
+ * counted in hours cannot be waited out inside a test run.
+ *
+ * @param {string} home
+ * @param {Record<string, unknown>} patch
+ */
+export async function writeStateFile(home, patch) {
+  const current = (await readStateFile(home)) ?? {}
+  const next = { ...current, ...patch, updatedAt: new Date().toISOString() }
+  await writeFile(path.join(home, 'settings-sync', 'state.json'), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
+  return next
+}

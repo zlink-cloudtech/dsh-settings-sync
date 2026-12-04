@@ -21,9 +21,12 @@ window.__ModuleLoader__.load({
       'Remote URL': 'Remote URL',
       'Branch': 'Branch',
       'Automatic upload': 'Automatic upload',
-      'Upload after this device edits a synced file.': 'Upload after this device edits a synced file.',
+      'Upload interval': 'Upload interval',
+      'hours': 'hours',
+      'days': 'days',
       'Check on startup': 'Check on startup',
-      'Quiet period (ms)': 'Quiet period (ms)',
+      'A change on this device is uploaded once the interval has passed.':
+        'A change on this device is uploaded once the interval has passed.',
       'Save': 'Save',
       'Check': 'Check',
       'Upload': 'Upload',
@@ -193,9 +196,11 @@ window.__ModuleLoader__.load({
       'Remote URL': '远端地址',
       'Branch': '分支',
       'Automatic upload': '自动上传',
-      'Upload after this device edits a synced file.': '本机修改同步文件后自动上传。',
+      'Upload interval': '上传间隔',
+      'hours': '小时',
+      'days': '天',
       'Check on startup': '启动时检查',
-      'Quiet period (ms)': '静默间隔（毫秒）',
+      'A change on this device is uploaded once the interval has passed.': '本机改动会在间隔到达后自动上传一次。',
       'Save': '保存',
       'Check': '检查',
       'Upload': '上传',
@@ -367,7 +372,7 @@ window.__ModuleLoader__.load({
 .dsh-sync__row--between { justify-content: space-between; }
 .dsh-sync__field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; min-width: 200px; }
 .dsh-sync__label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
-.dsh-sync__input { height: 30px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 0 10px; font-size: 13px; font-family: inherit; }
+.dsh-sync__input, .dsh-sync__select { height: 30px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 0 10px; font-size: 13px; font-family: inherit; }
 .dsh-sync__switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .dsh-sync__button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer; transition: background var(--ds-transition-duration-fast, 0.1s) ease; }
 .dsh-sync__button--secondary { background: var(--dsw-alias-bg-layer-2); }
@@ -924,7 +929,7 @@ window.__ModuleLoader__.load({
               setError(failure.message)
             }
           }
-          const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, debounceMs: 5000, dataPaths: [] }
+          const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, uploadIntervalValue: 1, uploadIntervalUnit: 'hour', dataPaths: [] }
           const configured = String(config.repoUrl ?? '').trim().length > 0
           const head = headLabel(status?.head)
           const pending = (status?.diff ?? []).filter((row) => row.status !== 'same')
@@ -1005,16 +1010,33 @@ window.__ModuleLoader__.load({
                 h(
                   'label',
                   { className: 'dsh-sync__switch' },
-                  t('Quiet period (ms)'),
+                  t('Upload interval'),
                   h('input', {
                     className: 'dsh-sync__input',
-                    style: { width: 88 },
+                    style: { width: 64 },
                     type: 'number',
-                    min: 1000,
-                    step: 1000,
-                    value: Number(config.debounceMs ?? 5000),
-                    onChange: (event) => setDraft({ ...config, debounceMs: Number(event.target.value) }),
+                    min: 1,
+                    step: 1,
+                    value: config.uploadIntervalValue ?? 1,
+                    // An empty field while typing stays empty; the engine clamps
+                    // whatever reaches it to the supported range on save.
+                    onChange: (event) =>
+                      setDraft({
+                        ...config,
+                        uploadIntervalValue:
+                          event.target.value === '' ? '' : Math.trunc(Number(event.target.value)),
+                      }),
                   }),
+                  h(
+                    'select',
+                    {
+                      className: 'dsh-sync__select',
+                      value: config.uploadIntervalUnit ?? 'hour',
+                      onChange: (event) => setDraft({ ...config, uploadIntervalUnit: event.target.value }),
+                    },
+                    h('option', { value: 'hour' }, t('hours')),
+                    h('option', { value: 'day' }, t('days')),
+                  ),
                 ),
                 h(
                   'button',
@@ -1022,7 +1044,7 @@ window.__ModuleLoader__.load({
                   t('Save'),
                 ),
               ),
-              h('p', { className: 'dsh-sync__hint' }, t('Upload after this device edits a synced file.')),
+              h('p', { className: 'dsh-sync__hint' }, t('A change on this device is uploaded once the interval has passed.')),
               status?.repoDir ? h('p', { className: 'dsh-sync__hint dsh-sync__path' }, format(t('Repository worktree: {path}'), { path: status.repoDir })) : null,
             ),
             h(

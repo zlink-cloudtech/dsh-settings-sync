@@ -4,7 +4,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 中文版：[README-zh.md](README-zh.md)
 
-![The Settings sync page: remote URL and branch, automatic upload switches, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
+![The Settings sync page: remote URL and branch, the automatic-upload switches and the upload interval, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
 
 ## What it syncs
 
@@ -49,13 +49,13 @@ Installing writes only the profile's dependency entry and `dsh.profile.bundles`;
 1. Open **Settings → Settings sync**, enter the remote URL and branch (for example `git@github.com:me/dsh-config.git` and `main`), and save.
 2. On device A press **Upload**: this device's configuration is committed and pushed. An empty repository works too — the first upload creates the configured branch and writes the snapshot.
 3. On device B install the plugin, then press **Download and apply**: the current profile is backed up, the snapshot is mirrored onto the device, and the page asks you to restart DSH. **Roll back** returns to the state before the download.
-4. Turn on **Auto upload** (debounced upload after a local change) and **Check at startup** when the sync should run on its own.
+4. Turn on **Auto upload** (a change on this device is uploaded once the interval has passed) and **Check at startup** when the sync should run on its own.
 
 On a device that already carries a configuration of its own, the first download asks before it writes anything:
 
 ![The first download on a configured device: the confirmation lists the files it would write and the local patch rows it would replace](docs/screenshots/download-confirm-en.png)
 
-**Upload** also copies the plugin data paths you picked, and it is the only action that does: plugin data changes far more often than the configuration files, and some of it holds free text, so it is not part of the debounced automatic upload.
+**Upload** also copies the plugin data paths you picked, and it is the only action that does: plugin data changes far more often than the configuration files, and some of it holds free text, so it is not part of the automatic upload.
 
 ## Plugin data
 
@@ -142,7 +142,7 @@ Versions another device pushed appear in the list after this device fetches them
 
 ## Settings page
 
-**Settings → Settings sync** holds the remote URL, branch, the automatic-upload switch, the startup check switch, and the debounce quiet period, plus the buttons:
+**Settings → Settings sync** holds the remote URL, branch, the automatic-upload switch, the startup check switch, and the upload interval (a number of hours or days), plus the buttons:
 
 - **Check** — fetches the remote and lists files that would change, without writing anything.
 - **Upload** — commits this device's state and pushes it.
@@ -150,6 +150,8 @@ Versions another device pushed appear in the list after this device fetches them
 - **Apply anyway** — appears only when the download would overwrite unsynced local edits.
 - **Download anyway** — appears when the branch tip names plugins this DSH rejects; it re-runs the download with the compatibility consent after the details are shown.
 - **Version history** — lists the newest 20 versions as when it was made and its short hash, with a **Compatible**, **Conflict**, or **Unknown** chip; **View diff** opens that version's changed files and patch; **Restore** on a row previews what would change, then writes that version. A conflicting version requires the risk checkbox before **Force restore** is enabled.
+
+The automatic upload is scheduled rather than immediate: the first change this device makes starts the clock, and the change is uploaded once the configured interval has passed. The interval is between 1 hour and 30 days; a later edit does not push the deadline back, so a six-hour interval means an upload at most every six hours. A deadline that comes due while DSH is not running is uploaded at the next start, and a manual **Upload** ends the wait and starts the clock again.
 
 The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`), the branch head (a long commit message is shortened; hovering shows it in full), how many commits this device is ahead of or behind, and the findings of a refused upload.
 
@@ -164,10 +166,13 @@ The repository URL normally comes from the Settings page and is stored in `$DSH_
     branch: main
     autoPush: false
     autoPull: true
-    debounceMs: 5000
+    uploadIntervalValue: 6
+    uploadIntervalUnit: hour
 ```
 
 Seeding only applies while no remote is configured yet, so a later change on the Settings page is never overwritten by the patch.
+
+`uploadIntervalUnit` is `hour` or `day`, and the value is clamped to 1–720 hours or 1–30 days. A configuration written before the interval existed carries `debounceMs` instead; it is still accepted and migrated to whole hours, rounding up, so an existing patch row keeps working and a value below one hour becomes one hour.
 
 ## Requirements and limits
 
