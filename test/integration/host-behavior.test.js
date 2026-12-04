@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { cleanupRoot, exists, makeRoot } from '../support/env.js'
 import { PATCH_A, PATCH_B } from '../support/fixtures.js'
 import { call, startPlugin, waitForLog } from '../support/host.js'
-import { makeProfile, profilePath, readProfile, writeProfile } from '../support/profile.js'
+import { makeProfile, profilePath, readProfile, readStateFile, writeProfile, writeStateFile } from '../support/profile.js'
 import { makeBareRemote, remoteShow } from '../support/remote.js'
 import { waitFor } from '../support/wait.js'
 
@@ -45,21 +45,78 @@ test('the startup check reports pending files without writing them', async (t) =
   assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_B, 'a startup check never writes the profile')
 })
 
-test('a synced file edited on this device is uploaded after the debounce', { timeout: 30_000 }, async (t) => {
+/** The propagation delay used to age a recorded deadline beyond the interval. */
+const twoHoursAgo = () => new Date(Date.now() - 2 * 3_600_000).toISOString()
+
+test('a change on this device waits for the configured interval before it is uploaded', { timeout: 30_000 }, async (t) => {
   const root = await setup(t)
   const remote = await makeBareRemote(root)
   const { profile, harness } = await seedUploader(t, root, remote)
 
-  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main', autoPush: true, debounceMs: 1000 })
-  await writeProfile(profile, 'cordis.patch.yml', `${PATCH_A}- id: auto-row\n  config:\n    automatic: true\n`)
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main', autoPush: true })
+  await writeProfile(profile, 'cordis.patch.yml', `${PATCH_A}- id: waiting-row\n  config:\n    automatic: true\n`)
+
+  await waitFor(async () => (await readStateFile(profile.home))?.pendingUploadAt, {
+    timeoutMs: 10_000,
+    intervalMs: 100,
+    label: 'the change to be recorded as waiting for the interval',
+  })
+  await assert.rejects(
+    waitFor(
+      () => remoteShow(remote, 'main', 'profiles/web/cordis.patch.yml').includes('waiting-row'),
+      { timeoutMs: 750, intervalMs: 100, label: 'an upload before the interval elapsed' },
+    ),
+    /timed out/,
+    'an upload inside the interval would make the configured interval meaningless',
+  )
+})
+
+test('a pending upload that came due while the app was closed runs at startup', { timeout: 30_000 }, async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const { profile, harness } = await seedUploader(t, root, remote)
+
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main', autoPush: true })
+  await writeProfile(profile, 'cordis.patch.yml', `${PATCH_A}- id: closed-row\n  config:\n    automatic: true\n`)
+  await waitFor(async () => (await readStateFile(profile.home))?.pendingUploadAt, {
+    intervalMs: 100,
+    label: 'the change to be recorded as waiting for the interval',
+  })
+
+  harness.dispose()
+  await writeStateFile(profile.home, { pendingUploadAt: twoHoursAgo() })
+  const restarted = await startPlugin({ ...profile, name: 'web' })
+  t.after(() => restarted.dispose())
 
   await waitFor(() => {
     try {
-      return remoteShow(remote, 'main', 'profiles/web/cordis.patch.yml').includes('auto-row')
+      return remoteShow(remote, 'main', 'profiles/web/cordis.patch.yml').includes('closed-row')
     } catch {
       return false
     }
-  }, { timeoutMs: 20_000, intervalMs: 250, label: 'the debounced automatic upload' })
+  }, { timeoutMs: 20_000, intervalMs: 250, label: 'the upload that came due while the app was closed' })
+  await waitFor(async () => (await readStateFile(profile.home))?.pendingUploadAt === null, {
+    intervalMs: 100,
+    label: 'the deadline to be cleared once the deferred upload ran',
+  })
+})
+
+test('a change made after the recorded interval has elapsed is uploaded right away', { timeout: 30_000 }, async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const { profile, harness } = await seedUploader(t, root, remote)
+
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main', autoPush: true })
+  await writeStateFile(profile.home, { pendingUploadAt: twoHoursAgo() })
+  await writeProfile(profile, 'cordis.patch.yml', `${PATCH_A}- id: due-row\n  config:\n    automatic: true\n`)
+
+  await waitFor(() => {
+    try {
+      return remoteShow(remote, 'main', 'profiles/web/cordis.patch.yml').includes('due-row')
+    } catch {
+      return false
+    }
+  }, { timeoutMs: 20_000, intervalMs: 250, label: 'the upload whose interval had already elapsed' })
 })
 
 test('an applied package.json runs the profile package manager', async (t) => {

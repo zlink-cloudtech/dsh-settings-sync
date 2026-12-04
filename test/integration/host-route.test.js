@@ -69,6 +69,41 @@ test('the route answers status, persists configuration, and refuses a foreign ho
   assert.equal(unknown.status, 400)
 })
 
+test('the upload interval is normalised by the route and an old quiet period is migrated', async (t) => {
+  const root = await setup(t)
+  const { profile, harness } = await start(t, root, 'device-interval')
+
+  const clamped = await call(harness, 'saveConfig', {
+    repoUrl: '',
+    branch: 'main',
+    uploadIntervalValue: 0,
+    uploadIntervalUnit: 'week',
+  })
+  assert.equal(clamped.body.data.config.uploadIntervalValue, 1, 'a value below the range becomes the shortest interval')
+  assert.equal(clamped.body.data.config.uploadIntervalUnit, 'hour', 'an unknown unit becomes hours instead of being kept')
+
+  const longest = await call(harness, 'saveConfig', {
+    repoUrl: '',
+    branch: 'main',
+    uploadIntervalValue: 99,
+    uploadIntervalUnit: 'day',
+  })
+  assert.equal(longest.body.data.config.uploadIntervalValue, 30, 'a month is the longest interval')
+  assert.equal(longest.body.data.config.uploadIntervalUnit, 'day')
+
+  const partial = await call(harness, 'saveConfig', { repoUrl: '', branch: 'main', dataPaths: [] })
+  assert.equal(partial.body.data.config.uploadIntervalValue, 30, 'a save that names no interval keeps the stored one')
+  assert.equal(partial.body.data.config.uploadIntervalUnit, 'day')
+
+  const migrated = await call(harness, 'saveConfig', { repoUrl: '', branch: 'main', debounceMs: 3_600_000 })
+  assert.equal(migrated.body.data.config.uploadIntervalValue, 1, 'the old millisecond value migrates to hours')
+  assert.equal(migrated.body.data.config.uploadIntervalUnit, 'hour')
+
+  const state = JSON.parse(await readFile(path.join(profile.home, 'settings-sync', 'state.json'), 'utf8'))
+  assert.equal(state.config.uploadIntervalValue, 1, 'the normalised value is what the Host reads back')
+  assert.equal(state.config.debounceMs, undefined, 'the migrated key is gone from the stored configuration')
+})
+
 test('the API route is admitted only for an authenticated peer', async (t) => {
   const root = await setup(t)
   const { harness } = await start(t, root, 'device-admission')
@@ -229,12 +264,16 @@ test('a row configuration seeds the repository without a settings visit', async 
     repoUrl: remote,
     branch: 'trunk',
     autoPush: true,
+    uploadIntervalValue: 6,
+    uploadIntervalUnit: 'hour',
   })
   t.after(() => harness.dispose())
 
   const status = await call(harness, 'status')
   assert.equal(status.body.data.config.repoUrl, remote)
   assert.equal(status.body.data.config.branch, 'trunk')
+  assert.equal(status.body.data.config.uploadIntervalValue, 6, 'the row seeds the upload interval')
+  assert.equal(status.body.data.config.uploadIntervalUnit, 'hour')
   assert.equal(status.body.data.hasSnapshot, false)
   const state = JSON.parse(await readFile(path.join(profile.home, 'settings-sync', 'state.json'), 'utf8'))
   assert.equal(state.config.autoPush, true)

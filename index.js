@@ -3,7 +3,8 @@
  *
  * Owns three things: the engine instance bound to this profile, one HTTP route
  * the Settings page talks to, and the automatic triggers (startup fetch,
- * debounced upload after a local edit). It never touches the profile's files on
+ * upload once the configured interval has passed after a local edit). It never
+ * touches the profile's files on
  * its own: writing them is only ever the result of an explicit download.
  */
 import { spawn } from 'node:child_process'
@@ -14,7 +15,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 
-import { createEngine, SYNCED_FILES } from './lib/engine.js'
+import { autoUploadIntervalMs, createEngine, SYNCED_FILES } from './lib/engine.js'
 import { dataAbsPath, describePath, listDirectory, normalizeDataPath, warningsFor } from './lib/data.js'
 
 export const name = 'settings-sync'
@@ -106,14 +107,15 @@ export function apply(ctx, rowConfig = {}) {
           branch: params.branch,
           autoPush: Boolean(params.autoPush),
           autoPull: Boolean(params.autoPull),
+          uploadIntervalValue: params.uploadIntervalValue,
+          uploadIntervalUnit: params.uploadIntervalUnit,
+          // The pre-interval key stays accepted so an existing patch row or an
+          // older settings page still seeds a working schedule.
           debounceMs: params.debounceMs,
           ...(Array.isArray(params.dataPaths) ? { dataPaths: params.dataPaths } : {}),
         })
-        lastConfig = {
-          autoPush: config.autoPush,
-          autoPull: config.autoPull,
-          debounceMs: config.debounceMs,
-        }
+        adoptConfig(config)
+        armAutoUpload()
         return { ok: true, config }
       }
       case 'browse': {
@@ -127,8 +129,13 @@ export function apply(ctx, rowConfig = {}) {
         const summary = await describePath(absolute)
         return { ok: true, path: result.path, warnings: warningsFor(result.path), ...summary }
       }
-      case 'push':
-        return await serial(() => engine.push({ tryPush: true }))
+      case 'push': {
+        const result = await serial(() => engine.push({ tryPush: true }))
+        // A manual upload settles whatever the interval was waiting for; a
+        // refusal the user has to resolve also stops the retry loop.
+        if (result && (result.ok !== false || result.blocked)) await clearPending()
+        return result
+      }
       case 'pull':
         return await serial(() =>
           engine.pull({
@@ -168,34 +175,122 @@ export function apply(ctx, rowConfig = {}) {
     }
   }
 
-  /** Debounced upload after this device edits a synced file. */
-  let debounceTimer = null
-  const onProfileChange = () => {
-    if (debounceTimer) clearTimeout(debounceTimer)
-    const { debounceMs, autoPush } = lastConfig
-    if (!autoPush) return
-    debounceTimer = setTimeout(() => {
-      debounceTimer = null
-      if (disposed) return
-      running = 'push'
-      void serial(() => engine.push({ tryPush: true }))
-        .then((result) => report('auto upload', result.message))
-        .catch((error) => ctx.logger?.warn?.(`settings-sync: auto upload failed: ${error.message}`))
-        .finally(() => {
-          running = null
-        })
-    }, Math.max(debounceMs, 1000))
-    debounceTimer.unref?.()
+  /** One `setTimeout` holds at most 2^31-1 ms, so a long interval is armed in chunks. */
+  const MAX_TIMER_MS = 2 ** 31 - 1
+
+  /** The configuration the automatic upload acts on, with the interval already converted. */
+  /** @type {{ autoPush: boolean, autoPull: boolean, repoUrl: string, intervalMs: number }} */
+  let lastConfig = { autoPush: false, autoPull: true, repoUrl: '', intervalMs: autoUploadIntervalMs() }
+
+  /**
+   * When the first change without an upload was seen, as an ISO stamp.
+   *
+   * It is persisted in `state.json` for two reasons: an interval counted in
+   * hours or days outlives a Host process, and a deadline reached while nothing
+   * was running is uploaded once at the next start instead of being lost.
+   *
+   * @type {string | null}
+   */
+  let pendingUploadAt = null
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let uploadTimer = null
+
+  /** @param {Record<string, any>} config */
+  const adoptConfig = (config) => {
+    lastConfig = {
+      autoPush: config.autoPush === true,
+      autoPull: config.autoPull !== false,
+      repoUrl: String(config.repoUrl ?? '').trim(),
+      intervalMs: autoUploadIntervalMs(config),
+    }
   }
 
-  /** @type {{ autoPush: boolean, autoPull: boolean, debounceMs: number }} */
-  let lastConfig = { autoPush: false, autoPull: true, debounceMs: 5000 }
+  /** Milliseconds until the waiting change is due; 0 when it is due now or the stamp is unreadable. */
+  const remainingMs = () => {
+    if (!pendingUploadAt) return 0
+    const started = Date.parse(pendingUploadAt)
+    if (!Number.isFinite(started)) return 0
+    return started + lastConfig.intervalMs - Date.now()
+  }
+
+  /** Persist whether an upload is waiting, on the queue a watcher tick shares with manual actions. */
+  const recordPending = (stamp) => {
+    pendingUploadAt = stamp
+    return engine.writeState({ pendingUploadAt: stamp })
+  }
+
+  /** The same write from outside the queue, so it cannot clobber a concurrent save. */
+  const settlePending = (stamp) => serial(() => recordPending(stamp))
+
+  /** Forget a waiting upload; the next change starts a new deadline. */
+  const clearPending = async () => {
+    if (uploadTimer) clearTimeout(uploadTimer)
+    uploadTimer = null
+    if (pendingUploadAt === null) return
+    await settlePending(null)
+  }
+
+  /** Arm exactly one timer for the pending deadline; nothing is armed when no upload can run. */
+  const armAutoUpload = () => {
+    if (uploadTimer) clearTimeout(uploadTimer)
+    uploadTimer = null
+    if (disposed || !lastConfig.autoPush || !lastConfig.repoUrl || pendingUploadAt === null) return
+    uploadTimer = setTimeout(runAutoUpload, Math.min(Math.max(remainingMs(), 0), MAX_TIMER_MS))
+    uploadTimer.unref?.()
+  }
+
+  const runAutoUpload = () => {
+    uploadTimer = null
+    if (disposed) return
+    // A chunked wake-up lands before the deadline; the remainder is waited out.
+    if (remainingMs() > 0) {
+      armAutoUpload()
+      return
+    }
+    running = 'push'
+    void serial(() => engine.push({ tryPush: true }))
+      .then(async (result) => {
+        report('auto upload', result.message)
+        if (result.ok === false && !result.blocked) {
+          // Offline or a failed merge: the change stays waiting, and the next
+          // attempt is one full interval later instead of a busy retry loop.
+          await settlePending(new Date().toISOString())
+          return
+        }
+        if (result.blocked) report('auto upload refused', String(result.blocked))
+        await settlePending(null)
+      })
+      .catch(async (error) => {
+        ctx.logger?.warn?.(`settings-sync: auto upload failed: ${error.message}`)
+        await settlePending(new Date().toISOString()).catch(() => undefined)
+      })
+      .finally(() => {
+        running = null
+        armAutoUpload()
+      })
+  }
+
+  /** A synced file changed on this device: remember the upload and arm its deadline. */
+  const onProfileChange = () => {
+    if (disposed || !lastConfig.autoPush || !lastConfig.repoUrl) return
+    void serial(async () => {
+      // The persisted stamp wins, so a deadline recorded before a restart (or
+      // by another Host on the same home) is never pushed back by a later edit.
+      const state = await engine.readState()
+      const stored = typeof state.pendingUploadAt === 'string' ? state.pendingUploadAt : null
+      const stamp = stored ?? new Date().toISOString()
+      if (stored === null) await engine.writeState({ pendingUploadAt: stamp })
+      pendingUploadAt = stamp
+      armAutoUpload()
+    }).catch((error) => ctx.logger?.warn?.(`settings-sync: auto upload scheduling failed: ${error.message}`))
+  }
 
   ctx.effect(() => {
     disposed = false
     return () => {
       disposed = true
-      if (debounceTimer) clearTimeout(debounceTimer)
+      if (uploadTimer) clearTimeout(uploadTimer)
+      uploadTimer = null
     }
   })
 
@@ -230,21 +325,23 @@ export function apply(ctx, rowConfig = {}) {
             branch: String(rowConfig.branch ?? current.config.branch),
             autoPush: rowConfig.autoPush === true,
             autoPull: rowConfig.autoPull !== false,
-            debounceMs: Number(rowConfig.debounceMs ?? current.config.debounceMs),
+            uploadIntervalValue: rowConfig.uploadIntervalValue,
+            uploadIntervalUnit: rowConfig.uploadIntervalUnit,
+            debounceMs: rowConfig.debounceMs,
           })
         }
       }
       const state = await engine.readState()
-      lastConfig = {
-        autoPush: state.config.autoPush,
-        autoPull: state.config.autoPull,
-        debounceMs: state.config.debounceMs,
-      }
+      adoptConfig(state.config)
+      // A deadline that came due while this Host was not running is uploaded
+      // once here; one still in the future is simply re-armed for the rest.
+      pendingUploadAt = state.pendingUploadAt
       if (!state.config.repoUrl) return
       if (state.config.autoPull) {
         const pending = await engine.pull({ dryRun: true })
         if (pending.diff?.length) report('startup check', `${pending.diff.length} file(s) available to download`)
       }
+      armAutoUpload()
     } catch (error) {
       ctx.logger?.warn?.(`settings-sync: startup check failed: ${error.message}`)
     }

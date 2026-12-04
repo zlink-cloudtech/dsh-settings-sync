@@ -6,6 +6,7 @@ import { test } from 'node:test'
 const repo = path.join(import.meta.dirname, '..', '..')
 const client = await readFile(path.join(repo, 'client.js'), 'utf8')
 const host = await readFile(path.join(repo, 'index.js'), 'utf8')
+const engine = await readFile(path.join(repo, 'lib', 'engine.js'), 'utf8')
 const localeEn = JSON.parse(await readFile(path.join(repo, 'locale', 'en.json'), 'utf8'))
 const localeZh = JSON.parse(await readFile(path.join(repo, 'locale', 'zh.json'), 'utf8'))
 const { KNOWN_DATA_PATHS } = await import('../../lib/data.js')
@@ -155,6 +156,19 @@ test('the page calls exactly the methods the host dispatches', () => {
   const called = new Set([...client.matchAll(/\bpost\(\s*'([A-Za-z]+)'/g)].map((match) => match[1]))
   const handled = new Set([...host.matchAll(/\bcase '([A-Za-z]+)':/g)].map((match) => match[1]))
   assert.deepEqual([...called].sort(), [...handled].sort())
+})
+
+test('the page, the host, and the engine agree on the upload-interval keys', () => {
+  for (const key of ['uploadIntervalValue', 'uploadIntervalUnit']) {
+    assert.ok(client.includes(key), `the settings page reads and writes ${key}`)
+    assert.ok(host.includes(key), `the host forwards ${key} to the engine`)
+    assert.ok(engine.includes(key), `the engine stores ${key}`)
+  }
+  assert.doesNotMatch(
+    client,
+    /debounceMs/,
+    'the page no longer offers the millisecond quiet period the interval replaced',
+  )
 })
 
 test('the version list offers both filter dimensions and sends them to the host', () => {
