@@ -157,6 +157,17 @@ test('the page calls exactly the methods the host dispatches', () => {
   assert.deepEqual([...called].sort(), [...handled].sort())
 })
 
+test('the version list offers both filter dimensions and sends them to the host', () => {
+  const call = client.match(/post\(\s*'history',[\s\S]*?\n\s*\}\)/)?.[0]
+  assert.ok(call, 'the page asks the host for versions')
+  assert.match(call, /from:/, 'the day range start reaches the host')
+  assert.match(call, /to:/, 'the day range end reaches the host')
+  assert.match(call, /compatibility:/, 'the verdict filter reaches the host')
+  assert.equal((client.match(/type: 'date'/g) ?? []).length, 2, 'both ends of the day are picked as dates')
+  assert.match(client, /VERSION_STATUSES\.map/, 'every plugin verdict is offered as a switch')
+  assert.match(host, /compatibility: params\.compatibility/, 'the route forwards the verdict filter')
+})
+
 test('a blocked answer reaches the page as a result, not a transport error', async () => {
   // The page renders a confirmation box from `blocked`; a throw would replace
   // every confirmation with a raw message.
