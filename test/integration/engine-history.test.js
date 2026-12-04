@@ -246,6 +246,41 @@ test('restoring an earlier version mirrors it and leaves the branch tip alone', 
   assert.equal(await exists(path.join(device.profileDir, 'pnpm-workspace.yaml')), false, 'rollback undoes the restore')
 })
 
+test('a restore preview shows the line diff between this device and that version', async (t) => {
+  const { device } = await twoVersions(t, 'restore-diff')
+  assert.equal((await device.engine.pull({ confirm: true })).ok, true)
+  const oldest = (await device.engine.history()).versions[1]
+
+  const preview = await device.engine.restoreVersion(oldest.hash, { dryRun: true, withPatch: true })
+  assert.equal(preview.ok, true, preview.message)
+  const row = preview.changes.files.find((file) => file.path === 'pnpm-workspace.yaml')
+  assert.ok(row, JSON.stringify(preview.changes))
+  assert.equal(row.status, 'added', 'the version carries a file this device no longer has')
+  assert.equal(row.deletions, 0)
+  assert.match(row.patch, /^new file mode 100644$/m)
+  assert.match(row.patch, /^\+packages:$/m)
+  assert.equal(
+    await exists(path.join(device.profileDir, 'pnpm-workspace.yaml')),
+    false,
+    'a preview writes nothing',
+  )
+
+  const refused = await device.engine.restoreVersion(oldest.hash, { withPatch: true })
+  assert.equal(refused.ok, false)
+  assert.equal(refused.blocked, 'confirm')
+  assert.ok(refused.changes, 'the confirmation carries the same diff')
+})
+
+test('a restore preview without the diff option reads no patch', async (t) => {
+  const { device } = await twoVersions(t, 'restore-no-patch')
+  assert.equal((await device.engine.pull({ confirm: true })).ok, true)
+  const oldest = (await device.engine.history()).versions[1]
+  const preview = await device.engine.restoreVersion(oldest.hash, { dryRun: true })
+  assert.equal(preview.ok, true)
+  assert.equal(preview.changes, undefined)
+  assert.deepEqual(preview.willWrite, ['pnpm-workspace.yaml'], 'the file list is still reported')
+})
+
 test('restoring the version this device already matches writes nothing', async (t) => {
   const { device } = await twoVersions(t, 'restore-noop')
   assert.equal((await device.engine.pull({ confirm: true })).ok, true)

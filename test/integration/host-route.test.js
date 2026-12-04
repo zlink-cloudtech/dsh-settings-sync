@@ -132,8 +132,13 @@ test('upload then download moves configuration between two devices through the r
   const seededStatus = await call(a.harness, 'status')
   assert.equal(seededStatus.body.data.hasSnapshot, true)
 
-  const preview = await call(b.harness, 'pull', { dryRun: true })
+  const preview = await call(b.harness, 'pull', { dryRun: true, withPatch: true })
   assert.equal(preview.body.data.diff.length, 1, 'the differing file is reported before writing')
+  assert.deepEqual(preview.body.data.changes.files.map((row) => [row.path, row.status]), [
+    ['cordis.patch.yml', 'modified'],
+  ])
+  assert.match(preview.body.data.changes.files[0].patch, /^\+# profile patch$/m, 'the route returns the line diff')
+  assert.equal(await readProfile(b.profile, 'cordis.patch.yml'), PATCH_B, 'the preview writes nothing')
 
   const download = await call(b.harness, 'pull', {})
   assert.equal(download.body.data.ok, true, JSON.stringify(download.body.data))
@@ -296,9 +301,11 @@ test('the route lists versions and restores an earlier one', async (t) => {
   assert.equal(missingDiff.body.data.blocked, 'unknown-version')
   assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_B, 'showing a diff writes nothing')
 
-  const preview = await call(harness, 'restoreVersion', { commit: oldest.hash, dryRun: true })
+  const preview = await call(harness, 'restoreVersion', { commit: oldest.hash, dryRun: true, withPatch: true })
   assert.equal(preview.body.data.ok, true, JSON.stringify(preview.body.data))
   assert.deepEqual(preview.body.data.willWrite, ['cordis.patch.yml'])
+  assert.deepEqual(preview.body.data.changes.files.map((row) => row.path), ['cordis.patch.yml'])
+  assert.match(preview.body.data.changes.files[0].patch, /^\+# profile patch$/m, 'the version content is what the restore adds')
   assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_B, 'a preview writes nothing')
 
   const refused = await call(harness, 'restoreVersion', { commit: oldest.hash })

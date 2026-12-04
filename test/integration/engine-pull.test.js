@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { appendFile, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
@@ -306,4 +306,83 @@ test('removing a synced file locally is reported as a pending write on download'
   await removeProfile(deviceB, 'pnpm-lock.yaml')
   const preview = await deviceB.engine.pull({ dryRun: true })
   assert.equal(preview.pending.find((row) => row.file === 'pnpm-lock.yaml').operation, 'write')
+})
+
+test('a download preview shows the line diff between this device and the repository', async (t) => {
+  const { deviceB } = await syncedPair(t)
+  // This device moved its patch layer away from what the repository carries.
+  await writeProfile(deviceB, 'cordis.patch.yml', PATCH_B)
+
+  const preview = await deviceB.engine.pull({ dryRun: true, withPatch: true })
+  assert.equal(preview.ok, true, preview.message)
+  const row = preview.changes.files.find((file) => file.path === 'cordis.patch.yml')
+  assert.ok(row, JSON.stringify(preview.changes))
+  assert.equal(row.status, 'modified')
+  assert.equal(row.binary, false)
+  assert.ok(row.deletions >= 1, 'the configuration this device holds now is removed')
+  assert.ok(row.additions >= 1, 'the configuration the repository carries is added')
+  assert.match(row.patch, /^--- a\/cordis\.patch\.yml$/m, 'the file carries its own patch')
+  assert.match(row.patch, /^\+\+\+ b\/cordis\.patch\.yml$/m)
+  assert.match(row.patch, /^-\[\]$/m)
+  assert.match(row.patch, /^\+# profile patch$/m)
+  assert.equal(await readProfile(deviceB, 'cordis.patch.yml'), PATCH_B, 'a preview writes nothing')
+})
+
+test('a download preview without the diff option reads no patch at all', async (t) => {
+  const { deviceB } = await syncedPair(t)
+  await writeProfile(deviceB, 'cordis.patch.yml', PATCH_B)
+
+  const preview = await deviceB.engine.pull({ dryRun: true })
+  assert.equal(preview.ok, true)
+  assert.equal(preview.changes, undefined, 'the startup check never pays for a patch')
+  assert.equal(preview.diff.length > 0, true, 'the differing rows are still reported')
+})
+
+test('a download preview reports a whole-file addition', async (t) => {
+  const { deviceB } = await syncedPair(t)
+  await removeProfile(deviceB, 'pnpm-workspace.yaml')
+
+  const preview = await deviceB.engine.pull({ dryRun: true, withPatch: true })
+  assert.equal(preview.ok, true, preview.message)
+  const row = preview.changes.files.find((file) => file.path === 'pnpm-workspace.yaml')
+  assert.equal(row.status, 'added', 'the file the device is missing is added whole')
+  assert.equal(row.deletions, 0)
+  assert.match(row.patch, /^new file mode 100644$/m)
+  assert.match(row.patch, /^\+packages:$/m)
+})
+
+test('a plugin data path is compared by digest instead of as a patch', async (t) => {
+  const root = await setup(t, 'pull-data-change')
+  const remote = await makeBareRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main', dataPaths: ['storages/workspace.json'] })
+  const dataFile = path.join(deviceA.home, 'storages', 'workspace.json')
+  await mkdir(path.dirname(dataFile), { recursive: true })
+  await writeFile(dataFile, '{"unit":{"version":1}}\n', 'utf8')
+  assert.equal((await deviceA.engine.push()).ok, true)
+
+  const deviceB = await makeDevice(root, 'device-b')
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await deviceB.engine.pull({ confirm: true })).ok, true)
+  // A local edit to the restored data is what a download would replace.
+  await writeFile(path.join(deviceB.home, 'storages', 'workspace.json'), '{"unit":{"version":2}}\n', 'utf8')
+
+  const preview = await deviceB.engine.pull({ dryRun: true, withPatch: true })
+  assert.equal(preview.ok, true, preview.message)
+  assert.deepEqual(preview.changes.data, [
+    { path: 'storages/workspace.json', status: 'modified', kind: 'file' },
+  ])
+  assert.deepEqual(preview.changes.files.map((file) => file.path), [], 'plugin data never becomes a line patch')
+})
+
+test('a change above the line cap is reported as the file list alone', async (t) => {
+  const { deviceB } = await syncedPair(t)
+  const many = Array.from({ length: 2100 }, (_, index) => `row-${index}`).join('\n') + '\n'
+  await writeProfile(deviceB, 'cordis.patch.yml', many)
+
+  const preview = await deviceB.engine.pull({ dryRun: true, withPatch: true })
+  assert.equal(preview.ok, true, preview.message)
+  assert.deepEqual(preview.changes.files.map((file) => file.path), ['cordis.patch.yml'])
+  assert.equal(preview.changes.files[0].patch, '', 'a change this large is listed without its patch')
+  assert.equal(preview.changes.truncated, true)
 })

@@ -179,10 +179,17 @@ window.__ModuleLoader__.load({
       'Modified': 'Modified',
       'Deleted': 'Deleted',
       'Binary file': 'Binary file',
-      'This version changes too much to show as a diff; the changed files are listed above.':
-        'This version changes too much to show as a diff; the changed files are listed above.',
+      'This change is too large to show as a diff; the files are listed above.':
+        'This change is too large to show as a diff; the files are listed above.',
       'The diff is cut off; only the first part is shown.':
         'The diff is cut off; only the first part is shown.',
+      'What the download would change': 'What the download would change',
+      '− is this device now; + is what the target carries.':
+        '− is this device now; + is what the target carries.',
+      'Plugin data is compared by digest and is not shown as a patch.':
+        'Plugin data is compared by digest and is not shown as a patch.',
+      '{count} file(s) would change': '{count} file(s) would change',
+      'Nothing would change.': 'Nothing would change.',
       'Download anyway': 'Download anyway',
     }
 
@@ -351,10 +358,17 @@ window.__ModuleLoader__.load({
       'Modified': '修改',
       'Deleted': '删除',
       'Binary file': '二进制文件',
-      'This version changes too much to show as a diff; the changed files are listed above.':
-        '这个版本改动过多，不展示具体差异，只列出改动的文件。',
+      'This change is too large to show as a diff; the files are listed above.':
+        '改动过大，不展示具体差异，只列出改动的文件。',
       'The diff is cut off; only the first part is shown.':
         '差异过长，只显示前面一部分。',
+      'What the download would change': '下载将会带来的变化',
+      '− is this device now; + is what the target carries.':
+        '− 表示本机当前内容，+ 表示目标配置的内容。',
+      'Plugin data is compared by digest and is not shown as a patch.':
+        '插件数据按摘要比对，不逐行展示。',
+      '{count} file(s) would change': '{count} 个文件将会改变',
+      'Nothing would change.': '没有需要改变的内容。',
       'Download anyway': '仍然下载',
     }
 
@@ -509,6 +523,104 @@ window.__ModuleLoader__.load({
           if (status === 'added') return t('Added')
           if (status === 'deleted') return t('Deleted')
           return t('Modified')
+        }
+
+        /** The coloured lines of one unified patch. */
+        const patchLines = (patch) =>
+          patch.split('\n').map((line, index) =>
+            h('span', { key: index, className: diffLineClass(line) }, line + '\n'),
+          )
+
+        /**
+         * The difference one apply would write, closed until it is asked for.
+         *
+         * Two disclosures: the summary opens to the files it would touch, and each
+         * file opens to its own patch. Both start closed, so a lockfile rewrite
+         * never floods the page or a confirmation dialog before it is asked for.
+         *
+         * @param {{ files?: any[], data?: any[], truncated?: boolean }} [changeSet]
+         * @param {string} empty - what to say when nothing would change.
+         */
+        const renderChangeSet = (changeSet, empty) => {
+          const files = changeSet?.files ?? []
+          const data = changeSet?.data ?? []
+          if (files.length === 0 && data.length === 0) return h('p', { className: 'dsh-sync__hint' }, empty)
+          const name = (row) => row.path + (row.kind === 'directory' ? '/' : '')
+          return h(
+            'details',
+            { className: 'dsh-sync__details' },
+            h('summary', null, format(t('{count} file(s) would change'), { count: files.length + data.length })),
+            data.length > 0
+              ? h(
+                  'ul',
+                  { className: 'dsh-sync__list', style: { marginTop: 6 } },
+                  data.map((row) =>
+                    h(
+                      'li',
+                      { className: 'dsh-sync__item', key: 'data:' + row.path },
+                      h('span', { className: 'dsh-sync__path', style: { overflowWrap: 'anywhere' } }, name(row)),
+                      h('span', { className: 'dsh-sync__chip' }, diffStatusLabel(row.status)),
+                    ),
+                  ),
+                )
+              : null,
+            data.length > 0
+              ? h(
+                  'p',
+                  { className: 'dsh-sync__hint', style: { marginTop: 6 } },
+                  t('Plugin data is compared by digest and is not shown as a patch.'),
+                )
+              : null,
+            files.length > 0
+              ? h(
+                  'ul',
+                  { className: 'dsh-sync__list', style: { marginTop: 6 } },
+                  files.map((file) => {
+                    // Inline-flex keeps the disclosure marker on the same line as
+                    // the name instead of leaving it alone above a flex row.
+                    const head = h(
+                      'span',
+                      { className: 'dsh-sync__row', style: { display: 'inline-flex' } },
+                      h('span', { className: 'dsh-sync__path', style: { overflowWrap: 'anywhere' } }, file.path),
+                      file.binary
+                        ? h('span', { className: 'dsh-sync__hint' }, t('Binary file'))
+                        : h(
+                            'span',
+                            { className: 'dsh-sync__hint' },
+                            '+' + String(file.additions ?? 0) + ' −' + String(file.deletions ?? 0),
+                          ),
+                      h('span', { className: 'dsh-sync__chip' }, diffStatusLabel(file.status)),
+                    )
+                    const patch = String(file.patch ?? '')
+                    // A binary file, or one whose patch the caps dropped, has
+                    // nothing to disclose: its row stays a plain line.
+                    if (patch.length === 0) return h('li', { className: 'dsh-sync__item', key: file.path }, head)
+                    return h(
+                      'li',
+                      { key: file.path },
+                      h(
+                        'details',
+                        null,
+                        h('summary', null, head),
+                        h(
+                          'p',
+                          { className: 'dsh-sync__hint', style: { marginTop: 6 } },
+                          t('− is this device now; + is what the target carries.'),
+                        ),
+                        h('pre', { className: 'dsh-sync__diff' }, patchLines(patch)),
+                      ),
+                    )
+                  }),
+                )
+              : null,
+            changeSet?.truncated === true
+              ? h(
+                  'p',
+                  { className: 'dsh-sync__hint dsh-sync__warn', style: { marginTop: 6 } },
+                  t('This change is too large to show as a diff; the files are listed above.'),
+                )
+              : null,
+          )
         }
 
         /** The status word shown for a version's plugin compatibility. */
@@ -688,6 +800,23 @@ window.__ModuleLoader__.load({
               }
             })
 
+          /**
+           * The reader-facing sentence for one refusal the page can explain, or
+           * undefined for an answer that is not a refusal.
+           */
+          const blockedText = (result) => {
+            if (result.blocked === 'conflicts') {
+              return format(t('The merge left conflicts in: {files}'), { files: (result.conflicts ?? []).join(', ') })
+            }
+            if (result.blocked === 'no-snapshot') {
+              return result.emptyRemote === true
+                ? t('The repository is empty. Upload from one device to seed it.')
+                : t('The repository holds no configuration snapshot yet. Upload from one device first.')
+            }
+            if (result.blocked === 'dirty') return t('The sync worktree has uncommitted changes; run an upload first.')
+            return undefined
+          }
+
           const download = (confirm, acceptCompatibility) =>
             act('download', async () => {
               const result = await post('pull', {
@@ -726,22 +855,13 @@ window.__ModuleLoader__.load({
                 }
               }
               if (result.blocked === 'conflicts') {
-                return {
-                  tone: 'error',
-                  message: format(t('The merge left conflicts in: {files}'), { files: (result.conflicts ?? []).join(', ') }),
-                  conflicts: result.conflicts,
-                }
+                return { tone: 'error', message: blockedText(result), conflicts: result.conflicts }
               }
               if (result.blocked === 'no-snapshot') {
-                return {
-                  tone: 'warn',
-                  message: result.emptyRemote === true
-                    ? t('The repository is empty. Upload from one device to seed it.')
-                    : t('The repository holds no configuration snapshot yet. Upload from one device first.'),
-                }
+                return { tone: 'warn', message: blockedText(result) }
               }
               if (result.blocked === 'dirty') {
-                return { tone: 'error', message: t('The sync worktree has uncommitted changes; run an upload first.') }
+                return { tone: 'error', message: blockedText(result) }
               }
               if (!result.ok) return { tone: 'error', message: String(result.message ?? '') }
               if (!result.applied?.length && !result.removed?.length) {
@@ -790,19 +910,69 @@ window.__ModuleLoader__.load({
            * written, and a refusal arrives as an error line inside the dialog.
            */
           const showDiff = async (version) => {
-            setDiffOpen({ version, loading: true, error: null, files: [], patch: '', truncated: false })
+            const base = {
+              kind: 'version',
+              title: t('Changes in this version'),
+              subtitle: formatTime(version?.at) + ' · ' + String(version?.short ?? ''),
+              empty: t('No changes in this version.'),
+              counted: t('{count} file(s) changed'),
+              loading: true,
+              error: null,
+              files: [],
+              data: [],
+              patch: '',
+              truncated: false,
+            }
+            setDiffOpen(base)
             try {
               const result = await post('versionDiff', { commit: version.hash })
+              const shown = result.version ?? version
               setDiffOpen({
-                version: result.version ?? version,
+                ...base,
+                subtitle: formatTime(shown?.at) + ' · ' + String(shown?.short ?? ''),
                 loading: false,
-                error: null,
                 files: result.files ?? [],
                 patch: result.patch ?? '',
                 truncated: result.truncated === true,
               })
             } catch (failure) {
-              setDiffOpen({ version, loading: false, error: failure.message, files: [], patch: '', truncated: false })
+              setDiffOpen({ ...base, loading: false, error: failure.message })
+            }
+          }
+
+          /**
+           * Show what the download would write. The call is a dry run, so pressing
+           * the button can never touch the profile; a refusal the page has a
+           * sentence for replaces the patch with that sentence.
+           */
+          const showPendingDiff = async () => {
+            const base = {
+              kind: 'pending',
+              title: t('What the download would change'),
+              subtitle: null,
+              empty: t('Nothing would change.'),
+              counted: t('{count} file(s) would change'),
+              loading: true,
+              error: null,
+              files: [],
+              data: [],
+              patch: '',
+              truncated: false,
+            }
+            setDiffOpen(base)
+            try {
+              const result = await post('pull', { dryRun: true, withPatch: true })
+              const changes = result.changes ?? {}
+              setDiffOpen({
+                ...base,
+                loading: false,
+                error: blockedText(result) ?? null,
+                files: changes.files ?? [],
+                data: changes.data ?? [],
+                truncated: changes.truncated === true,
+              })
+            } catch (failure) {
+              setDiffOpen({ ...base, loading: false, error: failure.message })
             }
           }
 
@@ -812,7 +982,9 @@ window.__ModuleLoader__.load({
             setNotice(null)
             setRestoreAck(false)
             try {
-              const result = await post('restoreVersion', { commit: version.hash, dryRun: true })
+              const result = await post('restoreVersion', { commit: version.hash, dryRun: true, withPatch: true })
+              // The preview already opens a worktree at that version, so the diff
+              // rides along instead of costing a second one.
               setRestoreCandidate({
                 version: result.version ?? version,
                 pending: result.pending ?? [],
@@ -821,6 +993,7 @@ window.__ModuleLoader__.load({
                 drift: result.drift ?? [],
                 notes: result.notes ?? [],
                 compatibility: result.compatibility,
+                changes: result.changes,
               })
             } catch (failure) {
               setError(failure.message)
@@ -1194,16 +1367,38 @@ window.__ModuleLoader__.load({
                       : null,
                     configured && pending.length > 0
                       ? h(
-                          'ul',
-                          { className: 'dsh-sync__list', style: { marginTop: 10 } },
-                          pending.map((row) =>
-                            h(
-                              'li',
-                              { className: 'dsh-sync__item', key: row.file },
-                              h('span', { className: 'dsh-sync__path' }, row.file),
-                              h('span', { className: 'dsh-sync__chip' }, t(seedPending ? 'will upload' : row.status === 'local-only' ? 'will delete' : 'will write')),
+                          'div',
+                          { style: { marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 } },
+                          h(
+                            'ul',
+                            { className: 'dsh-sync__list' },
+                            pending.map((row) =>
+                              h(
+                                'li',
+                                { className: 'dsh-sync__item', key: row.file },
+                                h('span', { className: 'dsh-sync__path' }, row.file),
+                                h('span', { className: 'dsh-sync__chip' }, t(seedPending ? 'will upload' : row.status === 'local-only' ? 'will delete' : 'will write')),
+                              ),
                             ),
                           ),
+                          // The download is immediate unless it refuses, so the diff
+                          // has to be reachable before the button is pressed.
+                          seedPending
+                            ? null
+                            : h(
+                                'div',
+                                { className: 'dsh-sync__row' },
+                                h(
+                                  'button',
+                                  {
+                                    className: 'dsh-sync__button dsh-sync__button--secondary',
+                                    type: 'button',
+                                    disabled: busy !== null,
+                                    onClick: () => { void showPendingDiff() },
+                                  },
+                                  t('View diff'),
+                                ),
+                              ),
                         )
                       : null,
                   ),
@@ -1468,7 +1663,7 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { className: 'dsh-sync__row dsh-sync__row--between' },
-                      h('strong', null, t('Changes in this version')),
+                      h('strong', null, diffOpen.title),
                       h(
                         'button',
                         {
@@ -1479,69 +1674,57 @@ window.__ModuleLoader__.load({
                         t('Close'),
                       ),
                     ),
-                    h(
-                      'p',
-                      { className: 'dsh-sync__hint' },
-                      formatTime(diffOpen.version?.at) + ' · ' + String(diffOpen.version?.short ?? ''),
-                    ),
+                    diffOpen.subtitle ? h('p', { className: 'dsh-sync__hint' }, diffOpen.subtitle) : null,
                     diffOpen.loading
                       ? h('p', { className: 'dsh-sync__hint' }, t('Loading…'))
                       : diffOpen.error
                         ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, diffOpen.error)
-                        : diffOpen.files.length === 0
-                          ? h('p', { className: 'dsh-sync__hint' }, t('No changes in this version.'))
+                        : diffOpen.kind === 'pending'
+                          ? renderChangeSet(diffOpen, diffOpen.empty)
                           : h(
-                              'ul',
-                              { className: 'dsh-sync__list' },
-                              diffOpen.files.map((file) =>
-                                h(
-                                  'li',
-                                  { className: 'dsh-sync__item', key: file.path },
-                                  h(
-                                    'span',
-                                    { className: 'dsh-sync__path', style: { overflowWrap: 'anywhere' } },
-                                    file.path,
-                                  ),
-                                  h(
-                                    'div',
-                                    { className: 'dsh-sync__row' },
-                                    file.binary
-                                      ? h('span', { className: 'dsh-sync__hint' }, t('Binary file'))
-                                      : h(
-                                          'span',
-                                          { className: 'dsh-sync__hint' },
-                                          '+' + String(file.additions ?? 0) + ' −' + String(file.deletions ?? 0),
+                              'div',
+                              { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+                              diffOpen.files.length === 0
+                                ? h('p', { className: 'dsh-sync__hint' }, diffOpen.empty)
+                                : h(
+                                    'ul',
+                                    { className: 'dsh-sync__list' },
+                                    diffOpen.files.map((file) =>
+                                      h(
+                                        'li',
+                                        { className: 'dsh-sync__item', key: file.path },
+                                        h('span', { className: 'dsh-sync__path', style: { overflowWrap: 'anywhere' } }, file.path),
+                                        h(
+                                          'div',
+                                          { className: 'dsh-sync__row' },
+                                          file.binary
+                                            ? h('span', { className: 'dsh-sync__hint' }, t('Binary file'))
+                                            : h(
+                                                'span',
+                                                { className: 'dsh-sync__hint' },
+                                                '+' + String(file.additions ?? 0) + ' −' + String(file.deletions ?? 0),
+                                              ),
+                                          h('span', { className: 'dsh-sync__chip' }, diffStatusLabel(file.status)),
                                         ),
-                                    h('span', { className: 'dsh-sync__chip' }, diffStatusLabel(file.status)),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
+                              diffOpen.files.length > 0
+                                ? h('p', { className: 'dsh-sync__hint' }, format(diffOpen.counted, { count: diffOpen.files.length }))
+                                : null,
+                              diffOpen.truncated
+                                ? h(
+                                    'p',
+                                    { className: 'dsh-sync__hint dsh-sync__warn' },
+                                    String(diffOpen.patch ?? '').length === 0
+                                      ? t('This change is too large to show as a diff; the files are listed above.')
+                                      : t('The diff is cut off; only the first part is shown.'),
+                                  )
+                                : null,
+                              String(diffOpen.patch ?? '').length > 0
+                                ? h('pre', { className: 'dsh-sync__diff' }, patchLines(String(diffOpen.patch)))
+                                : null,
                             ),
-                    diffOpen.files.length > 0
-                      ? h(
-                          'p',
-                          { className: 'dsh-sync__hint' },
-                          format(t('{count} file(s) changed'), { count: diffOpen.files.length }),
-                        )
-                      : null,
-                    diffOpen.truncated
-                      ? h(
-                          'p',
-                          { className: 'dsh-sync__hint dsh-sync__warn' },
-                          diffOpen.patch.length === 0
-                            ? t('This version changes too much to show as a diff; the changed files are listed above.')
-                            : t('The diff is cut off; only the first part is shown.'),
-                        )
-                      : null,
-                    diffOpen.patch.length > 0
-                      ? h(
-                          'pre',
-                          { className: 'dsh-sync__diff' },
-                          diffOpen.patch.split('\n').map((line, index) =>
-                            h('span', { key: index, className: diffLineClass(line) }, line + '\n'),
-                          ),
-                        )
-                      : null,
                   ),
                 )
               : null,
@@ -1592,20 +1775,29 @@ window.__ModuleLoader__.load({
                       : h(
                           'div',
                           null,
-                          restoreCandidate.willWrite.length > 0
-                            ? h(
-                                'p',
-                                { className: 'dsh-sync__hint' },
-                                format(t('The restore will write: {files}'), { files: restoreCandidate.willWrite.join(', ') }),
-                              )
-                            : null,
-                          restoreCandidate.willDelete.length > 0
-                            ? h(
-                                'p',
-                                { className: 'dsh-sync__hint' },
-                                format(t('The restore will delete: {files}'), { files: restoreCandidate.willDelete.join(', ') }),
-                              )
-                            : null,
+                          // The preview carries the difference, collapsed: opening it
+                          // lists the files, and opening a file shows its patch. The two
+                          // sentences below stay as the fallback for a preview without one.
+                          restoreCandidate.changes
+                            ? renderChangeSet(restoreCandidate.changes, t('This device already matches that version.'))
+                            : h(
+                                'div',
+                                null,
+                                restoreCandidate.willWrite.length > 0
+                                  ? h(
+                                      'p',
+                                      { className: 'dsh-sync__hint' },
+                                      format(t('The restore will write: {files}'), { files: restoreCandidate.willWrite.join(', ') }),
+                                    )
+                                  : null,
+                                restoreCandidate.willDelete.length > 0
+                                  ? h(
+                                      'p',
+                                      { className: 'dsh-sync__hint' },
+                                      format(t('The restore will delete: {files}'), { files: restoreCandidate.willDelete.join(', ') }),
+                                    )
+                                  : null,
+                              ),
                           restoreCandidate.drift.length > 0
                             ? h(
                                 'p',
