@@ -24,6 +24,12 @@ async function start(t, root, name, seed, options = {}) {
   return { profile, harness }
 }
 
+/** The local calendar day of one instant, the way the version filter names days. */
+function localDay(instant) {
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${instant.getFullYear()}-${pad(instant.getMonth() + 1)}-${pad(instant.getDate())}`
+}
+
 /** A launcher anchor naming the DSH version the fake Host is running. */
 async function dshAnchor(root, version = '0.2.3-alpha.3') {
   const anchor = path.join(root, `dsh-${version}.json`)
@@ -314,6 +320,52 @@ test('the route lists versions and restores an earlier one', async (t) => {
 
   const status = await call(harness, 'status')
   assert.equal(status.body.data.rollback.dir, restored.body.data.backupDir)
+})
+
+test('the route filters the version list by day and by compatibility', async (t) => {
+  const root = await setup(t)
+  const remote = await makeBareRemote(root)
+  const anchor = await dshAnchor(root)
+  const { profile, harness } = await start(
+    t,
+    root,
+    'device-filter',
+    {
+      patch: PATCH_HOST,
+      deps: { 'dsh-old': '1.0.0' },
+      bundles: ['dsh-old'],
+      plugins: [pluginManifest('dsh-old', '1.0.0', { enginesDsh: '>=0.3.0' })],
+    },
+    { installAnchor: anchor },
+  )
+  await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
+  assert.equal((await call(harness, 'push')).body.data.ok, true)
+
+  const all = await call(harness, 'history', { limit: 10 })
+  assert.equal(all.body.data.ok, true, JSON.stringify(all.body.data))
+  const only = all.body.data.versions[0]
+  const day = localDay(new Date(only.at))
+
+  const byDay = await call(harness, 'history', { from: day, to: day })
+  assert.equal(byDay.body.data.ok, true, JSON.stringify(byDay.body.data))
+  assert.deepEqual(byDay.body.data.versions.map((version) => version.hash), [only.hash], 'the day of this upload holds it')
+  assert.equal(byDay.body.data.filter.from, day)
+  assert.equal(byDay.body.data.more, false)
+
+  const past = await call(harness, 'history', { from: '2000-01-01', to: '2000-01-02' })
+  assert.equal(past.body.data.ok, true)
+  assert.deepEqual(past.body.data.versions, [], 'a day with no upload lists nothing')
+
+  const verdict = await call(harness, 'history', { compatibility: [only.compatibility.status] })
+  assert.equal(verdict.body.data.ok, true, JSON.stringify(verdict.body.data))
+  assert.deepEqual(verdict.body.data.versions.map((version) => version.hash), [only.hash])
+  assert.deepEqual(verdict.body.data.filter.compatibility, [only.compatibility.status])
+
+  const refused = await call(harness, 'history', { from: '2000-02-30' })
+  assert.equal(refused.status, 200, 'a refused filter is a result, not a transport failure')
+  assert.equal(refused.body.ok, false)
+  assert.equal(refused.body.data.blocked, 'invalid-filter')
+  assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_HOST, 'a refused filter writes nothing')
 })
 
 test('the route reports plugin compatibility and requires the force consent', async (t) => {
