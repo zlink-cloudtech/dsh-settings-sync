@@ -117,6 +117,14 @@ test('every image the manuals embed ships in the tarball', async () => {
   }
 })
 
+test('the notes archive never ships in the tarball', () => {
+  assert.equal(
+    ships('.agents/notes/feat/2026-12-05/2026-12-05-prd-sample-feature.md'),
+    false,
+    'notes record how a change was decided, not what the plugin runs',
+  )
+})
+
 test('the client half registers under the published package name', async () => {
   const client = await readFile(path.join(packageRoot, 'client.js'), 'utf8')
   const declared = /__ModuleLoader__\.load\(\{\s*id:\s*'([^']+)'/.exec(client)?.[1]
