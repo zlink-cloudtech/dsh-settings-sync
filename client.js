@@ -207,6 +207,40 @@ window.__ModuleLoader__.load({
       '{count} file(s) would change': '{count} file(s) would change',
       'Nothing would change.': 'Nothing would change.',
       'Download anyway': 'Download anyway',
+      'Report a problem': 'Report a problem',
+      'Open an issue for this plugin on GitHub, with a few technical details filled in for you.': 'Open an issue for this plugin on GitHub, with a few technical details filled in for you.',
+      'Report a problem…': 'Report a problem…',
+      'Report type': 'Report type',
+      'Bug': 'Bug',
+      'Feature request': 'Feature request',
+      'Question': 'Question',
+      'What happened?': 'What happened?',
+      'What would you like?': 'What would you like?',
+      'Your question': 'Your question',
+      'Describe the feature you would like, and why it would help.': 'Describe the feature you would like, and why it would help.',
+      'Ask your question here.': 'Ask your question here.',
+      'What did you do, what happened, and what did you expect instead?': 'What did you do, what happened, and what did you expect instead?',
+      'Steps to reproduce': 'Steps to reproduce',
+      'Expected behavior': 'Expected behavior',
+      'Relevant log output': 'Relevant log output',
+      'Automatically collected environment information': 'Automatically collected environment information',
+      'Collected automatically from this device; you can review it and edit it before sending.': 'Collected automatically from this device; you can review it and edit it before sending.',
+      'Edit': 'Edit',
+      'Lock': 'Lock',
+      'Restore collected values': 'Restore collected values',
+      'Include environment information': 'Include environment information',
+      'The environment section on GitHub will be left blank.': 'The environment section on GitHub will be left blank.',
+      'Could not collect environment information.': 'Could not collect environment information.',
+      'I checked this report for credentials or other private information before submitting.': 'I checked this report for credentials or other private information before submitting.',
+      'Open on GitHub': 'Open on GitHub',
+      'Copy report': 'Copy report',
+      'Copied.': 'Copied.',
+      'Please describe what happened.': 'Please describe what happened.',
+      'Please confirm the report has no credentials before submitting.': 'Please confirm the report has no credentials before submitting.',
+      'This report contains what looks like a credential and was not sent: {files}': 'This report contains what looks like a credential and was not sent: {files}',
+      'The report is long; it was shortened before opening GitHub, and the full text was copied to your clipboard so you can paste it there.': 'The report is long; it was shortened before opening GitHub, and the full text was copied to your clipboard so you can paste it there.',
+      'The browser blocked the new tab. Use this link instead:': 'The browser blocked the new tab. Use this link instead:',
+      'Could not determine this plugin\'s repository, so a report cannot be opened.': 'Could not determine this plugin\'s repository, so a report cannot be opened.',
     }
 
     const ZH = {
@@ -401,6 +435,40 @@ window.__ModuleLoader__.load({
       '{count} file(s) would change': '{count} 个文件将会改变',
       'Nothing would change.': '没有需要改变的内容。',
       'Download anyway': '仍然下载',
+      'Report a problem': '反馈问题',
+      'Open an issue for this plugin on GitHub, with a few technical details filled in for you.': '在 GitHub 上为本插件提交 issue，并为你预填好一些技术细节。',
+      'Report a problem…': '反馈问题…',
+      'Report type': '反馈类型',
+      'Bug': '缺陷',
+      'Feature request': '功能建议',
+      'Question': '疑问',
+      'What happened?': '发生了什么？',
+      'What would you like?': '你希望有什么功能？',
+      'Your question': '你的问题',
+      'Describe the feature you would like, and why it would help.': '描述你希望的功能，以及它能带来什么帮助。',
+      'Ask your question here.': '在这里提出你的问题。',
+      'What did you do, what happened, and what did you expect instead?': '你做了什么、发生了什么，以及你期望的结果是什么？',
+      'Steps to reproduce': '重现步骤',
+      'Expected behavior': '期望的行为',
+      'Relevant log output': '相关日志',
+      'Automatically collected environment information': '自动采集的环境信息',
+      'Collected automatically from this device; you can review it and edit it before sending.': '由本设备自动采集；发送前可以查看并修改。',
+      'Edit': '编辑',
+      'Lock': '锁定',
+      'Restore collected values': '恢复采集值',
+      'Include environment information': '附带环境信息',
+      'The environment section on GitHub will be left blank.': 'GitHub 上的环境信息一栏将会留空。',
+      'Could not collect environment information.': '无法采集环境信息。',
+      'I checked this report for credentials or other private information before submitting.': '提交前我已检查本报告不含凭据或其他隐私信息。',
+      'Open on GitHub': '在 GitHub 上打开',
+      'Copy report': '复制报告',
+      'Copied.': '已复制。',
+      'Please describe what happened.': '请描述发生了什么。',
+      'Please confirm the report has no credentials before submitting.': '提交前请先勾选确认不含凭据。',
+      'This report contains what looks like a credential and was not sent: {files}': '本报告中包含看起来像凭据的内容，未发送：{files}',
+      'The report is long; it was shortened before opening GitHub, and the full text was copied to your clipboard so you can paste it there.': '报告过长，打开 GitHub 前已被缩短；完整内容已复制到剪贴板，可在那里粘贴。',
+      'The browser blocked the new tab. Use this link instead:': '浏览器拦截了新标签页，请改用此链接：',
+      'Could not determine this plugin\'s repository, so a report cannot be opened.': '无法确定本插件的仓库地址，因此无法打开反馈页面。',
     }
 
     const CSS = `
@@ -414,6 +482,8 @@ window.__ModuleLoader__.load({
 .dsh-sync__field--day { flex: 0 1 160px; min-width: 140px; }
 .dsh-sync__label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .dsh-sync__input, .dsh-sync__select { height: 30px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 0 10px; font-size: 13px; font-family: inherit; }
+.dsh-sync__textarea { border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 8px 10px; font-size: 13px; font-family: inherit; resize: vertical; width: 100%; box-sizing: border-box; }
+.dsh-sync__textarea:read-only { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); }
 .dsh-sync__switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .dsh-sync__button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer; transition: background var(--ds-transition-duration-fast, 0.1s) ease; }
 .dsh-sync__button--secondary { background: var(--dsw-alias-bg-layer-2); }
@@ -714,6 +784,130 @@ window.__ModuleLoader__.load({
           )
         }
 
+        /** Dropdown options on the issue form, in the exact English spelling the form declares. */
+        const REPORT_TYPES = Object.freeze(['Bug', 'Feature request', 'Question'])
+
+        /** Localized label for one report type, keeping the English value as the URL payload. */
+        const reportTypeLabel = (value) => {
+          if (value === 'Feature request') return t('Feature request')
+          if (value === 'Question') return t('Question')
+          return t('Bug')
+        }
+
+        /**
+         * Only a bug report carries steps to reproduce and an expected-behavior
+         * field: a feature request or a question has neither to fill in, and
+         * showing them empty would just look like unfinished required fields.
+         */
+        const isBugReport = (reportType) => reportType === 'Bug' || reportType === undefined
+
+        /** The label the single description field carries for one report type. */
+        const summaryLabel = (reportType) => {
+          if (reportType === 'Feature request') return t('What would you like?')
+          if (reportType === 'Question') return t('Your question')
+          return t('What happened?')
+        }
+
+        /** The placeholder the single description field carries for one report type. */
+        const summaryPlaceholder = (reportType) => {
+          if (reportType === 'Feature request') return t('Describe the feature you would like, and why it would help.')
+          if (reportType === 'Question') return t('Ask your question here.')
+          return t('What did you do, what happened, and what did you expect instead?')
+        }
+
+        /** Longest issue-creation URL this page will open before shortening the report. */
+        const ISSUE_URL_MAX = 6000
+
+        /** Labels for the diagnostics fields, in the order the environment section lists them. */
+        const DIAGNOSTIC_LABELS = Object.freeze([
+          ['os', 'OS'],
+          ['dshVersion', 'DSH'],
+          ['pluginVersion', 'dsh-settings-sync'],
+          ['nodeVersion', 'Node'],
+          ['gitVersion', 'git'],
+          ['launcher', 'Launcher'],
+          ['remoteConfigured', 'Remote configured'],
+          ['autoPush', 'Automatic upload'],
+          ['autoPull', 'Check on startup'],
+          ['uploadIntervalValue', 'Upload interval value'],
+          ['uploadIntervalUnit', 'Upload interval unit'],
+          ['dataPathCount', 'Plugin data paths'],
+          ['hasSnapshot', 'Has snapshot'],
+          ['synced', 'Synced'],
+          ['lastRunAction', 'Last run action'],
+          ['lastRunOk', 'Last run ok'],
+        ])
+
+        /**
+         * The read-only Markdown list the environment section starts from. Keys the
+         * host never returned, or returns as \`undefined\`, render as \`unknown\` rather
+         * than being silently dropped, so a missing field is visible instead of
+         * looking like a deliberately empty one.
+         *
+         * @param {Record<string, unknown> | null | undefined} diagnostics
+         * @returns {string}
+         */
+        function composeEnvironment(diagnostics) {
+          const fields = diagnostics ?? {}
+          return DIAGNOSTIC_LABELS.map(([key, label]) => {
+            const value = fields[key]
+            const text = value === undefined || value === null || value === '' ? 'unknown' : String(value)
+            return `- ${label}: ${text}`
+          }).join('\n')
+        }
+
+        /**
+         * Assemble the GitHub issue-creation URL from the drafted report. Longer
+         * fields are shortened, in a fixed order, until the whole URL fits under
+         * {@link ISSUE_URL_MAX}; the environment section is never shortened, since
+         * it is short and the one part the reader is least likely to be able to
+         * retype from memory.
+         *
+         * @param {{ issuesUrl: string, reportType: string, summary: string, steps: string, expected: string, logs: string, environment: string, attachEnvironment: boolean }} input
+         * @returns {{ url: string, truncated: boolean }}
+         */
+        function buildIssueUrl(input) {
+          if (typeof input.issuesUrl !== 'string' || !input.issuesUrl.startsWith('https://github.com/')) {
+            throw new Error('missing-repository')
+          }
+          const draft = {
+            summary: input.summary ?? '',
+            steps: input.steps ?? '',
+            expected: input.expected ?? '',
+            logs: input.logs ?? '',
+          }
+          let truncated = false
+          const shrinkOrder = ['logs', 'steps', 'expected', 'summary']
+          const titlePrefix = '[Bug]: '
+          const build = () => {
+            const params = new URLSearchParams()
+            params.set('template', 'bug_report.yml')
+            params.set('title', titlePrefix + (draft.summary.split('\n')[0] || '').slice(0, 80))
+            params.set('report-type', input.reportType ?? 'Bug')
+            params.set('summary', draft.summary)
+            if (draft.steps) params.set('steps', draft.steps)
+            if (draft.expected) params.set('expected', draft.expected)
+            if (draft.logs) params.set('logs', draft.logs)
+            if (input.attachEnvironment !== false && input.environment) params.set('environment', input.environment)
+            return `${input.issuesUrl}?${params.toString()}`
+          }
+          let url = build()
+          let round = 0
+          while (url.length > ISSUE_URL_MAX && round < shrinkOrder.length * 4) {
+            const key = shrinkOrder[round % shrinkOrder.length]
+            const current = draft[key]
+            if (current.length > 200) {
+              draft[key] = current.slice(0, Math.max(200, Math.floor(current.length * 0.7))) + '\n…(truncated)'
+              truncated = true
+            } else if (current.length > 0) {
+              draft[key] = ''
+              truncated = true
+            }
+            url = build()
+            round += 1
+          }
+          return { url, truncated }
+        }
         async function post(method, params) {
           const response = await fetch(API, {
             method: 'POST',
@@ -756,6 +950,14 @@ window.__ModuleLoader__.load({
           const [restoreCandidate, setRestoreCandidate] = React.useState(null)
           const [restoreAck, setRestoreAck] = React.useState(false)
           const [diffOpen, setDiffOpen] = React.useState(null)
+          const [feedback, setFeedback] = React.useState(null)
+          const [feedbackDiagnostics, setFeedbackDiagnostics] = React.useState(null)
+          const [feedbackError, setFeedbackError] = React.useState(null)
+          const [feedbackBusy, setFeedbackBusy] = React.useState(false)
+          const [feedbackNotice, setFeedbackNotice] = React.useState(null)
+          const [feedbackFindings, setFeedbackFindings] = React.useState(null)
+          const [envEditable, setEnvEditable] = React.useState(false)
+          const [envDirty, setEnvDirty] = React.useState(false)
 
           const load = React.useCallback(async () => {
             try {
@@ -1164,6 +1366,129 @@ window.__ModuleLoader__.load({
               setError(failure.message)
             }
           }
+
+          /** Open the feedback dialog with a blank draft and start loading diagnostics. */
+          const openFeedback = () => {
+            setFeedback({ reportType: 'Bug', summary: '', steps: '', expected: '', logs: '', environment: '', attachEnvironment: true, confirmed: false })
+            setFeedbackError(null)
+            setFeedbackNotice(null)
+            setFeedbackFindings(null)
+            setEnvEditable(false)
+            setEnvDirty(false)
+            setFeedbackDiagnostics({ loading: true })
+            void (async () => {
+              try {
+                const result = await post('diagnostics', {})
+                const environment = composeEnvironment(result.fields)
+                setFeedbackDiagnostics({ loading: false, issuesUrl: result.issuesUrl, fields: result.fields, environment })
+                setFeedback((current) => (current ? { ...current, environment } : current))
+              } catch (failure) {
+                setFeedbackDiagnostics({ loading: false, issuesUrl: undefined, fields: undefined, environment: composeEnvironment(undefined), error: failure.message })
+                setFeedback((current) => (current ? { ...current, environment: composeEnvironment(undefined) } : current))
+              }
+            })()
+          }
+
+          const closeFeedback = () => {
+            setFeedback(null)
+            setFeedbackDiagnostics(null)
+          }
+
+          const updateFeedback = (patch) => setFeedback((current) => (current ? { ...current, ...patch } : current))
+
+          const restoreEnvironment = () => {
+            updateFeedback({ environment: feedbackDiagnostics?.environment ?? '' })
+            setEnvDirty(false)
+          }
+
+          /** Copy the full report to the clipboard, falling back to a selectable field when the API is unavailable. */
+          const copyReportText = async (text) => {
+            try {
+              if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text)
+                return true
+              }
+            } catch {
+              // Falls through to the manual-selection path below.
+            }
+            return false
+          }
+
+          const reportText = (draft) => [
+            `# ${reportTypeLabel(draft.reportType)}`,
+            '',
+            draft.summary,
+            draft.steps ? `\n## ${t('Steps to reproduce')}\n${draft.steps}` : '',
+            draft.expected ? `\n## ${t('Expected behavior')}\n${draft.expected}` : '',
+            draft.logs ? `\n## ${t('Relevant log output')}\n${draft.logs}` : '',
+            draft.attachEnvironment && draft.environment ? `\n## ${t('Automatically collected environment information')}\n${draft.environment}` : '',
+          ].filter((part) => part !== '').join('\n')
+
+          const copyFeedback = () => {
+            if (!feedback) return
+            void (async () => {
+              const ok = await copyReportText(reportText(feedback))
+              setFeedbackNotice(ok ? { tone: 'ok', message: t('Copied.') } : null)
+            })()
+          }
+
+          const submitFeedback = () => {
+            if (!feedback) return
+            if (feedback.summary.trim() === '') {
+              setFeedbackError(t('Please describe what happened.'))
+              return
+            }
+            if (feedback.confirmed !== true) {
+              setFeedbackError(t('Please confirm the report has no credentials before submitting.'))
+              return
+            }
+            const issuesUrl = feedbackDiagnostics?.issuesUrl
+            if (!issuesUrl) {
+              setFeedbackError(t('Could not determine this plugin\'s repository, so a report cannot be opened.'))
+              return
+            }
+            setFeedbackBusy(true)
+            setFeedbackError(null)
+            setFeedbackFindings(null)
+            void (async () => {
+              try {
+                const text = reportText(feedback)
+                const scan = await post('scanReport', { text })
+                if ((scan.findings ?? []).length > 0) {
+                  setFeedbackFindings(scan.findings)
+                  setFeedbackError(format(t('This report contains what looks like a credential and was not sent: {files}'), {
+                    files: scan.findings.map((finding) => `${finding.path}:${finding.line} (${finding.kind})`).join(', '),
+                  }))
+                  return
+                }
+                const { url, truncated } = buildIssueUrl({
+                  issuesUrl,
+                  reportType: feedback.reportType,
+                  summary: feedback.summary,
+                  steps: feedback.steps,
+                  expected: feedback.expected,
+                  logs: feedback.logs,
+                  environment: feedback.environment,
+                  attachEnvironment: feedback.attachEnvironment,
+                })
+                if (truncated) await copyReportText(text)
+                const win = window.open(url, '_blank', 'noopener,noreferrer')
+                if (!win) {
+                  setFeedbackNotice({ tone: 'warn', message: t('The browser blocked the new tab. Use this link instead:'), url })
+                  return
+                }
+                if (truncated) {
+                  setFeedbackNotice({ tone: 'warn', message: t('The report is long; it was shortened before opening GitHub, and the full text was copied to your clipboard so you can paste it there.') })
+                } else {
+                  closeFeedback()
+                }
+              } catch (failure) {
+                setFeedbackError(failure.message)
+              } finally {
+                setFeedbackBusy(false)
+              }
+            })()
+          }
           const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, uploadIntervalValue: 1, uploadIntervalUnit: 'hour', dataPaths: [] }
           const configured = String(config.repoUrl ?? '').trim().length > 0
           const head = headLabel(status?.head)
@@ -1201,7 +1526,16 @@ window.__ModuleLoader__.load({
             h(
               'section',
               { className: 'dsh-sync__card' },
-              h('h3', { className: 'dsh-sync__title' }, t('Settings sync')),
+              h(
+                'div',
+                { className: 'dsh-sync__row dsh-sync__row--between' },
+                h('h3', { className: 'dsh-sync__title' }, t('Settings sync')),
+                h(
+                  'button',
+                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: openFeedback },
+                  t('Report a problem'),
+                ),
+              ),
               h('p', { className: 'dsh-sync__hint' }, t('Back up and restore this profile through a git repository.')),
               h('p', { className: 'dsh-sync__hint' }, t('This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.')),
             ),
@@ -2036,6 +2370,200 @@ window.__ModuleLoader__.load({
                           onClick: () => setRestoreCandidate(null),
                         },
                         t('Close'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+            feedback
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog dsh-sync__dialog--wide' },
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row dsh-sync__row--between' },
+                      h('strong', null, t('Report a problem…')),
+                      h('button', { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: closeFeedback }, t('Close')),
+                    ),
+                    h('p', { className: 'dsh-sync__hint' }, t('Open an issue for this plugin on GitHub, with a few technical details filled in for you.')),
+                    h(
+                      'label',
+                      { className: 'dsh-sync__field' },
+                      h('span', { className: 'dsh-sync__label' }, t('Report type')),
+                      h(
+                        'select',
+                        {
+                          className: 'dsh-sync__select',
+                          value: feedback.reportType,
+                          onChange: (event) => {
+                            const reportType = event.target.value
+                            // Steps/expected/logs only apply to a bug report; switching away
+                            // from Bug clears them so a later switch back starts empty rather
+                            // than silently resurrecting text the reader can no longer see.
+                            updateFeedback(isBugReport(reportType) ? { reportType } : { reportType, steps: '', expected: '', logs: '' })
+                          },
+                        },
+                        REPORT_TYPES.map((value) => h('option', { key: value, value }, reportTypeLabel(value))),
+                      ),
+                    ),
+                    h(
+                      'label',
+                      { className: 'dsh-sync__field' },
+                      h('span', { className: 'dsh-sync__label' }, summaryLabel(feedback.reportType)),
+                      h('textarea', {
+                        className: 'dsh-sync__textarea',
+                        rows: 4,
+                        placeholder: summaryPlaceholder(feedback.reportType),
+                        value: feedback.summary,
+                        onChange: (event) => updateFeedback({ summary: event.target.value }),
+                      }),
+                    ),
+                    isBugReport(feedback.reportType)
+                      ? h(
+                          'label',
+                          { className: 'dsh-sync__field' },
+                          h('span', { className: 'dsh-sync__label' }, t('Steps to reproduce')),
+                          h('textarea', {
+                            className: 'dsh-sync__textarea',
+                            rows: 3,
+                            value: feedback.steps,
+                            onChange: (event) => updateFeedback({ steps: event.target.value }),
+                          }),
+                        )
+                      : null,
+                    isBugReport(feedback.reportType)
+                      ? h(
+                          'label',
+                          { className: 'dsh-sync__field' },
+                          h('span', { className: 'dsh-sync__label' }, t('Expected behavior')),
+                          h('textarea', {
+                            className: 'dsh-sync__textarea',
+                            rows: 2,
+                            value: feedback.expected,
+                            onChange: (event) => updateFeedback({ expected: event.target.value }),
+                          }),
+                        )
+                      : null,
+                    isBugReport(feedback.reportType)
+                      ? h(
+                          'label',
+                          { className: 'dsh-sync__field' },
+                          h('span', { className: 'dsh-sync__label' }, t('Relevant log output')),
+                          h('textarea', {
+                            className: 'dsh-sync__textarea',
+                            rows: 3,
+                            value: feedback.logs,
+                            onChange: (event) => updateFeedback({ logs: event.target.value }),
+                          }),
+                        )
+                      : null,
+                    h(
+                      'details',
+                      { className: 'dsh-sync__details' },
+                      h('summary', null, t('Automatically collected environment information')),
+                      h('p', { className: 'dsh-sync__hint' }, t('Collected automatically from this device; you can review it and edit it before sending.')),
+                      feedbackDiagnostics?.error
+                        ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('Could not collect environment information.'))
+                        : null,
+                      h('textarea', {
+                        className: 'dsh-sync__textarea',
+                        rows: 6,
+                        readOnly: !envEditable,
+                        'aria-readonly': !envEditable,
+                        value: feedback.environment,
+                        onChange: (event) => {
+                          updateFeedback({ environment: event.target.value })
+                          setEnvDirty(true)
+                        },
+                      }),
+                      h(
+                        'div',
+                        { className: 'dsh-sync__row' },
+                        h(
+                          'button',
+                          {
+                            className: 'dsh-sync__button dsh-sync__button--secondary',
+                            type: 'button',
+                            onClick: () => setEnvEditable((value) => !value),
+                          },
+                          envEditable ? t('Lock') : t('Edit'),
+                        ),
+                        h(
+                          'button',
+                          {
+                            className: 'dsh-sync__button dsh-sync__button--secondary',
+                            type: 'button',
+                            disabled: !envDirty,
+                            onClick: restoreEnvironment,
+                          },
+                          t('Restore collected values'),
+                        ),
+                        h(
+                          'label',
+                          { className: 'dsh-sync__switch' },
+                          h('input', {
+                            type: 'checkbox',
+                            checked: feedback.attachEnvironment,
+                            onChange: (event) => updateFeedback({ attachEnvironment: event.target.checked }),
+                          }),
+                          t('Include environment information'),
+                        ),
+                      ),
+                      !feedback.attachEnvironment
+                        ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('The environment section on GitHub will be left blank.'))
+                        : null,
+                    ),
+                    h(
+                      'label',
+                      { className: 'dsh-sync__switch' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: feedback.confirmed === true,
+                        onChange: (event) => updateFeedback({ confirmed: event.target.checked }),
+                      }),
+                      t('I checked this report for credentials or other private information before submitting.'),
+                    ),
+                    feedbackError ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, feedbackError) : null,
+                    feedbackFindings?.length
+                      ? h(
+                          'pre',
+                          { className: 'dsh-sync__hint dsh-sync__error' },
+                          feedbackFindings.map((finding) => `${finding.path}:${finding.line} ${finding.kind} ${finding.preview}`).join('\n'),
+                        )
+                      : null,
+                    feedbackNotice
+                      ? h(
+                          'p',
+                          { className: `dsh-sync__hint dsh-sync__${feedbackNotice.tone === 'ok' ? 'ok' : 'warn'}` },
+                          feedbackNotice.message,
+                          feedbackNotice.url ? h('div', null, h('a', { href: feedbackNotice.url, target: '_blank', rel: 'noopener noreferrer' }, feedbackNotice.url)) : null,
+                        )
+                      : null,
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--primary',
+                          type: 'button',
+                          disabled: feedbackBusy,
+                          onClick: submitFeedback,
+                        },
+                        t('Open on GitHub'),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: copyFeedback },
+                        t('Copy report'),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: closeFeedback },
+                        t('Cancel'),
                       ),
                     ),
                   ),

@@ -50,6 +50,6 @@ export default [
   {
     // client.js is loaded by the Web ModuleLoader in the browser.
     files: ['client.js'],
-    languageOptions: { globals: { window: 'readonly' } },
+    languageOptions: { globals: { window: 'readonly', navigator: 'readonly' } },
   },
 ]

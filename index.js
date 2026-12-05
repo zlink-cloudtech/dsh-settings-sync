@@ -17,6 +17,8 @@ import path from 'node:path'
 
 import { autoUploadIntervalMs, createEngine, SYNCED_FILES } from './lib/engine.js'
 import { dataAbsPath, describePath, listDirectory, normalizeDataPath, warningsFor } from './lib/data.js'
+import { git } from './lib/git.js'
+import { scanSecrets } from './lib/secrets.js'
 
 export const name = 'settings-sync'
 
@@ -25,6 +27,9 @@ const API_PATH = '/settings-sync/api'
 
 /** Largest request body accepted by the route. */
 const MAX_BODY_BYTES = 64 * 1024
+
+/** This bundle's own `package.json`, resolved once relative to this module. */
+const OWN_MANIFEST_PATH = new URL('./package.json', import.meta.url)
 
 /**
  * @param {import('@deepseek-ai/cordis').Context} ctx
@@ -92,7 +97,7 @@ export function apply(ctx, rowConfig = {}) {
   }
 
   /**
-   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'versionDiff' | 'restoreVersion' | 'browse' | 'describeDataPath'} action
+   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'versionDiff' | 'restoreVersion' | 'browse' | 'describeDataPath' | 'diagnostics' | 'scanReport'} action
    * @param {Record<string, any>} params
    */
   async function dispatch(action, params) {
@@ -100,6 +105,13 @@ export function apply(ctx, rowConfig = {}) {
       case 'status': {
         const status = await engine.status()
         return { ...status, busy: running !== null }
+      }
+      case 'diagnostics': {
+        return { ok: true, ...(await collectDiagnostics(ctx, profile, engine)) }
+      }
+      case 'scanReport': {
+        const findings = scanSecrets('report', String(params.text ?? ''))
+        return { ok: true, findings }
       }
       case 'saveConfig': {
         const config = await engine.saveConfig({
@@ -468,22 +480,89 @@ function resolveDshVersion(ctx) {
 }
 
 /**
- * Read the name and version from one package manifest.
+ * Read the name, version and `bugs` URL from one package manifest.
  *
  * @param {string} filename
- * @returns {{ name?: string, version?: string } | undefined}
+ * @returns {{ name?: string, version?: string, bugs?: string } | undefined}
  */
 function readPackageManifest(filename) {
   try {
     const manifest = JSON.parse(readFileSync(filename, 'utf8'))
+    const bugs = typeof manifest?.bugs === 'string' ? manifest.bugs : manifest?.bugs?.url
     return {
       ...(typeof manifest?.name === 'string' ? { name: manifest.name } : {}),
       ...(typeof manifest?.version === 'string' && manifest.version.trim() !== ''
         ? { version: manifest.version.trim() }
         : {}),
+      ...(typeof bugs === 'string' && bugs.trim() !== '' ? { bugs: bugs.trim() } : {}),
     }
   } catch {
     return undefined
+  }
+}
+
+/**
+ * The environment facts the Settings page offers to prefill into a GitHub
+ * issue report, plus the issue-creation URL derived from this bundle's own
+ * manifest.
+ *
+ * Deliberately excludes anything that identifies this device or this user:
+ * no repository URL (which may carry a token), no absolute path, no
+ * hostname, no `device` label. Everything here is safe to paste into a
+ * public issue.
+ *
+ * @param {any} ctx
+ * @param {{ home: string, dir: string, name: string }} profile
+ * @param {ReturnType<typeof createEngine>} engine
+ * @returns {Promise<{ issuesUrl?: string, fields: Record<string, string | number | boolean | undefined> }>}
+ */
+async function collectDiagnostics(ctx, profile, engine) {
+  const own = readPackageManifest(OWN_MANIFEST_PATH)
+  const issuesUrl = own?.bugs?.startsWith('https://github.com/')
+    ? own.bugs.replace(/\/issues\/?$/, '/issues/new')
+    : undefined
+
+  const gitResult = await git(profile.dir, ['--version'], { allowFail: true }).catch(() => undefined)
+  const gitVersion = gitResult?.code === 0 ? gitResult.stdout.trim() : undefined
+
+  const anchor = ctx?.profileContext?.installAnchor
+  const anchorManifest = typeof anchor === 'string' && anchor.length > 0 ? readPackageManifest(anchor) : undefined
+  const launcher = anchorManifest?.name === '@deepseek-ai/dsh'
+    ? 'cli'
+    : anchorManifest?.name === '@deepseek-ai/dsh-app-boot'
+      ? 'app'
+      : 'unknown'
+
+  let status
+  try {
+    status = await engine.status()
+  } catch {
+    status = undefined
+  }
+
+  return {
+    issuesUrl,
+    fields: {
+      os: `${process.platform} ${os.release()} (${process.arch})`,
+      dshVersion: resolveDshVersion(ctx) ?? 'unknown',
+      pluginVersion: own?.version ?? 'unknown',
+      nodeVersion: process.version,
+      gitVersion: gitVersion ?? 'unknown',
+      launcher,
+      profileName: profile.name,
+      remoteConfigured: Boolean(status?.config?.repoUrl),
+      branch: status?.config?.branch ?? 'main',
+      autoPush: status?.config?.autoPush === true,
+      autoPull: status?.config?.autoPull !== false,
+      uploadIntervalValue: status?.config?.uploadIntervalValue,
+      uploadIntervalUnit: status?.config?.uploadIntervalUnit,
+      dataPathCount: Array.isArray(status?.config?.dataPaths) ? status.config.dataPaths.length : 0,
+      hasSnapshot: status?.hasSnapshot === true,
+      synced: status?.synced === true,
+      lastRunAction: status?.lastRun?.action,
+      lastRunOk: status?.lastRun?.ok,
+      lastRunAt: status?.lastRun?.at,
+    },
   }
 }
 
