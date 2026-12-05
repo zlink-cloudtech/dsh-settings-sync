@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 已实现（分支 `docs/notes-archive-convention`，未提 PR） |
+| 状态 | 已实现（PR #13，分支 `docs/notes-archive-convention`） |
 | 日期 | 2026-12-05 |
 | 需求 | 无独立 PRD：只引入开发过程的归档约定与文档门禁，插件运行时行为不变 |
 | 范围 | `AGENTS.md` 新增 §Notes；`scripts/docs-check.js` 校验归档形状与互链；`test/unit` 配套用例；本仓库第一份笔记 |
