@@ -17,6 +17,26 @@ import { fileURLToPath } from 'node:url'
 
 const MANUALS = ['README.md', 'README-zh.md']
 const DOCUMENTS = [...MANUALS, 'AGENTS.md', 'test/AGENTS.md']
+const NOTES_ROOT = '.agents/notes'
+// Note type directories borrow the branch types of the global AGENTS.md table.
+const NOTE_TYPES = new Set([
+  'feat',
+  'fixbug',
+  'hotfix',
+  'docs',
+  'refactor',
+  'perf',
+  'test',
+  'build',
+  'ci',
+  'chore',
+  'style',
+  'revert',
+])
+const NOTE_ROWS = ['状态', '日期', '需求', '范围', '不做']
+const NOTE_DATE = /^\d{4}-\d{2}-\d{2}$/u
+const NOTE_NAME = /^(\d{4}-\d{2}-\d{2})-(prd|plan)-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/u
+const NOTE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+){1,4}$/u
 const HEADING = /^(#{1,6})\s+(.*\S)\s*$/u
 const FENCE = /^\s*(`{3,}|~{3,})/u
 const LINK = /(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu
@@ -172,11 +192,13 @@ function decode(value) {
 
 /**
  * Check every relative link and same-document anchor.
+ * Defaults to the repository documents plus every note in the archive.
  * @param {{ root: string, documents?: string[] }} options
  * @returns {Promise<{ file: string, line: number, message: string }[]>}
  */
-export async function checkLinks({ root, documents = DOCUMENTS }) {
+export async function checkLinks({ root, documents }) {
   const errors = []
+  const sources = documents ?? [...DOCUMENTS, ...(await listNotes({ root }))]
   const cache = new Map()
   /** @param {string} file */
   const anchorsFor = async (file) => {
@@ -187,7 +209,7 @@ export async function checkLinks({ root, documents = DOCUMENTS }) {
     cache.set(file, anchors)
     return anchors
   }
-  for (const document of documents) {
+  for (const document of sources) {
     const file = path.resolve(root, document)
     let markdown
     try {
@@ -282,12 +304,14 @@ export async function checkManuals({ root }) {
  * from the package: a renamed or deleted screenshot leaves a broken preview
  * that no link check would catch.
  *
+ * Defaults to the repository documents plus every note in the archive.
  * @param {{ root: string, documents?: string[] }} options
  * @returns {Promise<{ file: string, line: number, message: string }[]>}
  */
-export async function checkImages({ root, documents = DOCUMENTS }) {
+export async function checkImages({ root, documents }) {
   const errors = []
-  for (const document of documents) {
+  const sources = documents ?? [...DOCUMENTS, ...(await listNotes({ root }))]
+  for (const document of sources) {
     const file = path.resolve(root, document)
     let markdown
     try {
@@ -366,6 +390,156 @@ export async function checkLocales({ root }) {
 }
 
 /**
+ * Whether a directory name is a real calendar date in `YYYY-MM-DD` form.
+ * @param {string} value
+ * @returns {boolean}
+ */
+function isNoteDate(value) {
+  if (!NOTE_DATE.test(value)) return false
+  const time = Date.parse(`${value}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value)
+}
+
+/**
+ * Every note in the archive, as a repository-relative path.
+ *
+ * Dotfiles are skipped: `.DS_Store` and editor leftovers are not notes.
+ * A missing archive is not an error, so a fresh clone checks clean.
+ *
+ * @param {{ root: string }} options
+ * @returns {Promise<string[]>}
+ */
+export async function listNotes({ root }) {
+  const notes = []
+  /** @param {string} directory */
+  const walk = async (directory) => {
+    let entries
+    try {
+      entries = await readdir(path.resolve(root, directory), { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+      if (entry.name.startsWith('.')) continue
+      const child = `${directory}/${entry.name}`
+      if (entry.isDirectory()) await walk(child)
+      else notes.push(child)
+    }
+  }
+  await walk(NOTES_ROOT)
+  return notes
+}
+
+/**
+ * The cell of one labelled row in a note's header table.
+ * @param {string} markdown
+ * @param {string} label
+ * @returns {string | null}
+ */
+function tableCell(markdown, label) {
+  const pattern = new RegExp(`^\\|\\s*${label}\\s*\\|(.*)\\|\\s*$`, 'u')
+  for (const line of linesOf(markdown)) {
+    if (line.code) continue
+    const match = pattern.exec(line.text)
+    if (match !== null) return match[1]
+  }
+  return null
+}
+
+/**
+ * Whether a document links a sibling file of its own directory.
+ * @param {string} markdown
+ * @param {string} name
+ * @returns {boolean}
+ */
+function linksSibling(markdown, name) {
+  const wanted = `./${name}`
+  return linksOf(markdown).some((link) => {
+    const target = link.target.startsWith('<') ? link.target.slice(1, -1) : link.target
+    return target.split('#')[0] === wanted
+  })
+}
+
+/**
+ * Check the shape of the requirement archive and the links inside it.
+ *
+ * A note is a development record, so the checker only guards what a reviewer
+ * keeps re-deriving by hand: where the file lives, what it is called, the
+ * header table, and that a PRD and its plan point at each other.
+ *
+ * @param {{ root: string }} options
+ * @returns {Promise<{ file: string, line: number, message: string }[]>}
+ */
+export async function checkNotes({ root }) {
+  const errors = []
+  const notes = []
+  for (const file of await listNotes({ root })) {
+    const parts = file.split('/')
+    if (parts.length !== 5) {
+      errors.push({ file, line: 0, message: `a note lives at ${NOTES_ROOT}/<type>/<YYYY-MM-DD>/<file>` })
+      continue
+    }
+    const [, , type, directory, name] = parts
+    if (!NOTE_TYPES.has(type)) {
+      errors.push({ file, line: 0, message: `${type} is not a note type (see the branch types in AGENTS.md)` })
+    }
+    if (!isNoteDate(directory)) {
+      errors.push({ file, line: 0, message: `${directory} is not a real YYYY-MM-DD start date` })
+    }
+    const match = NOTE_NAME.exec(name)
+    if (match === null) {
+      errors.push({ file, line: 0, message: 'a note is named <YYYY-MM-DD>-<prd|plan>-<slug>.md' })
+      continue
+    }
+    const [, date, kind, slug] = match
+    if (date !== directory) {
+      errors.push({ file, line: 0, message: `the date in the file name is ${date}, but its directory is ${directory}` })
+    }
+    if (!NOTE_SLUG.test(slug)) {
+      errors.push({ file, line: 0, message: `the slug ${slug} is not 2-5 lowercase words joined by dashes` })
+    }
+    const markdown = await readFile(path.resolve(root, file), 'utf8')
+    if (!headingsOf(markdown).some((heading) => heading.level === 1)) {
+      errors.push({ file, line: 0, message: 'a note opens with a level-1 heading' })
+    }
+    for (const label of NOTE_ROWS) {
+      if (tableCell(markdown, label) === null) {
+        errors.push({ file, line: 0, message: `the header table carries a ${label} row` })
+      }
+    }
+    notes.push({ file, type, directory, kind, slug, markdown })
+  }
+  /** @type {Map<string, { prd?: object, plan?: object }>} */
+  const pairs = new Map()
+  for (const note of notes) {
+    const key = `${note.type}/${note.directory}/${note.slug}`
+    const pair = pairs.get(key) ?? {}
+    pair[note.kind] = note
+    pairs.set(key, pair)
+  }
+  for (const pair of pairs.values()) {
+    if (pair.prd !== undefined && pair.plan !== undefined) {
+      const prdName = pair.prd.file.split('/').at(-1)
+      const planName = pair.plan.file.split('/').at(-1)
+      if (!linksSibling(pair.prd.markdown, planName)) {
+        errors.push({ file: pair.prd.file, line: 0, message: `a PRD links its plan ./${planName}` })
+      }
+      if (!linksSibling(pair.plan.markdown, prdName)) {
+        errors.push({ file: pair.plan.file, line: 0, message: `a plan links its PRD ./${prdName}` })
+      }
+      continue
+    }
+    if (pair.plan !== undefined) {
+      const row = tableCell(pair.plan.markdown, '需求')
+      if (row === null || !row.includes('无独立 PRD')) {
+        errors.push({ file: pair.plan.file, line: 0, message: 'a plan without a PRD says so in its 需求 row' })
+      }
+    }
+  }
+  return errors
+}
+
+/**
  * Run every documentation check for one package root.
  * @param {{ root: string }} options
  * @returns {Promise<{ errors: { file: string, line: number, message: string }[] }>}
@@ -374,6 +548,7 @@ export async function run({ root }) {
   const errors = [
     ...(await checkManuals({ root })),
     ...(await checkLocales({ root })),
+    ...(await checkNotes({ root })),
     ...(await checkLinks({ root })),
     ...(await checkImages({ root })),
   ]
@@ -385,7 +560,7 @@ if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === here) {
   const root = process.argv[2] === undefined ? path.resolve(path.dirname(here), '..') : path.resolve(process.argv[2])
   const { errors } = await run({ root })
   if (errors.length === 0) {
-    console.log('docs:check: links, images, anchors, bilingual structure and meta.detail agree')
+    console.log('docs:check: links, images, anchors, bilingual structure, meta.detail and notes agree')
   } else {
     for (const error of errors) console.error(`${error.file}${error.line === 0 ? '' : `:${error.line}`}: ${error.message}`)
     process.exitCode = 1

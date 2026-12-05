@@ -10,6 +10,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `README-zh.md` | 中文使用者 | `README.md` 的中文镜像（也是 zh 详情页） | 是 |
 | `AGENTS.md` | agent / 维护者 | 本文件：开发入口 | 否 |
 | `test/AGENTS.md` | 测试编写者 | 测试细则唯一事实源 | 否 |
+| `.agents/notes/` | agent / 维护者 | 需求与设计记录：一个需求一份 PRD/plan，规则见 §Notes | 否 |
 | `locale/*.json` | 插件列表 | `title`、1 句 `description`、`meta.detail` 路径 | 是 |
 
 `README.md` 是行为的规范来源，`README-zh.md` 必须与它结构一致（标题层级、代码块、表格结构一一对应），不引入新事实。`locale/en.json` 的 `meta.detail` 指向 `README.md`，`locale/zh.json` 指向 `README-zh.md`；DSH 按语言链选详情页文档，声明的文件缺失会直接报错。
@@ -33,10 +34,11 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `AGENTS.md` | 本文件：开发入口（不进包） |
 | `test/` | 全部测试；编写测试前必须读 `test/AGENTS.md`（不进包） |
 | `scripts/version-check.js` | `pnpm version:check <version>`：release 前校验 tag 与版本一致（不进包） |
-| `scripts/docs-check.js` | `pnpm docs:check`：链接、图片、锚点、双语结构与 `meta.detail` 校验（不进包） |
+| `scripts/docs-check.js` | `pnpm docs:check`：链接、图片、锚点、双语结构、`meta.detail` 与 `.agents/notes/` 归档校验（不进包） |
 | `eslint.config.js` | ESLint 扁平配置；只声明代码真正用到的 Node / 浏览器全局（不进包） |
 | `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → 文档校验 → tests）与 `release.yml`（发布门禁见 §发布） |
 | `.github/ISSUE_TEMPLATE/` | 设置页「反馈问题」预填的 GitHub issue 表单（`bug_report.yml`）与 `config.yml`；字段 `id` 必须与 `client.js` 预填逻辑一致（不进 npm 包，随仓库发布到 GitHub） |
+| `.agents/notes/` | 需求与设计记录：`<type>/<YYYY-MM-DD>/<日期>-<prd\|plan>-<slug>.md`；不进 npm 包，规则见 §Notes |
 | `locale/` | bundle 元数据文案与详情页路径 |
 | `pnpm-lock.yaml` | 锁定 pnpm 版本与 lint 的 devDependencies（没有运行时依赖）；不是被同步的 profile lockfile |
 | `package.json` | 包清单：`files` 白名单、scripts、`dsh.bundle` / `dsh.client` |
@@ -51,7 +53,8 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 - 任何命令或测试不得写入用户真实的 `$HOME/.dsh` 或 profile；需要 profile 时使用临时 `DSH_HOME`。
 - 不要执行会准备用户 profile 的 `dsh` 子命令。`dsh --version` 安全；`dsh web --help`、`dsh --dump-config` 之类必须在显式 `DSH_HOME` 下运行。端测一律通过 `test/support/dsh.js` 启动。
 - 不为了测试方便新增产品导出或放宽封装；确需改接口时先说明理由并同批记录到 `test/AGENTS.md`。
-- 发布的 tarball 只含 `files` 白名单：两份 README、`docs/screenshots/`、`locale/*.json`、运行文件、patch 与 icon；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md` 不得进入。
+- 发布的 tarball 只含 `files` 白名单：两份 README、`docs/screenshots/`、`locale/*.json`、运行文件、patch 与 icon；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md`、`.agents/` 不得进入。
+- `.agents/notes/` 全部入库但不进 tarball：它是开发过程的记录，不是运行文件。笔记不写凭据、token、远端地址或 profile 原文，只写路径与字段名。
 
 ## 环境与命令
 
@@ -76,12 +79,13 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 
 ## 开发流程
 
-1. 行为、拒绝语义、合并规则或用户可见流程变化：先改 `README.md`，同批改 `README-zh.md`；`meta` 变化同批改 `locale/*.json`；设置页控件、标签或布局变化同批重拍命中的 `docs/screenshots/` 截图（§引用规范）。
-2. 命令、分层、fixture、用例或覆盖率基线变化：同批改 `test/AGENTS.md` 与 `package.json`。
-3. 目录与模块职责变化：同批改 §仓库结构。
-4. 发布流程变化：同批改 §发布 与 `.github/workflows/`。
-5. 提交前跑 `pnpm check`；涉及 Host 行为时再跑 `pnpm test:e2e`。纯文档改动同样要跑：`pnpm docs:check` 抓断链、错锚点与双语结构漂移。
-6. 分支命名与提交信息遵循全局 `~/.dsh/AGENTS.md`；一个提交只表达一个逻辑变更。
+1. 先按全局规范建分支 `<type>/<slug>`，再把需求按 §Notes 落成 PRD（实施前或实施中补 plan）；新需求先写笔记，再动代码。
+2. 行为、拒绝语义、合并规则或用户可见流程变化：先改 `README.md`，同批改 `README-zh.md`；`meta` 变化同批改 `locale/*.json`；设置页控件、标签或布局变化同批重拍命中的 `docs/screenshots/` 截图（§引用规范）。
+3. 命令、分层、fixture、用例或覆盖率基线变化：同批改 `test/AGENTS.md` 与 `package.json`。
+4. 目录与模块职责变化：同批改 §仓库结构。
+5. 发布流程变化：同批改 §发布 与 `.github/workflows/`。
+6. 提交前跑 `pnpm check`；涉及 Host 行为时再跑 `pnpm test:e2e`。纯文档改动同样要跑：`pnpm docs:check` 抓断链、错锚点、双语结构漂移与笔记归档。
+7. 交付时回填笔记的状态与验收结论。分支命名与提交信息遵循全局 `~/.dsh/AGENTS.md`；一个提交只表达一个逻辑变更。
 
 ## 文档职责
 
@@ -110,7 +114,60 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | 发布流程与门禁 | §发布 + `.github/workflows/` |
 | 元数据（title/description/detail） | `locale/*.json` + `test/unit/client-contract.test.js` + `test/unit/publish-manifest.test.js` |
 | README 截图 | 两份 README 的图片与说明 + `docs/screenshots/` + `package.json` 的 `files` |
+| 新需求、设计决策、推翻旧决策 | `.agents/notes/<type>/<日期>/` 的 prd/plan（§Notes）+ 交付时回填状态 |
 | 新增、删除或改名文档 | 本节矩阵与引用规则 + 全部引用 + `pnpm docs:check` |
+
+## Notes
+
+`.agents/notes/` 记录**代码与 `AGENTS.md` 承载不了的东西**：需求边界、为什么这样做、放弃了什么、怎么验收。它是开发过程的记录，不是第二份规格书；与代码或本文件冲突时，以代码与 `AGENTS.md` 为准。
+
+### 目录与命名
+
+```
+.agents/notes/<type>/<YYYY-MM-DD>/<YYYY-MM-DD>-<kind>-<slug>.md
+```
+
+- `<type>`：与分支类型同名，取全局 `~/.dsh/AGENTS.md` 的类型表（`feat`、`fixbug`、`hotfix`、`docs`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`style`、`revert`）；一个需求只落在一个类型目录下。
+- 目录 `<YYYY-MM-DD>`：该需求的**起始日期**，一个需求一个目录。目录日期必须与文件名前缀一致，便于按时间检索与排序。
+- `<kind>`：`prd`（需求规格）或 `plan`（设计与实施）。同一 slug 的 PRD 与 plan 必须成对、同目录、相互链接。只有 plan 的改动（构建、门禁、流程类，没有独立 PRD）也放同一目录，并在「需求」行写明原因。
+- `<slug>`：与分支描述段完全一致，全小写、`-` 连接、2–5 个词（如 `version-history-filters`）；不要用中文、日期或 `update` / `tmp` 之类无信息量命名。
+- 示例：`.agents/notes/feat/2026-12-05/2026-12-05-prd-version-history-filters.md` 与同目录的 `2026-12-05-plan-version-history-filters.md`。
+
+### 新需求怎么放
+
+1. 先按全局规范建分支 `<type>/<slug>`；笔记的 `<type>` 与 `<slug>` 直接复用分支，不再另起名字。
+2. 开发前写 PRD：`.agents/notes/<type>/<今天>/<今天>-prd-<slug>.md`，目录不存在就创建。
+3. plan 在实施前或实施中补，**放进 PRD 所在的那个日期目录**；即使隔了几天，也不新建日期目录，避免同一需求被拆散。
+4. 交付时把状态、PR 号 / 分支与验收结论回填到两份文档的头部表格，并修正与实现不一致的描述。
+5. 成为长期规则的决策（不变量、同步语义、构建门禁）必须提炼进本文件或 `test/AGENTS.md`；notes 只解释来龙去脉，不作为规则来源。
+
+纯格式化、依赖升级、文案微调、没有设计决策的机械改动不写 notes。
+
+### 文件骨架
+
+两份文档都以头部表格开头：
+
+```md
+| 项 | 内容 |
+| --- | --- |
+| 状态 | 计划（未实施）/ 实施中 / 已实现（PR #N，分支 `<type>/<slug>`） |
+| 日期 | YYYY-MM-DD（本文件最近一次修订） |
+| 需求 | 同目录 PRD 的相对链接；PRD 自身写「见本文件」；无独立 PRD 的 plan 写「无独立 PRD：<原因>」 |
+| 范围 | 本次做什么 |
+| 不做 | 明确排除的项 |
+```
+
+- **PRD**：背景 → 目标与非目标 → 用户场景与需求落点 → 验收标准（AE-1…AE-n）→ 未排期。回答「做什么、为什么、怎么算完成」，不写实现细节。
+- **plan**：决策记录（D-1…D-n，逐条写依据与被否方案）→ 架构与数据流 → 实施步骤 → 风险与回滚 → 验收对照。回答「怎么落、为什么这样落」，与 PRD 的 AE 一一对应。
+- 交叉引用只用同目录相对链接（`[plan](./2026-12-05-plan-<slug>.md)`），不写绝对路径；文档改名或移动时同批修复入站链接。
+- 笔记不写入凭据、私钥、口令、token、远端地址或 profile 原文；引用配置只写路径与字段名。
+
+### 维护
+
+- 状态必须反映现实：合并前把「计划」改成「已实现（PR #N）」并写验收结论；长期停留在「计划」的笔记，下次开工时先更新范围再继续。
+- 一个 slug 一个目录，prd/plan 成对；推翻旧决策时新增「取代」一节并链接后继笔记，不要静默改写历史结论。
+- `.agents/notes/` 全部入库，不写 `INDEX.md`：目录树与文件名就是索引。
+- `pnpm docs:check` 校验形状：路径 `<type>/<日期>/<日期>-<kind>-<slug>.md`、文件名日期等于目录日期、头部表格五行齐全、prd 与 plan 相互链接（只有 plan 时「需求」行写明无 PRD），以及笔记之间的链接与锚点。它不判断内容真假与状态是否回填，那是评审项。
 
 ## 发布
 
@@ -120,7 +177,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 - 版本只由 `pnpm version patch|minor|major` 提升（它同时提交并打 `vX.Y.Z` tag）；不要手改版本号后打 tag，CI 会拒绝。
 - CI 与 release 使用仓库 secret `NPM_TOKEN`（npm automation token，`@zlink-cloudtech` 写权限）；凭据只放 secret 或本机 `~/.npmrc`，不写进仓库。预发布 tag（版本号带 `-`）发到 `next` dist-tag。
 - 手工发布仍可用：只在干净的主分支上执行 `pnpm publish`（`prepublishOnly` 会先跑 `pnpm check`）；不用 `npm publish`。
-- 发布前用 `pnpm pack --dry-run` 检查 `files` 白名单：`README.md`、`README-zh.md`、`docs/screenshots/`、`locale/*.json`、运行文件、patch 与 icon 必须在内；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md`、`node_modules` 不得进入。
+- 发布前用 `pnpm pack --dry-run` 检查 `files` 白名单：`README.md`、`README-zh.md`、`docs/screenshots/`、`locale/*.json`、运行文件、patch 与 icon 必须在内；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md`、`.agents/`、`node_modules` 不得进入。
 - `dsh.bundle.patch` 的 `name`、`client.js` 里 `__ModuleLoader__.load` 的 `id`、`files`/`exports` 都必须与包名对得上（Loader 按包名找 Host 行，Client 模块也按包名查找）；改包名时三处同批改。`test/unit/publish-manifest.test.js` 守着这些契约。
 - 版本一旦发布不可覆盖；同一版本重复发布会失败，重试发布时重跑 workflow（Release 创建是幂等的）。
 - 想生成 provenance 证明时，给 release workflow 加 `id-token: write` 和 `pnpm publish --provenance`；当前未启用。

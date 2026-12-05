@@ -10,7 +10,9 @@ import {
   checkLinks,
   checkLocales,
   checkManuals,
+  checkNotes,
   imagesOf,
+  listNotes,
   run,
   slugify,
 } from '../../scripts/docs-check.js'
@@ -49,6 +51,28 @@ function runCli(args) {
   })
 }
 
+
+/**
+ * A note body carrying the header table every note opens with.
+ * @param {string} requirement the 需求 row
+ * @returns {string}
+ */
+function noteBody(requirement) {
+  return [
+    '# 样例需求 · 2026-12-05',
+    '',
+    '| 项 | 内容 |',
+    '| --- | --- |',
+    '| 状态 | 计划（未实施） |',
+    '| 日期 | 2026-12-05 |',
+    `| 需求 | ${requirement} |`,
+    '| 范围 | 只写笔记 |',
+    '| 不做 | 不改代码 |',
+    '',
+    '正文。',
+    '',
+  ].join('\n')
+}
 test('heading anchors follow the slugs GitHub generates', () => {
   assert.equal(slugify('How sync works'), 'how-sync-works')
   assert.equal(slugify('What it never syncs on its own'), 'what-it-never-syncs-on-its-own')
@@ -129,6 +153,107 @@ test('every locale points at a manual that exists', async (t) => {
   assert.match(errors.map((error) => error.message).join('\n'), /README-missing\.md, named by meta\.detail, does not exist/)
 })
 
+test('a note archive that matches the shape and cross links passes', async (t) => {
+  const root = await makeRoot('notes-ok')
+  t.after(() => cleanupRoot(root))
+  const prd = '2026-12-05-prd-sample-feature.md'
+  const plan = '2026-12-05-plan-sample-feature.md'
+  await write(root, `.agents/notes/feat/2026-12-05/${prd}`, `${noteBody('见本文件')}设计与实施见 [plan](./${plan})。\n`)
+  await write(root, `.agents/notes/feat/2026-12-05/${plan}`, noteBody(`[prd](./${prd})`))
+  assert.deepEqual(await listNotes({ root }), [
+    `.agents/notes/feat/2026-12-05/${plan}`,
+    `.agents/notes/feat/2026-12-05/${prd}`,
+  ])
+  assert.deepEqual(await checkNotes({ root }), [])
+})
+
+test('a note whose file name date differs from its directory is reported', async (t) => {
+  const root = await makeRoot('notes-date')
+  t.after(() => cleanupRoot(root))
+  await write(root, '.agents/notes/feat/2026-12-04/2026-12-05-plan-sample-feature.md', noteBody('无独立 PRD：只写笔记'))
+  const errors = await checkNotes({ root })
+  assert.deepEqual(errors.map((error) => error.message), [
+    'the date in the file name is 2026-12-05, but its directory is 2026-12-04',
+  ])
+})
+
+test('a note outside the branch types or the archive shape is reported', async (t) => {
+  const root = await makeRoot('notes-shape')
+  t.after(() => cleanupRoot(root))
+  await write(root, '.agents/notes/chores/2026-12-05/2026-12-05-plan-sample-feature.md', noteBody('无独立 PRD：只写笔记'))
+  await write(root, '.agents/notes/feat/2026-13-45/2026-13-45-plan-other-feature.md', noteBody('无独立 PRD：只写笔记'))
+  await write(root, '.agents/notes/feat/plan-flat-file.md', noteBody('无独立 PRD：只写笔记'))
+  const messages = (await checkNotes({ root })).map((error) => error.message).join('\n')
+  assert.match(messages, /chores is not a note type/)
+  assert.match(messages, /2026-13-45 is not a real YYYY-MM-DD start date/)
+  assert.match(messages, /a note lives at \.agents\/notes\/<type>\/<YYYY-MM-DD>\/<file>/)
+})
+
+test('a note with a malformed kind or slug is reported', async (t) => {
+  const root = await makeRoot('notes-names')
+  t.after(() => cleanupRoot(root))
+  await write(root, '.agents/notes/feat/2026-12-05/2026-12-05-notes-sample-feature.md', noteBody('无独立 PRD：只写笔记'))
+  await write(root, '.agents/notes/feat/2026-12-05/2026-12-05-plan-one-two-three-four-five-six.md', noteBody('无独立 PRD：只写笔记'))
+  const messages = (await checkNotes({ root })).map((error) => error.message).join('\n')
+  assert.match(messages, /a note is named <YYYY-MM-DD>-<prd\|plan>-<slug>\.md/)
+  assert.match(messages, /the slug one-two-three-four-five-six is not 2-5 lowercase words joined by dashes/)
+})
+
+test('a note missing a header row or a level-1 heading is reported', async (t) => {
+  const root = await makeRoot('notes-header')
+  t.after(() => cleanupRoot(root))
+  const body = noteBody('无独立 PRD：只写笔记').replace('| 范围 | 只写笔记 |\n', '')
+  await write(root, '.agents/notes/feat/2026-12-05/2026-12-05-plan-sample-feature.md', body)
+  const messages = (await checkNotes({ root })).map((error) => error.message)
+  assert.deepEqual(messages, ['the header table carries a 范围 row'])
+
+  await write(root, '.agents/notes/feat/2026-12-05/2026-12-05-plan-sample-feature.md', noteBody('无独立 PRD：只写笔记').replace('# 样例需求 · 2026-12-05\n', ''))
+  assert.deepEqual((await checkNotes({ root })).map((error) => error.message), ['a note opens with a level-1 heading'])
+})
+
+test('a PRD and its plan must link each other', async (t) => {
+  const root = await makeRoot('notes-pairs')
+  t.after(() => cleanupRoot(root))
+  await write(root, '.agents/notes/feat/2026-12-05/2026-12-05-prd-sample-feature.md', noteBody('见本文件'))
+  await write(root, '.agents/notes/feat/2026-12-05/2026-12-05-plan-sample-feature.md', noteBody('见本文件'))
+  const messages = (await checkNotes({ root })).map((error) => error.message).join('\n')
+  assert.match(messages, /a PRD links its plan \.\/2026-12-05-plan-sample-feature\.md/)
+  assert.match(messages, /a plan links its PRD \.\/2026-12-05-prd-sample-feature\.md/)
+})
+
+test('a plan without a PRD says so in its 需求 row', async (t) => {
+  const root = await makeRoot('notes-solo-plan')
+  t.after(() => cleanupRoot(root))
+  await write(root, '.agents/notes/build/2026-12-05/2026-12-05-plan-sample-build.md', noteBody('只改构建脚本'))
+  assert.deepEqual((await checkNotes({ root })).map((error) => error.message), [
+    'a plan without a PRD says so in its 需求 row',
+  ])
+
+  await write(root, '.agents/notes/build/2026-12-05/2026-12-05-plan-sample-build.md', noteBody('无独立 PRD：只改构建脚本，运行时行为不变'))
+  assert.deepEqual(await checkNotes({ root }), [])
+})
+
+test('a repository without a note archive checks clean', async (t) => {
+  const root = await makeRoot('notes-absent')
+  t.after(() => cleanupRoot(root))
+  assert.deepEqual(await listNotes({ root }), [])
+  assert.deepEqual(await checkNotes({ root }), [])
+})
+
+test('a note is checked for links like any other document', async (t) => {
+  const root = await makeRoot('notes-links')
+  t.after(() => cleanupRoot(root))
+  await write(
+    root,
+    '.agents/notes/feat/2026-12-05/2026-12-05-plan-sample-feature.md',
+    `${noteBody('无独立 PRD：只写笔记')}另见 [plan](./2026-12-05-plan-other-feature.md)。\n`,
+  )
+  const errors = await checkLinks({ root })
+  const broken = errors.filter((error) => error.message.includes('2026-12-05-plan-other-feature.md'))
+  assert.deepEqual(broken.map((error) => error.message), [
+    './2026-12-05-plan-other-feature.md names a file that does not exist',
+  ])
+})
 test('the repository documents agree with each other', async () => {
   const { errors } = await run({ root: repo })
   const report = errors.map((error) => `${error.file}:${error.line}: ${error.message}`).join('\n')
