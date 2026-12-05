@@ -162,7 +162,7 @@ The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`
 
 ## Reporting a problem
 
-**Report a problem**, next to the page title, opens a form: a report type (Bug, Feature request, Question), what happened, steps to reproduce, expected behavior, and relevant log output.
+**Report a problem**, next to the page title, opens a form. A report type (Bug, Feature request, Question) decides the rest: a bug report asks for what happened, steps to reproduce, expected behavior, and relevant log output; a feature request or a question asks only for one description field (labeled accordingly) and drops the other three, since they have nothing to fill in for those two types. Switching the type clears whatever that type does not use, so switching back starts clean.
 
 The form also carries an **Automatically collected environment information** section, collapsed by default: this device's OS and architecture, the running DSH version, this plugin's version, the Node version, the `git` version, how the Host was launched, the profile name, and a few non-identifying facts about the sync configuration (whether a remote is configured, the branch name, the automatic-upload and startup-check switches, the upload interval, how many plugin data paths are listed, whether a snapshot exists, and the outcome of the last sync run). It never includes the repository URL, any absolute path, the device's hostname, or the local username. Opening the section shows the collected text; **Edit** unlocks it for changes, and **Restore collected values** discards an edit and brings back what was collected. An **Include environment information** switch leaves the whole section out of the report when turned off.
 

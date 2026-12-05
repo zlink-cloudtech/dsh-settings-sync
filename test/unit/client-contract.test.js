@@ -384,3 +384,14 @@ test('the environment section starts read-only and collapsed, and can be unlocke
   )
   assert.match(client, /disabled: !envDirty/, 'restoring the collected values is only offered after an edit')
 })
+
+test('only a bug report shows steps, expected behavior, and log fields; the description label and placeholder adapt to the type', () => {
+  assert.match(client, /isBugReport\(feedback\.reportType\) *$/m, 'the three bug-only fields are gated behind isBugReport')
+  assert.match(client, /summaryLabel\(feedback\.reportType\)/, 'the description field label adapts to the report type')
+  assert.match(client, /summaryPlaceholder\(feedback\.reportType\)/, 'the description field placeholder adapts to the report type')
+  assert.match(
+    client,
+    /updateFeedback\(isBugReport\(reportType\) \? \{ reportType \} : \{ reportType, steps: '', expected: '', logs: '' \}\)/,
+    'switching away from Bug clears the fields only Bug uses, so a later switch back starts clean',
+  )
+})

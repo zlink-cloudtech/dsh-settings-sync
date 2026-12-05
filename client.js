@@ -215,6 +215,10 @@ window.__ModuleLoader__.load({
       'Feature request': 'Feature request',
       'Question': 'Question',
       'What happened?': 'What happened?',
+      'What would you like?': 'What would you like?',
+      'Your question': 'Your question',
+      'Describe the feature you would like, and why it would help.': 'Describe the feature you would like, and why it would help.',
+      'Ask your question here.': 'Ask your question here.',
       'What did you do, what happened, and what did you expect instead?': 'What did you do, what happened, and what did you expect instead?',
       'Steps to reproduce': 'Steps to reproduce',
       'Expected behavior': 'Expected behavior',
@@ -439,6 +443,10 @@ window.__ModuleLoader__.load({
       'Feature request': '功能建议',
       'Question': '疑问',
       'What happened?': '发生了什么？',
+      'What would you like?': '你希望有什么功能？',
+      'Your question': '你的问题',
+      'Describe the feature you would like, and why it would help.': '描述你希望的功能，以及它能带来什么帮助。',
+      'Ask your question here.': '在这里提出你的问题。',
       'What did you do, what happened, and what did you expect instead?': '你做了什么、发生了什么，以及你期望的结果是什么？',
       'Steps to reproduce': '重现步骤',
       'Expected behavior': '期望的行为',
@@ -784,6 +792,27 @@ window.__ModuleLoader__.load({
           if (value === 'Feature request') return t('Feature request')
           if (value === 'Question') return t('Question')
           return t('Bug')
+        }
+
+        /**
+         * Only a bug report carries steps to reproduce and an expected-behavior
+         * field: a feature request or a question has neither to fill in, and
+         * showing them empty would just look like unfinished required fields.
+         */
+        const isBugReport = (reportType) => reportType === 'Bug' || reportType === undefined
+
+        /** The label the single description field carries for one report type. */
+        const summaryLabel = (reportType) => {
+          if (reportType === 'Feature request') return t('What would you like?')
+          if (reportType === 'Question') return t('Your question')
+          return t('What happened?')
+        }
+
+        /** The placeholder the single description field carries for one report type. */
+        const summaryPlaceholder = (reportType) => {
+          if (reportType === 'Feature request') return t('Describe the feature you would like, and why it would help.')
+          if (reportType === 'Question') return t('Ask your question here.')
+          return t('What did you do, what happened, and what did you expect instead?')
         }
 
         /** Longest issue-creation URL this page will open before shortening the report. */
@@ -2369,7 +2398,13 @@ window.__ModuleLoader__.load({
                         {
                           className: 'dsh-sync__select',
                           value: feedback.reportType,
-                          onChange: (event) => updateFeedback({ reportType: event.target.value }),
+                          onChange: (event) => {
+                            const reportType = event.target.value
+                            // Steps/expected/logs only apply to a bug report; switching away
+                            // from Bug clears them so a later switch back starts empty rather
+                            // than silently resurrecting text the reader can no longer see.
+                            updateFeedback(isBugReport(reportType) ? { reportType } : { reportType, steps: '', expected: '', logs: '' })
+                          },
                         },
                         REPORT_TYPES.map((value) => h('option', { key: value, value }, reportTypeLabel(value))),
                       ),
@@ -2377,48 +2412,54 @@ window.__ModuleLoader__.load({
                     h(
                       'label',
                       { className: 'dsh-sync__field' },
-                      h('span', { className: 'dsh-sync__label' }, t('What happened?')),
+                      h('span', { className: 'dsh-sync__label' }, summaryLabel(feedback.reportType)),
                       h('textarea', {
                         className: 'dsh-sync__textarea',
                         rows: 4,
-                        placeholder: t('What did you do, what happened, and what did you expect instead?'),
+                        placeholder: summaryPlaceholder(feedback.reportType),
                         value: feedback.summary,
                         onChange: (event) => updateFeedback({ summary: event.target.value }),
                       }),
                     ),
-                    h(
-                      'label',
-                      { className: 'dsh-sync__field' },
-                      h('span', { className: 'dsh-sync__label' }, t('Steps to reproduce')),
-                      h('textarea', {
-                        className: 'dsh-sync__textarea',
-                        rows: 3,
-                        value: feedback.steps,
-                        onChange: (event) => updateFeedback({ steps: event.target.value }),
-                      }),
-                    ),
-                    h(
-                      'label',
-                      { className: 'dsh-sync__field' },
-                      h('span', { className: 'dsh-sync__label' }, t('Expected behavior')),
-                      h('textarea', {
-                        className: 'dsh-sync__textarea',
-                        rows: 2,
-                        value: feedback.expected,
-                        onChange: (event) => updateFeedback({ expected: event.target.value }),
-                      }),
-                    ),
-                    h(
-                      'label',
-                      { className: 'dsh-sync__field' },
-                      h('span', { className: 'dsh-sync__label' }, t('Relevant log output')),
-                      h('textarea', {
-                        className: 'dsh-sync__textarea',
-                        rows: 3,
-                        value: feedback.logs,
-                        onChange: (event) => updateFeedback({ logs: event.target.value }),
-                      }),
-                    ),
+                    isBugReport(feedback.reportType)
+                      ? h(
+                          'label',
+                          { className: 'dsh-sync__field' },
+                          h('span', { className: 'dsh-sync__label' }, t('Steps to reproduce')),
+                          h('textarea', {
+                            className: 'dsh-sync__textarea',
+                            rows: 3,
+                            value: feedback.steps,
+                            onChange: (event) => updateFeedback({ steps: event.target.value }),
+                          }),
+                        )
+                      : null,
+                    isBugReport(feedback.reportType)
+                      ? h(
+                          'label',
+                          { className: 'dsh-sync__field' },
+                          h('span', { className: 'dsh-sync__label' }, t('Expected behavior')),
+                          h('textarea', {
+                            className: 'dsh-sync__textarea',
+                            rows: 2,
+                            value: feedback.expected,
+                            onChange: (event) => updateFeedback({ expected: event.target.value }),
+                          }),
+                        )
+                      : null,
+                    isBugReport(feedback.reportType)
+                      ? h(
+                          'label',
+                          { className: 'dsh-sync__field' },
+                          h('span', { className: 'dsh-sync__label' }, t('Relevant log output')),
+                          h('textarea', {
+                            className: 'dsh-sync__textarea',
+                            rows: 3,
+                            value: feedback.logs,
+                            onChange: (event) => updateFeedback({ logs: event.target.value }),
+                          }),
+                        )
+                      : null,
                     h(
                       'details',
                       { className: 'dsh-sync__details' },
