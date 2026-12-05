@@ -277,9 +277,14 @@ test('the feedback form fields match the issue-form template exactly', async () 
   const ids = [...yaml.matchAll(/^ {4}id: (\S+)$/gm)].map((match) => match[1])
   assert.deepEqual(ids, ['report-type', 'summary', 'steps', 'expected', 'logs', 'environment', 'confirm'])
 
-  const dropdownBlock = yaml.slice(yaml.indexOf('id: report-type'), yaml.indexOf('id: summary'))
-  const options = [...dropdownBlock.matchAll(/^ {8}- (.+)$/gm)].map((match) => match[1])
-  assert.deepEqual(options, [...feedbackHelpers.REPORT_TYPES], 'the page offers exactly the dropdown options the form declares, in the same order')
+  // GitHub's query-string prefill does not support the "dropdown" field type, only "input" and
+  // "textarea" (https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue#creating-an-issue-from-a-url-query);
+  // report-type must stay a plain text field so the page's selection actually lands in the opened issue.
+  const reportTypeBlock = yaml.slice(yaml.indexOf('id: report-type'), yaml.indexOf('id: summary'))
+  assert.match(yaml.slice(yaml.indexOf('id: report-type') - 20, yaml.indexOf('id: report-type')), /type: input/, 'report-type is an input field, not a dropdown, so URL prefill reaches it')
+  for (const value of feedbackHelpers.REPORT_TYPES) {
+    assert.ok(reportTypeBlock.includes(value), `the report-type field names "${value}" as a typical value`)
+  }
 
   for (const method of ['report-type', 'summary', 'steps', 'expected', 'logs', 'environment']) {
     assert.ok(client.includes(`'${method}'`) || client.includes(`.set('${method}'`), `the page references the "${method}" field id`)

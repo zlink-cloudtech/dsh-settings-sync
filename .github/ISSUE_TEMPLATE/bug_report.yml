@@ -8,15 +8,12 @@ body:
       value: |
         Thanks for taking the time to report a problem. The fields below were
         prefilled from the Settings sync page; please check them before submitting.
-  - type: dropdown
+  - type: input
     id: report-type
     attributes:
       label: Report type
-      options:
-        - Bug
-        - Feature request
-        - Question
-      default: 0
+      description: Prefilled by the Settings sync page. Typical values: Bug, Feature request, Question.
+      placeholder: Bug
     validations:
       required: true
   - type: textarea
