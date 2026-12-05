@@ -257,3 +257,130 @@ test('every CSS class is used by the page and every page class is styled', () =>
   )
   assert.deepEqual([...used].sort(), [...styled].sort(), 'dead styles and unstyled elements are both defects')
 })
+
+/** The feedback helpers (constants and pure functions), evaluated outside React so they can be driven directly. */
+const feedbackHelpers = (() => {
+  const body = sliceBetween('/** Dropdown options on the issue form, in the exact English spelling the form declares. */', 'async function post(method, params) {')
+  const factory = new Function(`
+    ${body}
+    return { REPORT_TYPES, reportTypeLabel, composeEnvironment, buildIssueUrl, ISSUE_URL_MAX }
+  `)
+  // reportTypeLabel() calls t(); the tests only need the English spelling it returns for the default branch,
+  // so a pass-through stub is enough here.
+  globalThis.t = (key) => key
+  return factory()
+})()
+
+
+test('the feedback form fields match the issue-form template exactly', async () => {
+  const yaml = await readFile(path.join(repo, '.github', 'ISSUE_TEMPLATE', 'bug_report.yml'), 'utf8')
+  const ids = [...yaml.matchAll(/^ {4}id: (\S+)$/gm)].map((match) => match[1])
+  assert.deepEqual(ids, ['report-type', 'summary', 'steps', 'expected', 'logs', 'environment', 'confirm'])
+
+  const dropdownBlock = yaml.slice(yaml.indexOf('id: report-type'), yaml.indexOf('id: summary'))
+  const options = [...dropdownBlock.matchAll(/^ {8}- (.+)$/gm)].map((match) => match[1])
+  assert.deepEqual(options, [...feedbackHelpers.REPORT_TYPES], 'the page offers exactly the dropdown options the form declares, in the same order')
+
+  for (const method of ['report-type', 'summary', 'steps', 'expected', 'logs', 'environment']) {
+    assert.ok(client.includes(`'${method}'`) || client.includes(`.set('${method}'`), `the page references the "${method}" field id`)
+  }
+})
+
+test('composeEnvironment renders every diagnostics field and never leaks a host path or device identifier', () => {
+  const { composeEnvironment } = feedbackHelpers
+  const text = composeEnvironment({
+    os: 'darwin 24.6.0 (arm64)',
+    dshVersion: '0.2.5',
+    pluginVersion: '0.6.0',
+    nodeVersion: 'v22.8.0',
+    gitVersion: 'git version 2.46.0',
+    launcher: 'cli',
+  })
+  assert.match(text, /- OS: darwin 24\.6\.0 \(arm64\)/)
+  assert.match(text, /- DSH: 0\.2\.5/)
+  assert.match(text, /- dsh-settings-sync: 0\.6\.0/)
+  assert.doesNotMatch(text, /\/Users\/|\/home\/|repoUrl|device/i, 'the composed text never names a path, repository URL, or device field')
+})
+
+test('composeEnvironment renders a missing field as unknown instead of dropping it', () => {
+  const { composeEnvironment } = feedbackHelpers
+  const text = composeEnvironment(undefined)
+  assert.match(text, /- OS: unknown/)
+  assert.match(text, /- DSH: unknown/)
+})
+
+test('buildIssueUrl points at the issues/new page with the bug_report template and the drafted fields', () => {
+  const { buildIssueUrl } = feedbackHelpers
+  const { url, truncated } = buildIssueUrl({
+    issuesUrl: 'https://github.com/zlink-cloudtech/dsh-settings-sync/issues/new',
+    reportType: 'Bug',
+    summary: 'The upload button does nothing.',
+    steps: 'Click Upload.',
+    expected: '',
+    logs: '',
+    environment: '- OS: darwin',
+    attachEnvironment: true,
+  })
+  assert.equal(truncated, false)
+  assert.match(url, /^https:\/\/github\.com\/zlink-cloudtech\/dsh-settings-sync\/issues\/new\?/)
+  const params = new URL(url).searchParams
+  assert.equal(params.get('template'), 'bug_report.yml')
+  assert.equal(params.get('report-type'), 'Bug')
+  assert.equal(params.get('summary'), 'The upload button does nothing.')
+  assert.equal(params.get('steps'), 'Click Upload.')
+  assert.equal(params.get('environment'), '- OS: darwin')
+  assert.ok(!params.has('expected'), 'an empty optional field is left out instead of sent as an empty string')
+})
+
+test('buildIssueUrl omits the environment field when the switch is off', () => {
+  const { buildIssueUrl } = feedbackHelpers
+  const { url } = buildIssueUrl({
+    issuesUrl: 'https://github.com/zlink-cloudtech/dsh-settings-sync/issues/new',
+    reportType: 'Bug',
+    summary: 'x',
+    steps: '',
+    expected: '',
+    logs: '',
+    environment: '- OS: darwin',
+    attachEnvironment: false,
+  })
+  assert.ok(!new URL(url).searchParams.has('environment'))
+})
+
+test('buildIssueUrl shortens a long report instead of exceeding its length cap, and never shortens the environment section', () => {
+  const { buildIssueUrl, ISSUE_URL_MAX } = feedbackHelpers
+  const { url, truncated } = buildIssueUrl({
+    issuesUrl: 'https://github.com/zlink-cloudtech/dsh-settings-sync/issues/new',
+    reportType: 'Bug',
+    summary: 'x'.repeat(2000),
+    steps: '',
+    expected: '',
+    logs: 'y'.repeat(20000),
+    environment: '- OS: darwin',
+    attachEnvironment: true,
+  })
+  assert.ok(truncated, 'a report this long must be reported as shortened')
+  assert.ok(url.length <= ISSUE_URL_MAX, `the final URL (${url.length} chars) stays under the cap`)
+  assert.equal(new URL(url).searchParams.get('environment'), '- OS: darwin', 'the environment section is never shortened')
+})
+
+test('buildIssueUrl refuses to build a URL without a GitHub repository', () => {
+  const { buildIssueUrl } = feedbackHelpers
+  assert.throws(() => buildIssueUrl({ issuesUrl: undefined, summary: 'x' }), /missing-repository/)
+  assert.throws(() => buildIssueUrl({ issuesUrl: 'https://example.com/issues/new', summary: 'x' }), /missing-repository/)
+})
+
+test('the feedback dialog never opens without the reader confirming no credentials are included', () => {
+  assert.match(client, /feedback\.confirmed !== true/, 'submitting is refused until the confirmation checkbox is checked')
+  assert.match(client, /post\('scanReport', \{ text \}\)/, 'the drafted report is scanned by the host before any URL opens')
+})
+
+test('the environment section starts read-only and collapsed, and can be unlocked and restored', () => {
+  assert.match(client, /readOnly: !envEditable/, 'the environment textarea starts read-only until Edit is pressed')
+  assert.match(
+    client,
+    /h\(\s*'details',\s*\{ className: 'dsh-sync__details' \},\s*h\('summary', null, t\('Automatically collected environment information'\)\),/,
+    'the environment section is a disclosure, not shown open by default',
+  )
+  assert.match(client, /disabled: !envDirty/, 'restoring the collected values is only offered after an edit')
+})

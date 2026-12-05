@@ -36,6 +36,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `scripts/docs-check.js` | `pnpm docs:check`：链接、图片、锚点、双语结构与 `meta.detail` 校验（不进包） |
 | `eslint.config.js` | ESLint 扁平配置；只声明代码真正用到的 Node / 浏览器全局（不进包） |
 | `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → 文档校验 → tests）与 `release.yml`（发布门禁见 §发布） |
+| `.github/ISSUE_TEMPLATE/` | 设置页「反馈问题」预填的 GitHub issue 表单（`bug_report.yml`）与 `config.yml`；字段 `id` 必须与 `client.js` 预填逻辑一致（不进 npm 包，随仓库发布到 GitHub） |
 | `locale/` | bundle 元数据文案与详情页路径 |
 | `pnpm-lock.yaml` | 锁定 pnpm 版本与 lint 的 devDependencies（没有运行时依赖）；不是被同步的 profile lockfile |
 | `package.json` | 包清单：`files` 白名单、scripts、`dsh.bundle` / `dsh.client` |

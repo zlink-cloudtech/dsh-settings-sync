@@ -1,0 +1,63 @@
+name: Bug report
+description: Report a problem with dsh-settings-sync.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. The fields below were
+        prefilled from the Settings sync page; please check them before submitting.
+  - type: dropdown
+    id: report-type
+    attributes:
+      label: Report type
+      options:
+        - Bug
+        - Feature request
+        - Question
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: What did you do, what happened, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: Paste any relevant error messages or log lines.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Automatically collected by the Settings sync page; edit or remove anything you do not want to share.
+      render: markdown
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I checked this report for credentials or other private information before submitting.
+          required: true
