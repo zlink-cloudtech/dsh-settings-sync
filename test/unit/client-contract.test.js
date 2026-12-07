@@ -182,6 +182,29 @@ test('the version list offers both filter dimensions and sends them to the host'
   assert.match(host, /compatibility: params\.compatibility/, 'the route forwards the verdict filter')
 })
 
+test('the version list pages five rows and pages the filtered matches', () => {
+  const call = client.match(/post\(\s*'history',[\s\S]*?\n\s*\}\)/)?.[0]
+  assert.ok(call, 'the page asks the host for versions')
+  assert.match(client, /VERSION_PAGE_SIZE = 5/, 'a page holds five versions')
+  assert.match(call, /page: targetPage/, 'the page number reaches the host')
+  assert.match(call, /limit: VERSION_PAGE_SIZE/, 'the host is asked for exactly one page')
+  assert.match(
+    client,
+    /loadVersions\(filterApplied \?\? EMPTY_FILTER, page \+ 1\)/,
+    'Next keeps the applied filter, so pages are slices of the filtered matches',
+  )
+  assert.match(
+    client,
+    /loadVersions\(filterApplied \?\? EMPTY_FILTER, page - 1\)/,
+    'Previous keeps the applied filter too',
+  )
+  assert.match(client, /loadVersions\(filterDraft, 1\)/, 'applying a filter starts at its first page')
+  assert.match(client, /t\('Previous page'\)/, 'the page offers a Previous control')
+  assert.match(client, /t\('Next page'\)/, 'the page offers a Next control')
+  assert.match(client, /result\.scanLimited === true/, 'a bounded verdict scan reaches the page')
+  assert.match(host, /page: params\.page/, 'the route forwards the page number')
+})
+
 test('a blocked answer reaches the page as a result, not a transport error', async () => {
   // The page renders a confirmation box from `blocked`; a throw would replace
   // every confirmation with a raw message.
