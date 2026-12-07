@@ -20,7 +20,7 @@
 - 新测试必须被对应 pnpm script 的 glob 匹配（glob 见 `package.json`）；新增目录或后缀时同批改 `package.json` 与本文件。
 - helper 只放 `test/support/`，不要命名为 `*.test.js`。
 - 测试名用完整英文句子描述用户可见行为（例：`a download removes a file the snapshot does not carry`）。
-- `test/unit/version-check.test.js` 会 spawn 本仓库的 `node scripts/version-check.js`（不涉及 git/HTTP/DSH），断言 release 命令的退出码与输出；`test/unit/docs-check.test.js` 用临时目录驱动 `scripts/docs-check.js` 的纯函数与 CLI。这是 unit 层允许的进程调用。
+- `test/unit/version-check.test.js` 会 spawn 本仓库的 `node scripts/version-check.js`（不涉及 git/HTTP/DSH），断言 release 命令的退出码与输出；`test/unit/docs-check.test.js` 用临时目录驱动 `scripts/docs-check.js` 的纯函数与 CLI，其中也包括 `.agents/notes/` 归档的形状、头部表格与 prd↔plan 互链校验。这是 unit 层允许的进程调用。
 
 ## 共享 fixture
 
@@ -70,7 +70,7 @@
 ## 质量闸门
 
 - 覆盖率：行 ≥ 90%、分支 ≥ 80%、函数 ≥ 85%（`pnpm test:coverage`）。`client.js` 是浏览器脚本，Node 覆盖率无法插桩，由 `test/unit/client-contract.test.js` 静态契约覆盖；`scripts/version-check.js` 与 `scripts/docs-check.js` 同样不在采集范围（`--test-coverage-include` 只含 `lib/**` 与 `index.js`），分别由 `test/unit/version-check.test.js`、`test/unit/docs-check.test.js` 覆盖。
-- 当前基线：单测 + 集成测 253 个用例（约 25s，并行）；端测 9 个用例（约 14s）；覆盖率行 94.6 / 分支 86.3 / 函数 91.8。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
+- 当前基线：单测 + 集成测 278 个用例（约 31s，并行）；端测 9 个用例（约 14s）；覆盖率行 94.6 / 分支 85.7 / 函数 91.5。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
 - 不提交 `test.only`、无理由的 `skip`、调试 `console.log`、临时目录或 `TEST_KEEP_TMP` 产物。
 - 新增/删除命令、层或 helper 时，同批更新本文件；命令说明见 `@../AGENTS.md`（§环境与命令）。
 - 不创建 `test/README.md`；测试规范只维护本文件。
