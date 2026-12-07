@@ -1,6 +1,6 @@
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 已实现（本地验证待 PR） |
+| 状态 | 已实现（PR #14，分支 `feat/version-history-pagination`） |
 | 日期 | 2026-12-07 |
 | 需求 | [PRD](./2026-12-07-prd-version-history-pagination.md) |
 | 范围 | 引擎分页语义、Host 参数透传、设置页翻页控件、测试与双语文档 |
