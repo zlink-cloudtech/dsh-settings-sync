@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-09T03:04+08:00",
-  "lastSuccessAt": "2026-12-09T03:04+08:00",
-  "lastNpmWeeklyDownloads": 1712,
-  "lastNpmWindow": "2026-12-01..2026-12-07",
+  "cursor": "2026-12-10T03:00+08:00",
+  "lastSuccessAt": "2026-12-10T03:00+08:00",
+  "lastNpmWeeklyDownloads": 1251,
+  "lastNpmWindow": "2026-12-02..2026-12-08",
   "lastDshVersion": "0.2.3-alpha.4",
   "homeEntries": [
     ".anonymous-user-id",
@@ -47,7 +47,8 @@
       10,
       12,
       13,
-      14
+      14,
+      15
     ]
   },
   "candidates": {
@@ -81,8 +82,8 @@
     ]
   },
   "dayStart": {
-    "date": "2026-12-09",
-    "windowStart": "2026-12-08T03:05:26+08:00"
+    "date": "2026-12-10",
+    "windowStart": "2026-12-09T03:04+08:00"
   },
   "nextCandidateNumber": 9
 }
