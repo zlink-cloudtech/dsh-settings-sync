@@ -376,4 +376,45 @@ suite('two-device settings sync', {
     assert.doesNotMatch(await readProfile(lab.homeB, 'cordis.patch.yml'), /marker for the version test/,
       'rollback returns the profile to the state before the restore')
   })
+
+  test('a named environment travels to the other device as its own channel', async () => {
+    const created = await api(lab.a.port, 'createEnvironment', { name: '公司' })
+    assert.equal(created.body.data.ok, true, JSON.stringify(created.body.data))
+    const branch = created.body.data.branch
+    const selected = await api(lab.a.port, 'switchEnvironment', { id: branch })
+    assert.equal(selected.body.data.ok, true, JSON.stringify(selected.body.data), 'creating registers the channel; the switch is what selects it')
+    await writeProfile(lab.homeA, 'cordis.patch.yml', `${LAB_PATCH}# only in the company environment\n`)
+    const upload = await api(lab.a.port, 'push', {})
+    assert.equal(upload.body.data.ok, true, JSON.stringify(upload.body.data))
+    assert.equal(upload.body.data.environment.name, '公司')
+    assert.match(remoteFile(lab.remote, 'profiles/web/cordis.patch.yml', branch), /only in the company environment/,
+      'the upload went to the environment branch')
+    assert.doesNotMatch(remoteFile(lab.remote, 'profiles/web/cordis.patch.yml', 'main'), /only in the company environment/,
+      'the default channel is untouched')
+
+    const discovered = await api(lab.b.port, 'discoverEnvironments', {})
+    assert.equal(discovered.body.data.ok, true, JSON.stringify(discovered.body.data))
+    const entry = discovered.body.data.environments.find((row) => row.branch === branch)
+    assert.equal(entry?.name, '公司', 'the other device sees the display name, not only a branch')
+
+    const joined = await api(lab.b.port, 'joinEnvironment', { branch })
+    assert.equal(joined.body.data.ok, true, JSON.stringify(joined.body.data))
+    const joinedStatus = await api(lab.b.port, 'status')
+    assert.equal(joinedStatus.body.data.environment.branch, 'main', 'joining leaves the current channel alone')
+    const switched = await api(lab.b.port, 'switchEnvironment', { id: branch })
+    assert.equal(switched.body.data.ok, true, JSON.stringify(switched.body.data))
+    const status = await api(lab.b.port, 'status')
+    assert.equal(status.body.data.environment.name, '公司')
+
+    const checked = await api(lab.b.port, 'pull', { dryRun: true })
+    assert.equal(checked.body.data.ok, true, JSON.stringify(checked.body.data))
+    assert.equal(checked.body.data.environment.name, '公司', 'the check compares the selected environment')
+    assert.equal(checked.body.data.diff.some((row) => row.file === 'cordis.patch.yml'), true)
+
+    const applied = await api(lab.b.port, 'pull', { confirm: true })
+    assert.equal(applied.body.data.ok, true, JSON.stringify(applied.body.data))
+    assert.match(await readProfile(lab.homeB, 'cordis.patch.yml'), /only in the company environment/)
+    const history = await api(lab.b.port, 'history', { limit: 50 })
+    assert.equal(history.body.data.environment.name, '公司')
+  })
 })

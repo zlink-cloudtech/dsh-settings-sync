@@ -97,7 +97,7 @@ export function apply(ctx, rowConfig = {}) {
   }
 
   /**
-   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'versionDiff' | 'restoreVersion' | 'browse' | 'describeDataPath' | 'diagnostics' | 'scanReport'} action
+   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'versionDiff' | 'restoreVersion' | 'createEnvironment' | 'switchEnvironment' | 'joinEnvironment' | 'renameEnvironment' | 'deleteEnvironment' | 'deleteRemoteEnvironment' | 'discoverEnvironments' | 'browse' | 'describeDataPath' | 'diagnostics' | 'scanReport'} action
    * @param {Record<string, any>} params
    */
   async function dispatch(action, params) {
@@ -126,9 +126,58 @@ export function apply(ctx, rowConfig = {}) {
           debounceMs: params.debounceMs,
           ...(Array.isArray(params.dataPaths) ? { dataPaths: params.dataPaths } : {}),
         })
-        adoptConfig(config)
-        armAutoUpload()
+        await refreshEnvironment(config)
         return { ok: true, config }
+      }
+      case 'createEnvironment': {
+        const result = await serial(() => engine.createEnvironment({
+          name: params.name,
+          // Absent or empty means "derive one from the name"; the engine owns
+          // both paths so the page never has to guess a branch name.
+          branch: typeof params.branch === 'string' ? params.branch : undefined,
+        }))
+        if (result.ok === true) await refreshEnvironment()
+        return result
+      }
+      case 'switchEnvironment': {
+        const result = await serial(() => engine.switchEnvironment({
+          id: params.id,
+          onUnsynced: params.onUnsynced === 'upload' ? 'upload' : params.onUnsynced === 'discard' ? 'discard' : undefined,
+        }))
+        if (result.ok === true) await refreshEnvironment()
+        return result
+      }
+      case 'joinEnvironment': {
+        const result = await serial(() => engine.joinEnvironment({
+          branch: params.branch,
+          onUnsynced: params.onUnsynced === 'upload' ? 'upload' : params.onUnsynced === 'discard' ? 'discard' : undefined,
+        }))
+        if (result.ok === true) await refreshEnvironment()
+        return result
+      }
+      case 'renameEnvironment': {
+        const result = await serial(() => engine.renameEnvironment({ id: params.id, name: params.name }))
+        if (result.ok === true) await refreshEnvironment()
+        return result
+      }
+      case 'deleteEnvironment': {
+        const result = await serial(() => engine.deleteEnvironment({
+          id: params.id,
+          confirm: params.confirm === true,
+          deleteRemote: params.deleteRemote === true,
+        }))
+        if (result.ok === true) await refreshEnvironment()
+        return result
+      }
+      case 'discoverEnvironments':
+        return await serial(() => engine.discoverEnvironments())
+      case 'deleteRemoteEnvironment': {
+        // A remote-only channel leaves nothing behind here, so the page keeps
+        // its own list in step instead of reloading the profile.
+        return await serial(() => engine.deleteRemoteEnvironment({
+          branch: params.branch,
+          confirm: params.confirm === true,
+        }))
       }
       case 'browse': {
         const listing = await listDirectory(profile.home, String(params.path ?? ''))
@@ -208,6 +257,14 @@ export function apply(ctx, rowConfig = {}) {
    * @type {string | null}
    */
   let pendingUploadAt = null
+  /**
+   * The environment the automatic upload would act on, or null when none is
+   * selected. Kept beside the deadline because a switch resets both: the new
+   * channel must never inherit an upload that came due for another one.
+   *
+   * @type {string | null}
+   */
+  let currentEnvironmentId = null
   /** @type {ReturnType<typeof setTimeout> | null} */
   let uploadTimer = null
 
@@ -246,11 +303,30 @@ export function apply(ctx, rowConfig = {}) {
     await settlePending(null)
   }
 
+  /**
+   * Adopt the environment and deadline a state write just produced.
+   *
+   * Called after anything that can change the current channel (a switch, a
+   * creation, a deletion, a join, a rename, or a saved configuration). The
+   * timer is re-armed from the *new* channel, so a switch never fires an upload
+   * the previous channel had waiting.
+   *
+   * @param {Record<string, any>} [config]
+   */
+  const refreshEnvironment = async (config) => {
+    const state = await engine.readState()
+    adoptConfig(config ?? state.config)
+    pendingUploadAt = state.pendingUploadAt
+    currentEnvironmentId = state.currentEnvironment ?? null
+    armAutoUpload()
+  }
+
   /** Arm exactly one timer for the pending deadline; nothing is armed when no upload can run. */
   const armAutoUpload = () => {
     if (uploadTimer) clearTimeout(uploadTimer)
     uploadTimer = null
     if (disposed || !lastConfig.autoPush || !lastConfig.repoUrl || pendingUploadAt === null) return
+    if (currentEnvironmentId === null) return
     uploadTimer = setTimeout(runAutoUpload, Math.min(Math.max(remainingMs(), 0), MAX_TIMER_MS))
     uploadTimer.unref?.()
   }
@@ -258,6 +334,7 @@ export function apply(ctx, rowConfig = {}) {
   const runAutoUpload = () => {
     uploadTimer = null
     if (disposed) return
+    const startedEnvironment = currentEnvironmentId
     // A chunked wake-up lands before the deadline; the remainder is waited out.
     if (remainingMs() > 0) {
       armAutoUpload()
@@ -270,15 +347,17 @@ export function apply(ctx, rowConfig = {}) {
         if (result.ok === false && !result.blocked) {
           // Offline or a failed merge: the change stays waiting, and the next
           // attempt is one full interval later instead of a busy retry loop.
-          await settlePending(new Date().toISOString())
+          if (currentEnvironmentId === startedEnvironment) await settlePending(new Date().toISOString())
           return
         }
         if (result.blocked) report('auto upload refused', String(result.blocked))
-        await settlePending(null)
+        if (currentEnvironmentId === startedEnvironment) await settlePending(null)
       })
       .catch(async (error) => {
         ctx.logger?.warn?.(`settings-sync: auto upload failed: ${error.message}`)
-        await settlePending(new Date().toISOString()).catch(() => undefined)
+        if (currentEnvironmentId === startedEnvironment) {
+          await settlePending(new Date().toISOString()).catch(() => undefined)
+        }
       })
       .finally(() => {
         running = null
@@ -288,11 +367,13 @@ export function apply(ctx, rowConfig = {}) {
 
   /** A synced file changed on this device: remember the upload and arm its deadline. */
   const onProfileChange = () => {
-    if (disposed || !lastConfig.autoPush || !lastConfig.repoUrl) return
+    if (disposed || !lastConfig.autoPush || !lastConfig.repoUrl || currentEnvironmentId === null) return
     void serial(async () => {
       // The persisted stamp wins, so a deadline recorded before a restart (or
       // by another Host on the same home) is never pushed back by a later edit.
       const state = await engine.readState()
+      currentEnvironmentId = state.currentEnvironment ?? null
+      if (currentEnvironmentId === null) return
       const stored = typeof state.pendingUploadAt === 'string' ? state.pendingUploadAt : null
       const stamp = stored ?? new Date().toISOString()
       if (stored === null) await engine.writeState({ pendingUploadAt: stamp })
@@ -346,18 +427,32 @@ export function apply(ctx, rowConfig = {}) {
             debounceMs: rowConfig.debounceMs,
           })
         }
+        // A patch may also name the environment a profile should start in, by
+        // id or display name; an unknown name is ignored rather than invented.
+        const wantedEnvironment = typeof rowConfig.environment === 'string' ? rowConfig.environment.trim() : ''
+        if (wantedEnvironment !== '') {
+          const seeded = await engine.readState()
+          const target = seeded.environments.find((entry) => (
+            entry.id === wantedEnvironment
+            || (entry.name !== '' && entry.name.toLowerCase() === wantedEnvironment.toLowerCase())
+          ))
+          if (target !== undefined && seeded.currentEnvironment !== target.id) {
+            await engine.switchEnvironment({ id: target.id, onUnsynced: 'discard' })
+          }
+        }
       }
       const state = await engine.readState()
       adoptConfig(state.config)
       // A deadline that came due while this Host was not running is uploaded
       // once here; one still in the future is simply re-armed for the rest.
       pendingUploadAt = state.pendingUploadAt
-      if (!state.config.repoUrl) return
+      currentEnvironmentId = state.currentEnvironment ?? null
+      armAutoUpload()
+      if (!state.config.repoUrl || currentEnvironmentId === null) return
       if (state.config.autoPull) {
         const pending = await engine.pull({ dryRun: true })
         if (pending.diff?.length) report('startup check', `${pending.diff.length} file(s) available to download`)
       }
-      armAutoUpload()
     } catch (error) {
       ctx.logger?.warn?.(`settings-sync: startup check failed: ${error.message}`)
     }
@@ -550,8 +645,14 @@ async function collectDiagnostics(ctx, profile, engine) {
       gitVersion: gitVersion ?? 'unknown',
       launcher,
       profileName: profile.name,
+      environment: status?.environment === null || status?.environment === undefined
+        ? 'none'
+        : (status.environment.name || 'Default'),
+      environmentBranch: status?.environment?.branch ?? 'none',
+      environmentDefault: status?.environment?.default === true,
+      environmentCount: Array.isArray(status?.environments) ? status.environments.length : 0,
       remoteConfigured: Boolean(status?.config?.repoUrl),
-      branch: status?.config?.branch ?? 'main',
+      branch: status?.branch ?? status?.config?.branch ?? 'main',
       autoPush: status?.config?.autoPush === true,
       autoPull: status?.config?.autoPull !== false,
       uploadIntervalValue: status?.config?.uploadIntervalValue,
