@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "cursor": "2026-12-09T03:04+08:00",
+  "lastSuccessAt": "2026-12-09T03:04+08:00",
+  "lastNpmWeeklyDownloads": 1712,
+  "lastNpmWindow": "2026-12-01..2026-12-07",
+  "lastDshVersion": "0.2.3-alpha.4",
+  "homeEntries": [
+    ".anonymous-user-id",
+    ".credentials.yaml",
+    ".env",
+    "AGENTS.md",
+    "attachments",
+    "cordis.patch.yml",
+    "cordis.patch.yml.bak",
+    "dsh-kube.json",
+    "dsh-market",
+    "dsh-ssh.json",
+    "dsh-windows-mcp.versions.json",
+    "kube-backups",
+    "kube-profile-backups",
+    "llm-deepseek",
+    "logs",
+    "profiles",
+    "sessions",
+    "settings-sync",
+    "settings.yaml",
+    "settings.yaml.imported",
+    "storages",
+    "task-board"
+  ],
+  "homeEntriesFrom": "sorted unique entries of $DSH_HOME",
+  "evidenceRule": "一条去重来源记 1（issue、仓库、顶层差集条目各算 1）；同一来源多次复现不累加",
+  "seen": {
+    "issues": [],
+    "comments": [],
+    "pulls": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      12,
+      13,
+      14
+    ]
+  },
+  "candidates": {
+    "D-001": [
+      "host-drift:dsh-kube.json"
+    ],
+    "D-002": [
+      "host-drift:settings.yaml"
+    ],
+    "D-003": [
+      "host-drift:profiles/dsh-tui"
+    ],
+    "D-004": [
+      "ecosystem:config-sync-backends"
+    ],
+    "D-005": [
+      "ecosystem:same-name-elfgzp",
+      "ecosystem:same-name-sorawithcat",
+      "ecosystem:same-name-he0119",
+      "ecosystem:same-name-antonbru"
+    ],
+    "D-006": [
+      "ecosystem:registry-description-stale"
+    ],
+    "D-007": [
+      "ecosystem:git-subdir-prefix-131"
+    ],
+    "D-008": [
+      "ecosystem:data-path-subtree-exclusion",
+      "ecosystem:data-path-cache-defaults"
+    ]
+  },
+  "dayStart": {
+    "date": "2026-12-09",
+    "windowStart": "2026-12-08T03:05:26+08:00"
+  },
+  "nextCandidateNumber": 9
+}
