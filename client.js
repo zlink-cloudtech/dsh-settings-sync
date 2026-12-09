@@ -141,13 +141,15 @@ window.__ModuleLoader__.load({
       'To day': 'To day',
       'Filter': 'Filter',
       'All versions': 'All versions',
+      'Previous page': 'Previous page',
+      'Next page': 'Next page',
+      'Page {page} · {count} per page': 'Page {page} · {count} per page',
+      'No versions on this page.': 'No versions on this page.',
       'Versions from {from} to {to}': 'Versions from {from} to {to}',
       'Versions since {from}': 'Versions since {from}',
       'Versions up to {to}': 'Versions up to {to}',
       'No versions match this filter.': 'No versions match this filter.',
       'The start day is after the end day.': 'The start day is after the end day.',
-      'Only the newest {count} versions in this range are listed.':
-        'Only the newest {count} versions in this range are listed.',
       'Only the newest {count} versions were examined; older ones may match.':
         'Only the newest {count} versions were examined; older ones may match.',
       'Restore': 'Restore',
@@ -429,13 +431,15 @@ window.__ModuleLoader__.load({
       'To day': '结束日期',
       'Filter': '筛选',
       'All versions': '全部版本',
+      'Previous page': '上一页',
+      'Next page': '下一页',
+      'Page {page} · {count} per page': '第 {page} 页 · 每页 {count} 条',
+      'No versions on this page.': '这一页没有版本。',
       'Versions from {from} to {to}': '显示 {from} 至 {to} 的版本',
       'Versions since {from}': '显示 {from} 起的版本',
       'Versions up to {to}': '显示截至 {to} 的版本',
       'No versions match this filter.': '没有符合筛选条件的版本。',
       'The start day is after the end day.': '起始日期晚于结束日期。',
-      'Only the newest {count} versions in this range are listed.':
-        '这里只列出该范围内最新的 {count} 个版本。',
       'Only the newest {count} versions were examined; older ones may match.':
         '只检查了最新的 {count} 个版本，更早的版本也可能符合。',
       'Restore': '回溯',
@@ -823,6 +827,9 @@ window.__ModuleLoader__.load({
         /** The version filter that hides nothing: both days open, every verdict. */
         const EMPTY_FILTER = Object.freeze({ from: '', to: '', compatibility: [] })
 
+        /** Versions one history page shows. */
+        const VERSION_PAGE_SIZE = 5
+
         /** Whether a filter narrows nothing at all. */
         const isEmptyFilter = (filter) =>
           filter.from === '' && filter.to === '' && filter.compatibility.length === 0
@@ -1189,8 +1196,10 @@ window.__ModuleLoader__.load({
           const [loadingVersions, setLoadingVersions] = React.useState(false)
           const [filterDraft, setFilterDraft] = React.useState(EMPTY_FILTER)
           const [filterApplied, setFilterApplied] = React.useState(null)
+          const [page, setPage] = React.useState(1)
           const [versionsMore, setVersionsMore] = React.useState(false)
           const [versionsScanned, setVersionsScanned] = React.useState(0)
+          const [versionsScanLimited, setVersionsScanLimited] = React.useState(false)
           const [restoreCandidate, setRestoreCandidate] = React.useState(null)
           const [restoreAck, setRestoreAck] = React.useState(false)
           const [diffOpen, setDiffOpen] = React.useState(null)
@@ -1254,7 +1263,7 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
-          const loadVersions = React.useCallback(async (filter) => {
+          const loadVersions = React.useCallback(async (filter, requestedPage) => {
             // A reversed range is answered here instead of by the engine: the
             // engine would refuse it over the wire for the same reason.
             if (filter.from !== '' && filter.to !== '' && filter.from > filter.to) {
@@ -1262,12 +1271,15 @@ window.__ModuleLoader__.load({
               setVersions((current) => current ?? [])
               return
             }
+            const targetPage = Number.isSafeInteger(requestedPage) && requestedPage >= 1 ? requestedPage : 1
             setLoadingVersions(true)
             try {
               const result = await post('history', {
                 from: filter.from,
                 to: filter.to,
                 compatibility: filter.compatibility,
+                page: targetPage,
+                limit: VERSION_PAGE_SIZE,
               })
               if (result.ok === false) {
                 // A refused filter is a result, not a transport error: keep the
@@ -1278,8 +1290,11 @@ window.__ModuleLoader__.load({
               }
               setVersions(result.versions ?? [])
               setFilterApplied(isEmptyFilter(filter) ? null : { from: filter.from, to: filter.to, compatibility: filter.compatibility })
+              const answeredPage = Number(result.page)
+              setPage(Number.isSafeInteger(answeredPage) && answeredPage >= 1 ? answeredPage : targetPage)
               setVersionsMore(result.more === true)
               setVersionsScanned(Number(result.scanned ?? 0))
+              setVersionsScanLimited(result.scanLimited === true)
               setVersionsError(null)
             } catch (failure) {
               setVersionsError(failure.message)
@@ -2013,7 +2028,7 @@ window.__ModuleLoader__.load({
           })()
 
           React.useEffect(() => {
-            if (configured && currentEnvironment) void loadVersions(filterDraft)
+            if (configured && currentEnvironment) void loadVersions(filterDraft, 1)
           }, [configured, currentEnvironment?.id, refreshKey, loadVersions])
 
           // A configured device looks for existing remote environments once, so a
@@ -2810,7 +2825,7 @@ window.__ModuleLoader__.load({
                     className: 'dsh-sync__button dsh-sync__button--secondary',
                     type: 'button',
                     disabled: busy !== null || !configured,
-                    onClick: () => { void loadVersions(filterDraft) },
+                    onClick: () => { void loadVersions(filterApplied ?? EMPTY_FILTER, page) },
                   },
                   loadingVersions ? t('Loading versions…') : t('Refresh'),
                 ),
@@ -2880,7 +2895,7 @@ window.__ModuleLoader__.load({
                     className: 'dsh-sync__button dsh-sync__button--secondary',
                     type: 'button',
                     disabled: busy !== null || !configured || loadingVersions,
-                    onClick: () => { void loadVersions(filterDraft) },
+                    onClick: () => { void loadVersions(filterDraft, 1) },
                   },
                   t('Filter'),
                 ),
@@ -2892,7 +2907,7 @@ window.__ModuleLoader__.load({
                     disabled: busy !== null || !configured || loadingVersions || isEmptyFilter(filterDraft),
                     onClick: () => {
                       setFilterDraft(EMPTY_FILTER)
-                      void loadVersions(EMPTY_FILTER)
+                      void loadVersions(EMPTY_FILTER, 1)
                     },
                   },
                   t('All versions'),
@@ -2900,13 +2915,11 @@ window.__ModuleLoader__.load({
               ),
               versionsError ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, versionsError) : null,
               appliedFilterText ? h('p', { className: 'dsh-sync__hint' }, appliedFilterText) : null,
-              versionsMore
+              versionsScanLimited && filterApplied !== null && filterApplied.compatibility.length > 0
                 ? h(
                     'p',
                     { className: 'dsh-sync__hint dsh-sync__warn' },
-                    filterApplied !== null && filterApplied.compatibility.length > 0
-                      ? format(t('Only the newest {count} versions were examined; older ones may match.'), { count: versionsScanned })
-                      : format(t('Only the newest {count} versions in this range are listed.'), { count: (versions ?? []).length }),
+                    format(t('Only the newest {count} versions were examined; older ones may match.'), { count: versionsScanned }),
                   )
                 : null,
               !configured
@@ -2916,7 +2929,15 @@ window.__ModuleLoader__.load({
                 : versions === null || loadingVersions
                   ? h('p', { className: 'dsh-sync__hint' }, t('Loading versions…'))
                   : (versions ?? []).length === 0
-                    ? h('p', { className: 'dsh-sync__hint' }, filterApplied ? t('No versions match this filter.') : t('No versions yet.'))
+                    ? h(
+                        'p',
+                        { className: 'dsh-sync__hint' },
+                        page > 1
+                          ? t('No versions on this page.')
+                          : filterApplied
+                            ? t('No versions match this filter.')
+                            : t('No versions yet.'),
+                      )
                     : h(
                         'ul',
                         { className: 'dsh-sync__list' },
@@ -2969,6 +2990,37 @@ window.__ModuleLoader__.load({
                           )
                         }),
                       ),
+              page > 1 || (versionsMore && (versions ?? []).length > 0)
+                ? h(
+                    'div',
+                    { className: 'dsh-sync__row dsh-sync__row--between', style: { marginTop: 8 } },
+                    h(
+                      'button',
+                      {
+                        className: 'dsh-sync__button dsh-sync__button--secondary',
+                        type: 'button',
+                        disabled: busy !== null || loadingVersions || page <= 1,
+                        onClick: () => { void loadVersions(filterApplied ?? EMPTY_FILTER, page - 1) },
+                      },
+                      t('Previous page'),
+                    ),
+                    h(
+                      'span',
+                      { className: 'dsh-sync__hint' },
+                      format(t('Page {page} · {count} per page'), { page, count: VERSION_PAGE_SIZE }),
+                    ),
+                    h(
+                      'button',
+                      {
+                        className: 'dsh-sync__button dsh-sync__button--secondary',
+                        type: 'button',
+                        disabled: busy !== null || loadingVersions || !versionsMore,
+                        onClick: () => { void loadVersions(filterApplied ?? EMPTY_FILTER, page + 1) },
+                      },
+                      t('Next page'),
+                    ),
+                  )
+                : null,
             ),
             diffOpen
               ? h(

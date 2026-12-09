@@ -192,7 +192,7 @@ engine 公开方法
 
 ## 验收结论
 
-- `pnpm check`：lint、文档校验、单测 + 集成测 322 个用例通过。
+- `pnpm check`：lint、文档校验、单测 + 集成测 327 个用例通过（并入 main 的版本历史分页后）。
 - `pnpm test:e2e`：双设备真实 DSH 10 个用例通过，其中 `a named environment travels to the other device as its own channel` 覆盖 US-1 / AE-2…AE-5。
 - `pnpm test:coverage`：行 94.1 / 分支 85.2 / 函数 91.5，高于 90 / 80 / 85 的门槛。
 - AE-1…AE-12 的落点见上方「验收对照」；AE-6 的“家用环境上传不改公司分支”由 `engine-environments.test.js` 的隔离用例与 Host 自动上传用例共同覆盖。

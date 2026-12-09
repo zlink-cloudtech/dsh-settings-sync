@@ -335,6 +335,14 @@ test('the route lists versions and restores an earlier one', async (t) => {
   assert.deepEqual(listed.body.data.versions[0].files, ['cordis.patch.yml'])
   const oldest = listed.body.data.versions[1]
 
+  const secondPage = await call(harness, 'history', { limit: 1, page: 2 })
+  assert.equal(secondPage.status, 200)
+  assert.equal(secondPage.body.data.ok, true)
+  assert.equal(secondPage.body.data.page, 2)
+  assert.equal(secondPage.body.data.limit, 1)
+  assert.deepEqual(secondPage.body.data.versions.map((version) => version.hash), [oldest.hash], 'the route forwards the page')
+  assert.equal(secondPage.body.data.more, false)
+
   const diff = await call(harness, 'versionDiff', { commit: listed.body.data.versions[0].hash })
   assert.equal(diff.status, 200)
   assert.equal(diff.body.data.ok, true, JSON.stringify(diff.body.data))

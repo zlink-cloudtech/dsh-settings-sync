@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { cleanupRoot, exists, makeRoot } from '../support/env.js'
-import { PATCH_B, packageJson, pluginManifest } from '../support/fixtures.js'
+import { PATCH_A, PATCH_B, packageJson, pluginManifest } from '../support/fixtures.js'
 import { makeDevice, readProfile, writeProfile } from '../support/profile.js'
 import { dropRemoteFile, makeBareRemote, syncRepoDir } from '../support/remote.js'
 
@@ -296,6 +296,64 @@ test('history takes a bounded limit and reports an empty repository', async (t) 
   assert.equal(empty.message, 'no versions yet')
 })
 
+test('history pages five versions at a time, newest first', async (t) => {
+  const instants = Array.from({ length: 12 }, (_, index) => new Date(2020, 2, 1, 10, index, 0))
+  const { device, hashes } = await versionsAt(t, 'history-pages', instants)
+  // The hashes cover the twelve dated commits; the first upload is their root
+  // and therefore sorts after them in git's history even though it is newer.
+  const all = (await device.engine.history({ limit: 20 })).versions
+  assert.equal(all.length, 13)
+  assert.deepEqual(all.slice(0, 12).map((version) => version.hash), hashes.slice().reverse(), 'the dated versions are newest first')
+
+  const first = await device.engine.history({ limit: 5, page: 1 })
+  assert.equal(first.ok, true, first.message)
+  assert.equal(first.page, 1)
+  assert.equal(first.limit, 5)
+  assert.deepEqual(first.versions.map((version) => version.hash), hashes.slice(7).reverse(), 'the first page is the newest five versions')
+  assert.equal(first.more, true, 'eleven more versions sit behind the page')
+
+  const second = await device.engine.history({ limit: 5, page: 2 })
+  assert.equal(second.page, 2)
+  assert.deepEqual(second.versions.map((version) => version.hash), hashes.slice(2, 7).reverse(), 'the second page continues where the first ended')
+  assert.equal(second.more, true)
+
+  const third = await device.engine.history({ limit: 5, page: 3 })
+  assert.equal(third.page, 3)
+  assert.deepEqual(third.versions.map((version) => version.hash), all.slice(10).map((version) => version.hash), 'the last page holds the remainder')
+  assert.equal(third.versions.length, 3)
+  assert.equal(third.more, false, 'the last page has no successor')
+
+  const beyond = await device.engine.history({ limit: 5, page: 4 })
+  assert.deepEqual(beyond.versions, [], 'a page past the end is empty')
+  assert.equal(beyond.more, false)
+  assert.equal(beyond.scanned, 0)
+})
+
+test('a filtered list paginates its matches instead of the whole branch', async (t) => {
+  const marchFirst = Array.from({ length: 7 }, (_, index) => new Date(2020, 2, 1, 10, index, 0))
+  const marchSecond = Array.from({ length: 4 }, (_, index) => new Date(2020, 2, 2, 10, index, 0))
+  const { device, hashes } = await versionsAt(t, 'history-filter-pages', [...marchFirst, ...marchSecond])
+  const day = { from: '2020-03-01', to: '2020-03-01' }
+
+  const first = await device.engine.history({ ...day, limit: 5, page: 1 })
+  assert.deepEqual(
+    first.versions.map((version) => version.hash),
+    hashes.slice(2, 7).reverse(),
+    'the first page holds the newest five of the seven versions on that day',
+  )
+  assert.equal(first.more, true)
+  assert.equal(first.scanned, 5, 'only the three rows on the page are judged for compatibility')
+
+  const second = await device.engine.history({ ...day, limit: 5, page: 2 })
+  assert.deepEqual(
+    second.versions.map((version) => version.hash),
+    hashes.slice(0, 2).reverse(),
+    'the second page holds the remaining two matches, not the next five versions of the branch',
+  )
+  assert.equal(second.more, false)
+  assert.equal(second.page, 2)
+})
+
 test('history lists only the versions committed on the day it is asked for', async (t) => {
   const { device, hashes } = await versionsAt(t, 'filter-one-day', [
     new Date(2020, 2, 1, 10, 0, 0),
@@ -429,7 +487,7 @@ test('a compatibility filter combines with the day range', async (t) => {
   assert.equal(none.more, false)
 })
 
-test('a compatibility filter stops once it has enough matches and says more remain', async (t) => {
+test('a compatibility filter judges one more match than the page shows', async (t) => {
   const device = await verdicts(t, 'filter-verdict-limit', [
     new Date(2020, 2, 1, 10, 0, 0),
     new Date(2020, 2, 2, 10, 0, 0),
@@ -437,22 +495,48 @@ test('a compatibility filter stops once it has enough matches and says more rema
 
   const first = await device.engine.history({ compatibility: ['ok'], limit: 1 })
   assert.equal(first.versions.length, 1)
-  assert.equal(first.scanned, 1, 'the first match ends the scan')
-  assert.equal(first.more, true, 'the older version is still unexamined')
+  assert.equal(first.scanned, 2, 'the older candidate is judged to answer whether another page exists')
+  assert.equal(first.more, false, 'no older compatible version remains')
+  assert.equal(first.scanLimited, false)
+})
+
+test('a compatibility filter pages over its matching versions only', async (t) => {
+  const device = await verdicts(t, 'filter-verdict-pages', [
+    new Date(2020, 2, 1, 10, 0, 0),
+    new Date(2020, 2, 2, 10, 0, 0),
+  ])
+  await writeProfile(device, 'cordis.patch.yml', PATCH_A)
+  const third = await at(new Date(2020, 2, 3, 10, 0, 0), () => device.engine.push())
+  assert.equal(third.ok, true, JSON.stringify(third))
+
+  const listed = (await device.engine.history({ limit: 10 })).versions
+  assert.deepEqual(listed.map((version) => version.compatibility.status), ['ok', 'ok', 'conflict'])
+
+  const first = await device.engine.history({ compatibility: ['ok'], limit: 1, page: 1 })
+  assert.deepEqual(first.versions.map((version) => version.hash), [listed[0].hash], 'the newest match opens the list')
+  assert.equal(first.more, true, 'another matching version exists')
+  assert.equal(first.scanned, 2, 'the next match is judged to prove the page has a successor')
+
+  const second = await device.engine.history({ compatibility: ['ok'], limit: 1, page: 2 })
+  assert.deepEqual(second.versions.map((version) => version.hash), [listed[1].hash], 'the second page holds the next match')
+  assert.equal(second.more, false)
+  assert.equal(second.scanned, 3, 'the conflicting version before the matches is judged and skipped')
 })
 
 test('a compatibility scan is bounded and reports what it examined', async (t) => {
   const { device } = await twoVersions(t, 'filter-verdict-scan')
-  for (let index = 0; index < 98; index += 1) {
+  for (let index = 0; index < 99; index += 1) {
     commitAt(device, new Date(2020, 2, 1, 10, 0, index % 60), `filler ${index + 1}`)
   }
   const listed = await device.engine.history({ limit: 100 })
   assert.equal(listed.versions.length, 100, 'the branch now holds a full scan window')
+  assert.equal(listed.more, true, 'one older version remains unlisted')
 
   const none = await device.engine.history({ compatibility: ['conflict'] })
   assert.deepEqual(none.versions, [])
   assert.equal(none.scanned, 100, 'the scan stops at its window instead of walking the whole branch')
   assert.equal(none.more, true, 'unexamined older versions may still match')
+  assert.equal(none.scanLimited, true, 'the answer was cut short by the scan window')
 })
 
 test('history refuses a compatibility verdict it does not know', async (t) => {

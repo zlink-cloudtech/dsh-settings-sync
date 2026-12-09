@@ -218,6 +218,7 @@ export function apply(ctx, rowConfig = {}) {
         return await serial(() => engine.rollback({ installRunner: installProfile }))
       case 'history':
         return await engine.history({
+          page: params.page,
           limit: params.limit,
           from: params.from,
           to: params.to,
