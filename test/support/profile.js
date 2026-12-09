@@ -123,6 +123,16 @@ export async function readStateFile(home) {
 export async function writeStateFile(home, patch) {
   const current = (await readStateFile(home)) ?? {}
   const next = { ...current, ...patch, updatedAt: new Date().toISOString() }
+  // The engine stores the per-channel fields in an environment bucket and keeps
+  // the top-level fields as mirrors of the current channel. A test that ages a
+  // deadline must patch both, or the engine reads the untouched bucket.
+  const scoped = ['pendingUploadAt', 'lastApplied', 'rollbackPoints'].filter((key) => key in patch)
+  const active = next.currentEnvironment
+  if (scoped.length > 0 && typeof active === 'string' && next.environmentState?.[active] !== undefined) {
+    const bucket = { ...next.environmentState[active] }
+    for (const key of scoped) bucket[key] = patch[key]
+    next.environmentState = { ...next.environmentState, [active]: bucket }
+  }
   await writeFile(path.join(home, 'settings-sync', 'state.json'), `${JSON.stringify(next, null, 2)}\n`, 'utf8')
   return next
 }

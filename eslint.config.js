@@ -31,7 +31,9 @@ const NODE_GLOBALS = {
 }
 
 export default [
-  { ignores: ['node_modules/**'] },
+  // A dev instance created under the repository (see the global AGENTS.md)
+  // holds throwaway scripts and a whole DSH home; neither is repository code.
+  { ignores: ['node_modules/**', '.dsh-dev-*/**'] },
   js.configs.recommended,
   {
     files: ['**/*.js'],

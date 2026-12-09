@@ -19,9 +19,10 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 
 | 路径 | 作用 |
 | --- | --- |
-| `index.js` | Host 半区：绑定 profile、注册 `/settings-sync/api`、监听 profile 目录并按小时/天间隔自动上传、应用配置后调起 profile 安装 |
+| `index.js` | Host 半区：绑定 profile、注册 `/settings-sync/api`、按当前环境监听 profile 目录并按小时/天间隔自动上传、应用配置后调起 profile 安装、切换/创建/删除环境后重读自动上传状态 |
 | `client.js` | Client 半区：设置页 `settings.section`，只与本插件同源路由通信 |
-| `lib/engine.js` | 同步引擎：快照、reconcile、镜像应用、备份/回滚、版本历史与回溯、漂移锚点 |
+| `lib/engine.js` | 同步引擎：按环境分桶的状态与 worktree、快照、reconcile、镜像应用、备份/回滚、版本历史与回溯、漂移锚点、环境发现与加入 |
+| `lib/environments.js` | 环境模型（纯函数）：显示名校验、`env/<slug>` 分支生成、环境列表归一化与旧状态迁移、worktree 目录命名 |
 | `lib/compat.js` | 插件兼容性：按 `engines.dsh` / DSH peer / 平台限制判定快照是否能在本机运行 |
 | `lib/semver.js` | DSH 兼容性所需的 SemVer 范围解析与匹配（无运行时依赖） |
 | `lib/data.js` | 插件数据路径：清单校验、目录树摘要、复制与镜像恢复、浏览列表（不 import DSH 包） |
@@ -47,6 +48,8 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 
 - `lib/engine.js` 不 import 任何 DSH 包，可在没有可用 profile 的机器上直接驱动。
 - 配置文件只读写 `SYNCED_FILES` 白名单；插件数据只读写配置里 `dataPaths` 列出的路径，且路径必须是 `$DSH_HOME` 内的相对路径。扩大任何一边的范围都等于改变产品语义，必须同批改测试与文档。
+- 环境是逻辑隔离：一个环境只读写自己的分支与 worktree，锚点、回滚栈、待上传计时、`dataPaths` 按环境分桶；默认环境（`builtin`）沿用历史 worktree `settings-sync/repo`，其它环境在 `settings-sync/environments/<branch>/repo`。改动这套映射等于改变同步语义，必须同批改测试与文档。
+- 环境是逻辑隔离，不是权限隔离：文档与设置页必须同时说明，不能把“看不串”写成“无权限读取”。
 - 设置页只走本插件自己的同源路由，不依赖其他 Client 包。
 - 不新增运行时依赖；devDependencies 只放 lint 工具（`eslint`、`@eslint/js`），测试不引入框架依赖（`node:test` 已够用）。
 - 包管理器是 pnpm（版本见 `package.json` 的 `packageManager`）；脚本、文档与命令统一用 pnpm，不要用 npm/npx，也不要提交 npm 生成的 lockfile。

@@ -94,7 +94,6 @@ window.__ModuleLoader__.load({
       '{count} file(s) differ from the repository': '{count} file(s) differ from the repository',
       'The package install failed: {log}': 'The package install failed: {log}',
       'Packages installed.': 'Packages installed.',
-      'Repository worktree: {path}': 'Repository worktree: {path}',
       'This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.':
         'This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.',
       'remote-only': 'remote only',
@@ -243,6 +242,67 @@ window.__ModuleLoader__.load({
       'The report is long; it was shortened before opening GitHub, and the full text was copied to your clipboard so you can paste it there.': 'The report is long; it was shortened before opening GitHub, and the full text was copied to your clipboard so you can paste it there.',
       'The browser blocked the new tab. Use this link instead:': 'The browser blocked the new tab. Use this link instead:',
       'Could not determine this plugin\'s repository, so a report cannot be opened.': 'Could not determine this plugin\'s repository, so a report cannot be opened.',
+      'Environment': 'Environment',
+      'One branch per environment in the same repository: logical separation, not access control, so whoever can read the repository can read every environment.': 'One branch per environment in the same repository: logical separation, not access control, so whoever can read the repository can read every environment.',
+      'Each environment keeps its own snapshots, history, rollback points, pending changes, and automatic-upload timer.': 'Each environment keeps its own snapshots, history, rollback points, pending changes, and automatic-upload timer.',
+      'Current environment': 'Current environment',
+      'Select an environment…': 'Select an environment…',
+      'None selected': 'None selected',
+      'Default': 'Default',
+      'Active': 'Active',
+      'Create environment': 'Create environment',
+      'Create an environment': 'Create an environment',
+      'Each environment owns one branch in the same repository; the first upload creates it.': 'Each environment owns one branch in the same repository; the first upload creates it.',
+      'Environment name': 'Environment name',
+      'For example: Work': 'For example: Work',
+      'Branch (optional)': 'Branch (optional)',
+      'Leave empty to derive one from the name under env/.': 'Leave empty to derive one from the name under env/.',
+      'Creating…': 'Creating…',
+      '{branch} is not a valid branch name.': '{branch} is not a valid branch name.',
+      'The branch {branch} already exists or is already in use.': 'The branch {branch} already exists or is already in use.',
+      'An environment with this name already exists.': 'An environment with this name already exists.',
+      'Create': 'Create',
+      'About environments': 'About environments',
+      'Names are free text (Chinese is fine) and unique on this device; when an environment is created you either name its branch or let one be derived, and that branch belongs to that environment only.': 'Names are free text (Chinese is fine) and unique on this device; when an environment is created you either name its branch or let one be derived, and that branch belongs to that environment only.',
+      'Environments on the remote': 'Environments on the remote',
+      'Find environments': 'Find environments',
+      'Looking for environments…': 'Looking for environments…',
+      'Join': 'Join',
+      'Join {name}': 'Join {name}',
+      'Already added': 'Already added',
+      'This device already has an environment named {name}; rename it before joining.': 'This device already has an environment named {name}; rename it before joining.',
+      'Delete {name}': 'Delete {name}',
+      'Delete the remote environment {name}?': 'Delete the remote environment {name}?',
+      'This environment is not on this device. Deleting it removes the branch {branch} and its snapshots from the remote; no device can join it afterwards.': 'This environment is not on this device. Deleting it removes the branch {branch} and its snapshots from the remote; no device can join it afterwards.',
+      'Confirm deleting the remote branch': 'Confirm deleting the remote branch',
+      'Tick the confirmation before deleting the remote branch.': 'Tick the confirmation before deleting the remote branch.',
+      'Deleted the remote environment {name}.': 'Deleted the remote environment {name}.',
+      'No environment was found on the remote.': 'No environment was found on the remote.',
+      'A remote branch with no snapshot of this profile is not listed.': 'A remote branch with no snapshot of this profile is not listed.',
+      'Rename environment': 'Rename environment',
+      'Rename': 'Rename',
+      'The display name only; the branch and its history stay as they are.': 'The display name only; the branch and its history stay as they are.',
+      'Remove the environment {name} from this device?': 'Remove the environment {name} from this device?',
+      'The remote branch {branch} is kept unless you delete it below. Anyone who can read the repository can still read its snapshots.': 'The remote branch {branch} is kept unless you delete it below. Anyone who can read the repository can still read its snapshots.',
+      'Also delete the remote branch': 'Also delete the remote branch',
+      'Select an environment first.': 'Select an environment first.',
+      'Uploads and downloads apply to {name} ({branch}).': 'Uploads and downloads apply to {name} ({branch}).',
+      'Upload to {name}': 'Upload to {name}',
+      'Switch to {name}?': 'Switch to {name}?',
+      'Uploads and downloads would then act on it. You can also pick it later in the environment menu above.': 'Uploads and downloads would then act on it. You can also pick it later in the environment menu above.',
+      'Switch to it': 'Switch to it',
+      'Stay on the current environment': 'Stay on the current environment',
+      'Upload and switch': 'Upload and switch',
+      'Switch without uploading': 'Switch without uploading',
+      'Versions of {name} ({branch}).': 'Versions of {name} ({branch}).',
+      'Create an environment to start syncing.': 'Create an environment to start syncing.',
+      'Please name the environment.': 'Please name the environment.',
+      'Created the environment {name}.': 'Created the environment {name}.',
+      'Switched to {name}.': 'Switched to {name}.',
+      'Removed the environment {name}.': 'Removed the environment {name}.',
+      'Renamed the environment to {name}.': 'Renamed the environment to {name}.',
+      'Joined {name}. Switch to it in the environment menu above.': 'Joined {name}. Switch to it in the environment menu above.',
+      'No environment is selected; create or choose one first.': 'No environment is selected; create or choose one first.',
     }
 
     const ZH = {
@@ -324,7 +384,6 @@ window.__ModuleLoader__.load({
       '{count} file(s) differ from the repository': '与仓库有 {count} 个文件不同',
       'The package install failed: {log}': '依赖安装失败：{log}',
       'Packages installed.': '依赖已安装。',
-      'Repository worktree: {path}': '仓库工作树：{path}',
       'This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.':
         '本页同步 profile 配置（package.json、cordis.patch.yml、pnpm-lock.yaml、pnpm-workspace.yaml），以及你在下面添加的插件数据路径。其余内容都留在本机。',
       'remote-only': '仅远端',
@@ -473,23 +532,100 @@ window.__ModuleLoader__.load({
       'The report is long; it was shortened before opening GitHub, and the full text was copied to your clipboard so you can paste it there.': '报告过长，打开 GitHub 前已被缩短；完整内容已复制到剪贴板，可在那里粘贴。',
       'The browser blocked the new tab. Use this link instead:': '浏览器拦截了新标签页，请改用此链接：',
       'Could not determine this plugin\'s repository, so a report cannot be opened.': '无法确定本插件的仓库地址，因此无法打开反馈页面。',
+      'Environment': '环境',
+      'One branch per environment in the same repository: logical separation, not access control, so whoever can read the repository can read every environment.': '同一仓库里的一条独立分支：逻辑隔离，不是权限隔离，能读仓库的人也能读每个环境。',
+      'Each environment keeps its own snapshots, history, rollback points, pending changes, and automatic-upload timer.': '每个环境各自拥有快照、历史、回滚点、待同步差异与自动上传计时。',
+      'Current environment': '当前环境',
+      'Select an environment…': '选择一个环境…',
+      'None selected': '未选择',
+      'Default': '默认',
+      'Active': '当前',
+      'Create environment': '创建环境',
+      'Create an environment': '创建环境',
+      'Each environment owns one branch in the same repository; the first upload creates it.': '每个环境在同一个仓库里占一条分支，第一次上传时创建。',
+      'Environment name': '环境名称',
+      'For example: Work': '例如：公司',
+      'Branch (optional)': '分支名（可选）',
+      'Leave empty to derive one from the name under env/.': '留空则按名称在 env/ 下自动生成。',
+      'Creating…': '正在创建…',
+      '{branch} is not a valid branch name.': '「{branch}」不是合法的分支名。',
+      'The branch {branch} already exists or is already in use.': '分支「{branch}」已存在或已被占用。',
+      'An environment with this name already exists.': '已有同名环境。',
+      'Create': '创建',
+      'About environments': '关于环境',
+      'Names are free text (Chinese is fine) and unique on this device; when an environment is created you either name its branch or let one be derived, and that branch belongs to that environment only.': '名称可写中文、在本机唯一；创建时可以自己填分支名，也可以让插件按名称生成，一条分支只属于一个环境。',
+      'Environments on the remote': '远端可加入的环境',
+      'Find environments': '查找环境',
+      'Looking for environments…': '正在查找环境…',
+      'Join': '加入',
+      'Join {name}': '加入 {name}',
+      'Already added': '已在本机',
+      'This device already has an environment named {name}; rename it before joining.': '本机已有同名环境「{name}」，重命名后才能加入。',
+      'Delete {name}': '删除 {name}',
+      'Delete the remote environment {name}?': '删除远端环境 {name}？',
+      'This environment is not on this device. Deleting it removes the branch {branch} and its snapshots from the remote; no device can join it afterwards.': '该环境不在本机。删除会从远端移除分支 {branch} 及其快照，之后任何设备都无法再加入它。',
+      'Confirm deleting the remote branch': '确认删除远端分支',
+      'Tick the confirmation before deleting the remote branch.': '请先勾选确认删除远端分支。',
+      'Deleted the remote environment {name}.': '已删除远端环境 {name}。',
+      'No environment was found on the remote.': '远端没有找到可加入的环境。',
+      'A remote branch with no snapshot of this profile is not listed.': '没有本 profile 快照的分支不会列出。',
+      'Rename environment': '重命名环境',
+      'Rename': '重命名',
+      'The display name only; the branch and its history stay as they are.': '只改显示名；分支与历史保持不变。',
+      'Remove the environment {name} from this device?': '从本机删除环境 {name}？',
+      'The remote branch {branch} is kept unless you delete it below. Anyone who can read the repository can still read its snapshots.': '远端分支 {branch} 默认保留，勾选下面的选项才会一起删除。能读取该仓库的人仍然可以读取它的快照。',
+      'Also delete the remote branch': '同时删除远端分支',
+      'Select an environment first.': '请先选择一个环境。',
+      'Uploads and downloads apply to {name} ({branch}).': '上传与下载只作用于 {name}（{branch}）。',
+      'Upload to {name}': '上传到 {name}',
+      'Switch to {name}?': '切换到 {name}？',
+      'Uploads and downloads would then act on it. You can also pick it later in the environment menu above.': '切换后上传与下载会作用于它；也可以稍后在上面的环境菜单里选中它。',
+      'Switch to it': '切换过去',
+      'Stay on the current environment': '留在当前环境',
+      'Upload and switch': '上传并切换',
+      'Switch without uploading': '不上传直接切换',
+      'Versions of {name} ({branch}).': '{name}（{branch}）的版本历史。',
+      'Create an environment to start syncing.': '先创建一个环境才能开始同步。',
+      'Please name the environment.': '请填写环境名称。',
+      'Created the environment {name}.': '已创建环境 {name}。',
+      'Switched to {name}.': '已切换到 {name}。',
+      'Removed the environment {name}.': '已删除环境 {name}。',
+      'Renamed the environment to {name}.': '环境已重命名为 {name}。',
+      'Joined {name}. Switch to it in the environment menu above.': '已加入 {name}，可在上面的环境菜单里切换过去。',
+      'No environment is selected; create or choose one first.': '尚未选择环境，请先创建或选择。',
     }
 
     const CSS = `
-.dsh-sync { display: flex; flex-direction: column; gap: 16px; padding: 4px 2px 24px; color: var(--dsw-alias-label-primary); }
-.dsh-sync__card { border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
-.dsh-sync__title { font-size: 15px; font-weight: 600; margin: 0; }
-.dsh-sync__hint { font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 0; line-height: 1.6; }
+/* Section rhythm follows Settings > General: the page title and every group title sit
+   outside, the attributes sit in one bordered card, one row per child. */
+.dsh-sync { display: flex; flex-direction: column; gap: 0; padding: 8px 0; color: var(--dsw-alias-label-primary); }
+.dsh-sync__page { display: flex; flex-direction: column; gap: 8px; }
+.dsh-sync__page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dsh-sync__page-title { margin: 0; font-size: 18px; line-height: 28px; font-weight: 500; }
+.dsh-sync__page-hint { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
+.dsh-sync__group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 10px; min-width: 0; }
+.dsh-sync__group-title { margin: 0; font-size: 13px; line-height: 22px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.dsh-sync__card { min-width: 0; padding: 0 16px; border: 0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l1)); border-radius: var(--dsw-radius-xl, 16px); background: var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-1)); display: flex; flex-direction: column; }
+.dsh-sync__card > * { padding: 16px 0; }
+.dsh-sync__card > * + * { border-top: 0.5px solid var(--dsw-alias-border-l2); }
+.dsh-sync__hint { font-size: 12px; color: var(--dsw-alias-label-tertiary); margin: 0; line-height: 18px; }
 .dsh-sync__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dsh-sync__row--between { justify-content: space-between; }
-.dsh-sync__field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; min-width: 200px; }
+/* A description and its control share one row; the text yields before the control wraps. */
+.dsh-sync__row--between > .dsh-sync__hint:first-child,
+.dsh-sync__row--between > .dsh-sync__label:first-child { flex: 1 1 0; min-width: 0; }
+.dsh-sync__stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* A row of fields keeps its buttons on the input baseline, not the label top. */
+.dsh-sync__row:has(> .dsh-sync__field) { align-items: flex-end; }
+.dsh-sync__field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; min-width: 160px; }
 .dsh-sync__field--day { flex: 0 1 160px; min-width: 140px; }
-.dsh-sync__label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
-.dsh-sync__input, .dsh-sync__select { height: 30px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 0 10px; font-size: 13px; font-family: inherit; }
-.dsh-sync__textarea { border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: inherit; padding: 8px 10px; font-size: 13px; font-family: inherit; resize: vertical; width: 100%; box-sizing: border-box; }
+.dsh-sync__label { font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary); }
+.dsh-sync__value { font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-secondary); }
+.dsh-sync__input, .dsh-sync__select { box-sizing: border-box; height: 36px; border-radius: var(--dsw-radius-md, 8px); border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-2)); color: inherit; padding: 0 12px; font-size: 14px; line-height: 22px; font-family: inherit; }
+.dsh-sync__textarea { border-radius: var(--dsw-radius-md, 8px); border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-2)); color: inherit; padding: 10px 12px; font-size: 14px; line-height: 22px; font-family: inherit; resize: vertical; width: 100%; box-sizing: border-box; }
 .dsh-sync__textarea:read-only { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); }
-.dsh-sync__switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.dsh-sync__button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border-radius: var(--dsw-radius-sm, 8px); border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer; transition: background var(--ds-transition-duration-fast, 0.1s) ease; }
+.dsh-sync__switch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 22px; cursor: pointer; }
+.dsh-sync__button { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 16px; border-radius: var(--dsw-radius-md, 8px); border: 0.5px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 14px; line-height: 1; cursor: pointer; transition: background var(--ds-transition-duration-fast, 0.1s) ease; }
 .dsh-sync__button--secondary { background: var(--dsw-alias-bg-layer-2); }
 @media (hover: hover) { .dsh-sync__button--secondary:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); } }
 .dsh-sync__button--secondary:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-bg-layer-2)); }
@@ -497,7 +633,20 @@ window.__ModuleLoader__.load({
 @media (hover: hover) { .dsh-sync__button--primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); } }
 .dsh-sync__button--primary:active:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); }
 .dsh-sync__button:disabled { opacity: 0.4; cursor: not-allowed; }
-.dsh-sync__chip { font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); }
+.dsh-sync__chip { flex: none; font-size: 12px; line-height: 18px; border-radius: 999px; padding: 1px 9px; border: 0.5px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
+.dsh-sync__help-anchor { position: relative; display: inline-flex; align-items: center; }
+.dsh-sync__help { box-sizing: border-box; width: 16px; height: 16px; padding: 0; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 50%; background: transparent; color: var(--dsw-alias-label-tertiary); font-family: inherit; font-size: 11px; line-height: 15px; text-align: center; cursor: help; }
+@media (hover: hover) { .dsh-sync__help:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-label-tertiary); } }
+.dsh-sync__help:focus-visible { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-label-tertiary); outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }
+/* The same bubble serves hover and click: CSS opens it while the anchor is
+   hovered, the button pins it open (data-open) without changing any style. */
+.dsh-sync__tooltip { position: absolute; top: calc(100% + 8px); left: -6px; z-index: 40; display: none; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 64px)); padding: 8px 10px; border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-tooltip-bg); color: var(--dsw-alias-tooltip-label); font-size: 13px; line-height: 20px; text-align: left; pointer-events: none; animation: dsh-sync-tooltip-in 150ms ease; }
+.dsh-sync__tooltip p { margin: 0; }
+.dsh-sync__tooltip p + p { margin-top: 4px; }
+.dsh-sync__help-anchor:hover .dsh-sync__tooltip, .dsh-sync__tooltip[data-open='true'] { display: block; }
+.dsh-sync__tooltip[data-open='true'] { pointer-events: auto; }
+@keyframes dsh-sync-tooltip-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dsh-sync__tooltip { animation: none; } }
 .dsh-sync__chip--ok { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
 .dsh-sync__chip--conflict { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
 .dsh-sync__chip--unknown { color: var(--dsw-alias-label-secondary); }
@@ -507,6 +656,26 @@ window.__ModuleLoader__.load({
 .dsh-sync__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .dsh-sync__item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
 .dsh-sync__item > .dsh-sync__button { flex: 0 0 auto; white-space: nowrap; }
+/* A refused row keeps the reason under its own name instead of pushing the
+   message to the status card at the bottom of the page. */
+.dsh-sync__item--stacked { flex-direction: column; align-items: stretch; gap: 2px; }
+.dsh-sync__item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* The three row states are one family of glyphs: same 28px box, no frame. The
+   plus is the only one that is a button, so it carries its affordance in the
+   hover and focus states instead of a border that would single it out. */
+.dsh-sync__icon-button { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dsw-alias-label-primary); font-family: inherit; cursor: pointer; transition: background var(--ds-transition-duration-fast, 0.1s) ease; }
+@media (hover: hover) { .dsh-sync__icon-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); } }
+.dsh-sync__icon-button:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-bg-layer-2)); }
+.dsh-sync__icon-button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }
+.dsh-sync__icon-button:disabled { opacity: 0.4; cursor: not-allowed; }
+/* The state glyph and the delete glyph form one cluster at the right edge: the
+   first says what the row means, the second is the one action every row has. */
+.dsh-sync__item-actions { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.dsh-sync__icon-button--danger { color: var(--dsw-alias-label-secondary); }
+@media (hover: hover) { .dsh-sync__icon-button--danger:hover:not(:disabled) { color: var(--dsw-alias-state-error-primary); } }
+.dsh-sync__mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; }
+.dsh-sync__mark--ok { color: var(--dsw-alias-state-success-primary); }
+.dsh-sync__mark--blocked { color: var(--dsw-alias-state-error-primary); cursor: help; }
 .dsh-sync__path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .dsh-sync__confirm { border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-sm, 8px); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .dsh-sync__details { font-size: 12px; color: var(--dsw-alias-label-secondary); }
@@ -514,6 +683,8 @@ window.__ModuleLoader__.load({
 .dsh-sync__overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; background: var(--dsw-alias-bg-mask, color-mix(in srgb, var(--dsw-alias-label-primary) 40%, transparent)); }
 .dsh-sync__dialog { width: min(560px, 94vw); max-height: 72vh; overflow: auto; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .dsh-sync__dialog--wide { width: min(880px, 96vw); }
+/* A dialog stacks its fields, so the row's 200px flex basis must not become a height. */
+.dsh-sync__dialog .dsh-sync__field { flex: 0 0 auto; }
 .dsh-sync__diff { margin: 0; max-height: 52vh; overflow: auto; white-space: pre; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; }
 .dsh-sync__diff-add { color: var(--dsw-alias-state-success-primary); }
 .dsh-sync__diff-del { color: var(--dsw-alias-state-error-primary); }
@@ -579,6 +750,75 @@ window.__ModuleLoader__.load({
           } catch {
             return String(iso)
           }
+        }
+
+        /**
+         * The reader-facing name of one environment.
+         *
+         * The inherited channel has no stored name on purpose: it is whatever
+         * the profile synced before environments existed, so the page calls it
+         * the default one instead of inventing a name into the state file.
+         */
+        const environmentLabel = (environment) => {
+          const name = String(environment?.name ?? '').trim()
+          return name === '' ? t('Default') : name
+        }
+
+        /**
+         * The reader-facing reason an environment action was refused.
+         *
+         * The engine answers in English because it is also a library; the three
+         * environment refusals a reader can hit on purpose are worded here so a
+         * Chinese page never answers in English. Everything else keeps the
+         * engine's own message, which carries details this page cannot know.
+         */
+        const refusalText = (result) => {
+          if (result?.blocked === 'invalid-branch') {
+            return format(t('{branch} is not a valid branch name.'), { branch: String(result.branch ?? '') })
+          }
+          if (result?.blocked === 'branch-conflict') {
+            return format(t('The branch {branch} already exists or is already in use.'), { branch: String(result.branch ?? '') })
+          }
+          if (result?.blocked === 'name-conflict') {
+            return t('An environment with this name already exists.')
+          }
+          return String(result?.message ?? '')
+        }
+
+        /**
+         * The three states of a discovered environment row, drawn instead of
+         * spelled: a plus joins, a check marks the channel this device already
+         * has, and a crossed circle refuses. Words repeated on every row pushed
+         * the branch name out of the way, and the reason a row cannot be joined
+         * belongs in the hover title anyway.
+         */
+        const rowIcon = (kind) => {
+          const stroke = {
+            fill: 'none',
+            stroke: 'currentColor',
+            strokeWidth: 1.6,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+          }
+          const svg = (children) => h(
+            'svg',
+            { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' },
+            children,
+          )
+         if (kind === 'join') return svg(h('path', { d: 'M8 3.5v9M3.5 8h9', ...stroke }))
+         if (kind === 'joined') return svg(h('path', { d: 'M3.6 8.4l3 3 5.8-6.4', ...stroke }))
+          if (kind === 'delete') {
+            return svg([
+              h('path', { key: 'lid', d: 'M2.8 4.8h10.4', ...stroke }),
+              h('path', { key: 'handle', d: 'M6.3 4.8V3.3h3.4v1.5', ...stroke }),
+              h('path', { key: 'body', d: 'M4.6 4.8l.7 8.3h5.4l.7-8.3', ...stroke }),
+              h('path', { key: 'ribs', d: 'M6.9 7.2v3.6M9.1 7.2v3.6', ...stroke }),
+            ])
+          }
+          return svg([
+            h('circle', { key: 'ring', cx: 8, cy: 8, r: 5.8, ...stroke }),
+            h('path', { key: 'slash', d: 'M4.2 4.2l7.6 7.6', ...stroke }),
+          ])
         }
 
         /** Verdicts the version filter offers, in the order the list shows them. */
@@ -833,6 +1073,10 @@ window.__ModuleLoader__.load({
           ['nodeVersion', 'Node'],
           ['gitVersion', 'git'],
           ['launcher', 'Launcher'],
+          ['environment', 'Environment'],
+          ['environmentBranch', 'Environment branch'],
+          ['environmentDefault', 'Default environment'],
+          ['environmentCount', 'Environments'],
           ['remoteConfigured', 'Remote configured'],
           ['autoPush', 'Automatic upload'],
           ['autoPull', 'Check on startup'],
@@ -967,12 +1211,52 @@ window.__ModuleLoader__.load({
           const [feedbackFindings, setFeedbackFindings] = React.useState(null)
           const [envEditable, setEnvEditable] = React.useState(false)
           const [envDirty, setEnvDirty] = React.useState(false)
+          const [createOpen, setCreateOpen] = React.useState(false)
+          const [createName, setCreateName] = React.useState('')
+          const [createBranch, setCreateBranch] = React.useState('')
+          const [createError, setCreateError] = React.useState(null)
+          const [discovered, setDiscovered] = React.useState(null)
+          const [joinError, setJoinError] = React.useState(null)
+          const [switchCandidate, setSwitchCandidate] = React.useState(null)
+          const [renameOpen, setRenameOpen] = React.useState(false)
+          const [renameName, setRenameName] = React.useState('')
+          const [deleteCandidate, setDeleteCandidate] = React.useState(null)
+          /** The environment just created, waiting for the reader's decision to switch. */
+          const [createdEnvironment, setCreatedEnvironment] = React.useState(null)
+          const [envHelpOpen, setEnvHelpOpen] = React.useState(false)
+          /** The environment the draft's per-environment values belong to. */
+          const draftEnvironment = React.useRef(null)
+
+          // The environment help bubble opens on hover and pins open on click. A
+          // click anywhere else releases the pin; Escape is left to the settings
+          // dialog, so the bubble never steals the key that closes the page.
+          React.useEffect(() => {
+            if (!envHelpOpen) return undefined
+            const dismiss = (event) => {
+              if (event.target && typeof event.target.closest === 'function' && event.target.closest('.dsh-sync__help-anchor')) return
+              setEnvHelpOpen(false)
+            }
+            window.addEventListener('pointerdown', dismiss)
+            return () => {
+              window.removeEventListener('pointerdown', dismiss)
+            }
+          }, [envHelpOpen])
 
           const load = React.useCallback(async () => {
             try {
               const next = await post('status', {})
               setStatus(next)
-              setDraft((current) => current ?? next.config)
+              // A switch changes the per-environment values in the draft (the data
+              // path list); keeping the old draft would save one environment's list
+              // into another. The rest of the draft is global and follows either way.
+              setDraft((current) => {
+                const environment = next.environment?.id ?? null
+                if (current === null || draftEnvironment.current !== environment) {
+                  draftEnvironment.current = environment
+                  return next.config
+                }
+                return current
+              })
               setError(null)
             } catch (failure) {
               setError(failure.message)
@@ -1382,6 +1666,217 @@ window.__ModuleLoader__.load({
             }
           }
 
+          /** The environment the page is acting on, as the last status showed. */
+          const activeEnvironment = status?.environment ?? null
+
+          const switchTo = (id, name) =>
+            act('switch', async () => {
+              const result = await post('switchEnvironment', { id })
+              const target = (status?.environments ?? []).find((entry) => entry.id === id)
+              const label = environmentLabel(target ?? { name: String(name ?? ''), branch: id })
+              if (result.blocked === 'unsynced') {
+                setSwitchCandidate({ kind: 'switch', id, name: label, pending: result.pending ?? [] })
+                return { tone: 'warn', message: format(t('Switch to {name}?'), { name: label }) }
+              }
+              if (!result.ok) return { tone: 'error', message: String(result.message ?? '') }
+              return { tone: 'ok', message: format(t('Switched to {name}.'), { name: environmentLabel(result.environment) }) }
+            })
+
+          /**
+           * Finish a switch the engine refused because the outgoing channel has
+           * unuploaded edits. `mode` is the reader's answer: upload them first, or
+           * leave them on this device (nothing is deleted either way).
+           */
+          const confirmSwitch = (mode) =>
+            act('switch', async () => {
+              const candidate = switchCandidate
+              if (!candidate) return { tone: 'error', message: t('No environment is selected; create or choose one first.') }
+              const result = await post('switchEnvironment', { id: candidate.id, onUnsynced: mode })
+              setSwitchCandidate(null)
+              if (result.blocked === 'upload-failed') {
+                return { tone: 'error', message: String(result.upload?.message ?? result.message ?? '') }
+              }
+              if (!result.ok) return { tone: 'error', message: refusalText(result) }
+              return { tone: 'ok', message: format(t('Switched to {name}.'), { name: environmentLabel(result.environment) }) }
+            })
+
+          /** Open the creation form with a blank draft, so one refusal never seeds the next attempt. */
+          const openCreate = () => {
+            setCreateName('')
+            setCreateBranch('')
+            setCreateError(null)
+            setCreateOpen(true)
+          }
+
+          const closeCreate = () => {
+            setCreateOpen(false)
+            setCreateError(null)
+          }
+
+          const createEnvironment = () =>
+            act('env', async () => {
+              const name = createName.trim()
+              if (name === '') return { tone: 'error', message: t('Please name the environment.') }
+              // An empty branch is left out entirely: the engine then derives one
+              // from the name, and the page never has to reproduce that rule.
+              const branch = createBranch.trim()
+              const result = await post('createEnvironment', { name, ...(branch === '' ? {} : { branch }) })
+              if (!result.ok) {
+                // A refused creation keeps the form open with the reason next to
+                // the fields, so the reader corrects the name instead of retyping it.
+                const message = refusalText(result)
+                setCreateError(message)
+                return { tone: 'error', message }
+              }
+              setCreateOpen(false)
+              // Creating does not switch on its own: the page asks, and switching
+              // then runs through the same path the menu uses (including the
+              // question about edits this device has not uploaded yet).
+              setCreatedEnvironment({ id: result.environment.id, name: environmentLabel(result.environment) })
+              return { tone: 'ok', message: format(t('Created the environment {name}.'), { name: environmentLabel(result.environment) }) }
+            })
+
+          /** Take the reader to the environment just created, through the normal switch. */
+          const switchToCreated = () => {
+            const created = createdEnvironment
+            setCreatedEnvironment(null)
+            if (created !== null) void switchTo(created.id, created.name)
+          }
+
+          /** Keep the current channel; the new one is in the menu when it is wanted. */
+          const keepCreated = () => setCreatedEnvironment(null)
+
+          const findEnvironments = async () => {
+            setBusy('discover')
+            setError(null)
+            // A refusal belongs to the list that produced it; the new list carries
+            // its own verdicts, so an old message under a now-joinable row would lie.
+            setJoinError(null)
+            setDiscovered((current) => ({ ...(current ?? {}), loading: true, error: null }))
+            try {
+              const result = await post('discoverEnvironments', {})
+              setDiscovered({
+                loading: false,
+                error: result.ok === false ? String(result.message ?? '') : null,
+                environments: result.environments ?? [],
+                truncated: result.truncated === true,
+              })
+            } catch (failure) {
+              setDiscovered({ loading: false, error: failure.message, environments: [] })
+            } finally {
+              setBusy(null)
+            }
+          }
+
+          /**
+           * One discovered row, updated in place after the engine's answer.
+           *
+           * The list is fetched once when the page opens; a join changes what the
+           * row means, so the row is corrected from the answer instead of leaving
+           * a stale button until the next discovery.
+           */
+          const patchDiscoveredRow = (branch, patch) => {
+            setDiscovered((current) => {
+              if (current === null) return current
+              return {
+                ...current,
+                environments: (current.environments ?? []).map((row) => (row.branch === branch ? { ...row, ...patch } : row)),
+              }
+            })
+          }
+
+          /** Drop one discovered row whose branch no longer exists on the remote. */
+          const dropDiscoveredRow = (branch) => {
+            setDiscovered((current) => {
+              if (current === null) return current
+              return { ...current, environments: (current.environments ?? []).filter((row) => row.branch !== branch) }
+            })
+          }
+
+          /**
+           * Make a discovered channel available here. Joining never switches:
+           * the select above is the one control that changes the current
+           * environment, and its switch is what asks about unuploaded edits.
+           */
+          const joinEnvironment = (branch) =>
+            act('env', async () => {
+              setJoinError(null)
+              const entry = (discovered?.environments ?? []).find((row) => row.branch === branch)
+              const result = await post('joinEnvironment', { branch })
+              if (!result.ok) {
+                // The list sits at the top of the page and the status line at the
+                // bottom, so a refusal is repeated next to the row that was pressed.
+                const clash = String(entry?.name ?? '').trim()
+                const message = result.blocked === 'name-conflict' && clash !== ''
+                  ? format(t('This device already has an environment named {name}; rename it before joining.'), { name: clash })
+                  : refusalText(result)
+                setJoinError({ branch, message })
+                if (result.blocked === 'name-conflict') patchDiscoveredRow(branch, { nameConflict: true })
+                return { tone: 'error', message }
+              }
+              patchDiscoveredRow(branch, { known: true, nameConflict: false })
+              return { tone: 'ok', message: format(t('Joined {name}. Switch to it in the environment menu above.'), { name: environmentLabel(result.environment) }) }
+            })
+
+          const renameEnvironment = () =>
+            act('env', async () => {
+              if (!activeEnvironment) return { tone: 'error', message: t('No environment is selected; create or choose one first.') }
+              const result = await post('renameEnvironment', { id: activeEnvironment.id, name: renameName })
+              if (!result.ok) return { tone: 'error', message: refusalText(result) }
+              setRenameOpen(false)
+              setRenameName('')
+              return { tone: 'ok', message: format(t('Renamed the environment to {name}.'), { name: environmentLabel(result.environment) }) }
+            })
+
+          /**
+           * The environment a deletion was started from.
+           *
+           * A channel this device already has deletes the local registration (and,
+           * on request, the remote branch). A channel that only exists on the
+           * remote has nothing local to remove, so the same dialog asks for the
+           * remote branch itself and needs the confirmation before it can remove.
+           */
+          const openDelete = (entry) => {
+            const local = (status?.environments ?? []).find((row) => row.branch === entry.branch)
+            setDeleteCandidate({
+              mode: local === undefined ? 'remote' : 'local',
+              id: local === undefined ? entry.branch : local.id,
+              branch: entry.branch,
+              name: environmentLabel(local ?? entry),
+              deleteRemote: false,
+            })
+          }
+
+          const removeEnvironment = () =>
+            act('delete', async () => {
+              const candidate = deleteCandidate
+              if (!candidate) return { tone: 'error', message: t('Select an environment first.') }
+              if (candidate.mode === 'remote') {
+                if (candidate.deleteRemote !== true) {
+                  return { tone: 'error', message: t('Tick the confirmation before deleting the remote branch.') }
+                }
+                const result = await post('deleteRemoteEnvironment', { branch: candidate.branch, confirm: true })
+                if (!result.ok) return { tone: 'error', message: refusalText(result) }
+                setDeleteCandidate(null)
+                dropDiscoveredRow(candidate.branch)
+                return { tone: 'ok', message: format(t('Deleted the remote environment {name}.'), { name: candidate.name }) }
+              }
+              const result = await post('deleteEnvironment', {
+                id: candidate.id,
+                confirm: true,
+                deleteRemote: candidate.deleteRemote === true,
+              })
+              if (!result.ok) return { tone: 'error', message: refusalText(result) }
+              setDeleteCandidate(null)
+              // The row stays listed unless its branch is gone as well: a kept
+              // branch is joinable again from the same list.
+              if (candidate.deleteRemote === true) {
+                dropDiscoveredRow(candidate.branch)
+              } else {
+                patchDiscoveredRow(candidate.branch, { known: false, nameConflict: false })
+              }
+              return { tone: 'ok', message: format(t('Removed the environment {name}.'), { name: candidate.name }) }
+            })
           /** Open the feedback dialog with a blank draft and start loading diagnostics. */
           const openFeedback = () => {
             setFeedback({ reportType: 'Bug', summary: '', steps: '', expected: '', logs: '', environment: '', attachEnvironment: true, confirmed: false })
@@ -1506,6 +2001,8 @@ window.__ModuleLoader__.load({
           }
           const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, uploadIntervalValue: 1, uploadIntervalUnit: 'hour', dataPaths: [] }
           const configured = String(config.repoUrl ?? '').trim().length > 0
+          const currentEnvironment = status?.environment ?? null
+          const environments = status?.environments ?? []
           const head = headLabel(status?.head)
           const pending = (status?.diff ?? []).filter((row) => row.status !== 'same')
           // An empty repository makes every local file "local only", which reads as
@@ -1531,33 +2028,314 @@ window.__ModuleLoader__.load({
           })()
 
           React.useEffect(() => {
-            if (configured) void loadVersions(filterDraft, 1)
-          }, [configured, refreshKey, loadVersions])
+            if (configured && currentEnvironment) void loadVersions(filterDraft, 1)
+          }, [configured, currentEnvironment?.id, refreshKey, loadVersions])
+
+          // A configured device looks for existing remote environments once, so a
+          // second device sees "Work" without being told a branch name. The manual
+          // button re-runs it; doing it on every refresh would fetch the whole
+          // remote after each upload for no visible gain.
+          React.useEffect(() => {
+            if (!configured) return undefined
+            let cancelled = false
+            void (async () => {
+              try {
+                const result = await post('discoverEnvironments', {})
+                if (cancelled) return
+                setDiscovered({
+                  loading: false,
+                  error: result.ok === false ? String(result.message ?? '') : null,
+                  environments: result.environments ?? [],
+                  truncated: result.truncated === true,
+                })
+              } catch (failure) {
+                if (!cancelled) setDiscovered({ loading: false, error: failure.message, environments: [] })
+              }
+            })()
+            return () => { cancelled = true }
+          }, [configured])
 
           return h(
             'div',
             { className: 'dsh-sync' },
             h('style', { key: 'css' }, CSS),
             h(
-              'section',
-              { className: 'dsh-sync__card' },
+              'div',
+              { className: 'dsh-sync__page' },
               h(
                 'div',
-                { className: 'dsh-sync__row dsh-sync__row--between' },
-                h('h3', { className: 'dsh-sync__title' }, t('Settings sync')),
+                { className: 'dsh-sync__page-head' },
+                h('h2', { className: 'dsh-sync__page-title' }, t('Settings sync')),
                 h(
                   'button',
                   { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: openFeedback },
                   t('Report a problem'),
                 ),
               ),
-              h('p', { className: 'dsh-sync__hint' }, t('Back up and restore this profile through a git repository.')),
-              h('p', { className: 'dsh-sync__hint' }, t('This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.')),
+              h('p', { className: 'dsh-sync__page-hint' }, t('Back up and restore this profile through a git repository.')),
+              h('p', { className: 'dsh-sync__page-hint' }, t('This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.')),
+            ),
+            h(
+              'div',
+              { className: 'dsh-sync__group-head' },
+              h(
+                'h3',
+                { className: 'dsh-sync__group-title' },
+                t('Environment'),
+                h(
+                  'span',
+                  { className: 'dsh-sync__help-anchor' },
+                  h(
+                    'button',
+                    {
+                      className: 'dsh-sync__help',
+                      type: 'button',
+                      'aria-label': t('About environments'),
+                      'aria-expanded': envHelpOpen,
+                      'aria-describedby': 'dsh-sync-environment-help',
+                      onClick: () => setEnvHelpOpen((open) => !open),
+                    },
+                    '?',
+                  ),
+                  // Hover opens this bubble through CSS; a click pins it open with
+                  // `data-open`. One bubble, so both paths look identical.
+                  h(
+                    'div',
+                    {
+                      className: 'dsh-sync__tooltip',
+                      id: 'dsh-sync-environment-help',
+                      role: 'tooltip',
+                      'data-open': envHelpOpen,
+                    },
+                    h('p', null, t('Each environment keeps its own snapshots, history, rollback points, pending changes, and automatic-upload timer.')),
+                    h('p', null, t('One branch per environment in the same repository: logical separation, not access control, so whoever can read the repository can read every environment.')),
+                    h('p', null, t('Names are free text (Chinese is fine) and unique on this device; when an environment is created you either name its branch or let one be derived, and that branch belongs to that environment only.')),
+                  ),
+                ),
+              ),
+              h(
+                'span',
+                { className: 'dsh-sync__chip' },
+                currentEnvironment
+                  ? t(currentEnvironment.default ? 'Default' : 'Active')
+                  : t('None selected'),
+              ),
             ),
             h(
               'section',
               { className: 'dsh-sync__card' },
-              h('div', { className: 'dsh-sync__row dsh-sync__row--between' }, h('strong', null, t('Repository'))),
+              currentEnvironment
+                ? null
+                : h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('Select an environment first.')),
+              h(
+                'div',
+                { className: 'dsh-sync__row' },
+                h(
+                  'label',
+                  { className: 'dsh-sync__field' },
+                  h('span', { className: 'dsh-sync__label' }, t('Current environment')),
+                  h(
+                    'select',
+                    {
+                      className: 'dsh-sync__select',
+                      value: currentEnvironment?.id ?? '',
+                      disabled: busy !== null,
+                      onChange: (event) => {
+                        const id = event.target.value
+                        if (id !== '' && id !== currentEnvironment?.id) void switchTo(id)
+                      },
+                    },
+                    h('option', { value: '', disabled: true }, t('Select an environment…')),
+                    environments.map((environment) =>
+                      h('option', { key: environment.id, value: environment.id }, environmentLabel(environment) + ' · ' + environment.branch),
+                    ),
+                  ),
+                ),
+              ),
+              h(
+                'details',
+                { className: 'dsh-sync__details' },
+                h('summary', null, t('Environments on the remote')),
+                h(
+                  'div',
+                  { className: 'dsh-sync__row', style: { marginTop: 6 } },
+                  h(
+                    'button',
+                    {
+                      className: 'dsh-sync__button dsh-sync__button--secondary',
+                      type: 'button',
+                      disabled: busy !== null || !configured,
+                      onClick: () => { void findEnvironments() },
+                    },
+                    discovered?.loading === true ? t('Looking for environments…') : t('Find environments'),
+                  ),
+                ),
+                !configured ? h('p', { className: 'dsh-sync__hint' }, t('Configure a remote URL first.')) : null,
+                discovered?.error ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, discovered.error) : null,
+                discovered && discovered.loading !== true && (discovered.environments ?? []).length === 0 && configured
+                  ? h('p', { className: 'dsh-sync__hint' }, t('No environment was found on the remote.'))
+                  : null,
+                (discovered?.environments ?? []).length > 0
+                  ? h(
+                      'ul',
+                      { className: 'dsh-sync__list', style: { marginTop: 6 } },
+                      discovered.environments.map((entry) => {
+                        // A row whose published name already exists here cannot be
+                        // registered: the engine refuses it, and the page says so
+                        // before the button is pressed instead of after.
+                        const blocked = entry.known !== true && entry.nameConflict === true
+                        const refusal = blocked
+                          ? format(t('This device already has an environment named {name}; rename it before joining.'), { name: entry.name })
+                          : null
+                        const failure = joinError?.branch === entry.branch ? joinError.message : null
+                        return h(
+                          'li',
+                          { className: 'dsh-sync__item dsh-sync__item--stacked', key: entry.branch },
+                          h(
+                            'div',
+                            { className: 'dsh-sync__item-row' },
+                            h(
+                              'span',
+                              null,
+                              h('span', { className: 'dsh-sync__path' }, environmentLabel(entry)),
+                              h('span', { className: 'dsh-sync__hint', style: { marginLeft: 8 } }, entry.branch),
+                            ),
+                            h(
+                              'span',
+                              { className: 'dsh-sync__item-actions' },
+                              entry.known
+                                ? h(
+                                    'span',
+                                    {
+                                      className: 'dsh-sync__mark dsh-sync__mark--ok',
+                                      role: 'img',
+                                      title: t('Already added'),
+                                      'aria-label': t('Already added'),
+                                    },
+                                    rowIcon('joined'),
+                                  )
+                                : blocked
+                                  ? h(
+                                      'span',
+                                      {
+                                        className: 'dsh-sync__mark dsh-sync__mark--blocked',
+                                        role: 'img',
+                                        title: refusal,
+                                        'aria-label': refusal,
+                                      },
+                                      rowIcon('blocked'),
+                                    )
+                                  : h(
+                                      'button',
+                                      {
+                                        className: 'dsh-sync__icon-button',
+                                        type: 'button',
+                                        disabled: busy !== null,
+                                        title: t('Join'),
+                                        'aria-label': format(t('Join {name}'), { name: environmentLabel(entry) }),
+                                        onClick: () => { void joinEnvironment(entry.branch) },
+                                      },
+                                      rowIcon('join'),
+                                    ),
+                              h(
+                                'button',
+                                {
+                                  className: 'dsh-sync__icon-button dsh-sync__icon-button--danger',
+                                  type: 'button',
+                                  disabled: busy !== null,
+                                  title: format(t('Delete {name}'), { name: environmentLabel(entry) }),
+                                  'aria-label': format(t('Delete {name}'), { name: environmentLabel(entry) }),
+                                  onClick: () => openDelete(entry),
+                                },
+                                rowIcon('delete'),
+                              ),
+                            ),
+                          ),
+                          failure === null
+                            ? null
+                            : h('p', { className: 'dsh-sync__hint dsh-sync__error', style: { margin: 0 } }, failure),
+                        )
+                      }),
+                    )
+                  : null,
+                h(
+                  'p',
+                  { className: 'dsh-sync__hint', style: { marginTop: 6 } },
+                  t('A remote branch with no snapshot of this profile is not listed.'),
+                ),
+              ),
+              // The select above is the only control that switches channels;
+              // creating and renaming only change the list it offers.
+              h(
+                'div',
+                { className: 'dsh-sync__row' },
+                currentEnvironment
+                  ? h(
+                      'button',
+                      {
+                        className: 'dsh-sync__button dsh-sync__button--secondary',
+                        type: 'button',
+                        disabled: busy !== null,
+                        onClick: () => {
+                          setRenameName(String(currentEnvironment.name ?? ''))
+                          setRenameOpen((open) => !open)
+                        },
+                      },
+                      t('Rename environment'),
+                    )
+                  : null,
+                h(
+                  'button',
+                  {
+                    className: 'dsh-sync__button dsh-sync__button--secondary',
+                    type: 'button',
+                    disabled: busy !== null,
+                    onClick: openCreate,
+                  },
+                  t('Create environment'),
+                ),
+              ),
+              renameOpen && currentEnvironment
+                ? h(
+                    'div',
+                    { className: 'dsh-sync__confirm' },
+                    h('p', { className: 'dsh-sync__hint' }, t('The display name only; the branch and its history stay as they are.')),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h('input', {
+                        className: 'dsh-sync__input',
+                        value: renameName,
+                        spellCheck: false,
+                        onChange: (event) => setRenameName(event.target.value),
+                      }),
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--secondary',
+                          type: 'button',
+                          disabled: busy !== null || renameName.trim() === '',
+                          onClick: renameEnvironment,
+                        },
+                        t('Rename'),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: () => setRenameOpen(false) },
+                        t('Cancel'),
+                      ),
+                    ),
+                  )
+                : null,
+            ),
+            h(
+              'div',
+              { className: 'dsh-sync__group-head' },
+              h('h3', { className: 'dsh-sync__group-title' }, t('Repository')),
+            ),
+            h(
+              'section',
+              { className: 'dsh-sync__card' },
               h(
                 'div',
                 { className: 'dsh-sync__row' },
@@ -1571,17 +2349,6 @@ window.__ModuleLoader__.load({
                     placeholder: 'git@github.com:me/dsh-config.git',
                     spellCheck: false,
                     onChange: (event) => setDraft({ ...config, repoUrl: event.target.value }),
-                  }),
-                ),
-                h(
-                  'label',
-                  { className: 'dsh-sync__field' },
-                  h('span', { className: 'dsh-sync__label' }, t('Branch')),
-                  h('input', {
-                    className: 'dsh-sync__input',
-                    value: String(config.branch ?? 'main'),
-                    spellCheck: false,
-                    onChange: (event) => setDraft({ ...config, branch: event.target.value }),
                   }),
                 ),
               ),
@@ -1646,12 +2413,15 @@ window.__ModuleLoader__.load({
                 ),
               ),
               h('p', { className: 'dsh-sync__hint' }, t('A change on this device is uploaded once the interval has passed.')),
-              status?.repoDir ? h('p', { className: 'dsh-sync__hint dsh-sync__path' }, format(t('Repository worktree: {path}'), { path: status.repoDir })) : null,
+            ),
+            h(
+              'div',
+              { className: 'dsh-sync__group-head' },
+              h('h3', { className: 'dsh-sync__group-title' }, t('Plugin data')),
             ),
             h(
               'section',
               { className: 'dsh-sync__card' },
-              h('div', { className: 'dsh-sync__row dsh-sync__row--between' }, h('strong', null, t('Plugin data'))),
               h('p', { className: 'dsh-sync__hint' }, t('Files and folders under the Harness home that plugins keep their own settings in.')),
               (status?.dataPaths ?? []).length === 0
                 ? h('p', { className: 'dsh-sync__hint' }, t('No data paths yet.'))
@@ -1724,27 +2494,27 @@ window.__ModuleLoader__.load({
                 : null,
             ),
             h(
+              'div',
+              { className: 'dsh-sync__group-head' },
+              h('h3', { className: 'dsh-sync__group-title' }, t('Status')),
+              h(
+                'span',
+                { className: 'dsh-sync__chip' },
+                status?.remote ? t('Configured') : t('Not configured'),
+              ),
+            ),
+            h(
               'section',
               { className: 'dsh-sync__card' },
-              h(
-                'div',
-                { className: 'dsh-sync__row dsh-sync__row--between' },
-                h('strong', null, t('Status')),
-                h(
-                  'span',
-                  { className: 'dsh-sync__chip' },
-                  status?.remote ? t('Configured') : t('Not configured'),
-                ),
-              ),
               status === null
                 ? h('p', { className: 'dsh-sync__hint' }, busy === null && error ? t('The settings API is unavailable. Reload the page after the Host finishes starting.') : t('Loading…'))
                 : h(
                     'div',
-                    null,
+                    { className: 'dsh-sync__stack' },
                     h(
                       'div',
                       { className: 'dsh-sync__row dsh-sync__row--between' },
-                      h('span', { className: 'dsh-sync__hint' }, t('Branch head')),
+                      h('span', { className: 'dsh-sync__label' }, t('Branch head')),
                       h(
                         'span',
                         {
@@ -1759,7 +2529,7 @@ window.__ModuleLoader__.load({
                       ? h(
                           'div',
                           { className: 'dsh-sync__row dsh-sync__row--between' },
-                          h('span', { className: 'dsh-sync__hint' }, t('Plugin compatibility')),
+                          h('span', { className: 'dsh-sync__label' }, t('Plugin compatibility')),
                           h(
                             'span',
                             { className: compatibilityClass(status.compatibility.status) },
@@ -1790,11 +2560,13 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { className: 'dsh-sync__row dsh-sync__row--between' },
-                      h('span', { className: 'dsh-sync__hint' }, t('Pending changes')),
+                      h('span', { className: 'dsh-sync__label' }, t('Pending changes')),
                       h(
                         'span',
-                        { className: 'dsh-sync__hint' },
-                        !configured
+                        { className: 'dsh-sync__value' },
+                        !currentEnvironment
+                          ? t('Select an environment first.')
+                          : !configured
                           ? t('Configure a remote URL first.')
                           : seedPending
                           ? t('The repository has no configuration yet; upload seeds it.')
@@ -1811,7 +2583,7 @@ window.__ModuleLoader__.load({
                       ? h(
                           'div',
                           { className: 'dsh-sync__row dsh-sync__row--between' },
-                          h('span', { className: 'dsh-sync__hint' }, t('Rollback point')),
+                          h('span', { className: 'dsh-sync__label' }, t('Rollback point')),
                           h('span', { className: 'dsh-sync__path' }, formatTime(status.rollback.createdAt)),
                         )
                       : null,
@@ -1853,21 +2625,32 @@ window.__ModuleLoader__.load({
                       : null,
                   ),
               h(
+                'p',
+                { className: 'dsh-sync__hint' },
+                currentEnvironment
+                  ? format(t('Uploads and downloads apply to {name} ({branch}).'), { name: environmentLabel(currentEnvironment), branch: currentEnvironment.branch })
+                  : t('Create an environment to start syncing.'),
+              ),
+              h(
                 'div',
                 { className: 'dsh-sync__row' },
                 h(
                   'button',
-                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null || !configured, onClick: check },
+                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null || !configured || !currentEnvironment, onClick: check },
                   busy === 'check' ? t('Checking…') : t('Check'),
                 ),
                 h(
                   'button',
-                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null || !configured, onClick: upload },
-                  busy === 'upload' ? t('Uploading…') : t('Upload'),
+                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null || !configured || !currentEnvironment, onClick: upload },
+                  busy === 'upload'
+                    ? t('Uploading…')
+                    : currentEnvironment
+                      ? format(t('Upload to {name}'), { name: environmentLabel(currentEnvironment) })
+                      : t('Upload'),
                 ),
                 h(
                   'button',
-                  { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null || !configured, onClick: () => download(false) },
+                  { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null || !configured || !currentEnvironment, onClick: () => download(false) },
                   busy === 'download' ? t('Downloading…') : t('Download and apply'),
                 ),
               ),
@@ -2021,12 +2804,21 @@ window.__ModuleLoader__.load({
               error ? h('div', { className: 'dsh-sync__hint dsh-sync__error' }, error) : null,
             ),
             h(
+              'div',
+              { className: 'dsh-sync__group-head' },
+              h('h3', { className: 'dsh-sync__group-title' }, t('Version history')),
+            ),
+            h(
               'section',
               { className: 'dsh-sync__card' },
               h(
                 'div',
                 { className: 'dsh-sync__row dsh-sync__row--between' },
-                h('strong', null, t('Version history')),
+                h(
+                  'p',
+                  { className: 'dsh-sync__hint' },
+                  t('Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.'),
+                ),
                 h(
                   'button',
                   {
@@ -2038,11 +2830,13 @@ window.__ModuleLoader__.load({
                   loadingVersions ? t('Loading versions…') : t('Refresh'),
                 ),
               ),
-              h(
-                'p',
-                { className: 'dsh-sync__hint' },
-                t('Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.'),
-              ),
+              currentEnvironment
+                ? h(
+                    'p',
+                    { className: 'dsh-sync__hint' },
+                    format(t('Versions of {name} ({branch}).'), { name: environmentLabel(currentEnvironment), branch: currentEnvironment.branch }),
+                  )
+                : null,
               h(
                 'div',
                 { className: 'dsh-sync__row' },
@@ -2130,6 +2924,8 @@ window.__ModuleLoader__.load({
                 : null,
               !configured
                 ? h('p', { className: 'dsh-sync__hint' }, t('Configure a remote URL first.'))
+                : !currentEnvironment
+                  ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('Select an environment first.'))
                 : versions === null || loadingVersions
                   ? h('p', { className: 'dsh-sync__hint' }, t('Loading versions…'))
                   : (versions ?? []).length === 0
@@ -2422,6 +3218,194 @@ window.__ModuleLoader__.load({
                           onClick: () => setRestoreCandidate(null),
                         },
                         t('Close'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+            switchCandidate
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog' },
+                    h('strong', null, format(t('Switch to {name}?'), { name: switchCandidate.name })),
+                    h(
+                      'p',
+                      { className: 'dsh-sync__hint' },
+                      format(t('This device has unsynced edits to: {files}'), {
+                        files: (switchCandidate.pending ?? []).map((row) => row.file).join(', '),
+                      }),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null, onClick: () => confirmSwitch('upload') },
+                        t('Upload and switch'),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => confirmSwitch('discard') },
+                        t('Switch without uploading'),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => setSwitchCandidate(null) },
+                        t('Cancel'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+            createdEnvironment
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog' },
+                    h('strong', null, format(t('Created the environment {name}.'), { name: createdEnvironment.name })),
+                    h('p', { className: 'dsh-sync__hint' }, t('Uploads and downloads would then act on it. You can also pick it later in the environment menu above.')),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null, onClick: switchToCreated },
+                        t('Switch to it'),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: keepCreated },
+                        t('Stay on the current environment'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+            deleteCandidate
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog' },
+                    h('strong', null, deleteCandidate.mode === 'remote'
+                      ? format(t('Delete the remote environment {name}?'), { name: deleteCandidate.name })
+                      : format(t('Remove the environment {name} from this device?'), { name: deleteCandidate.name })),
+                    h('p', { className: 'dsh-sync__hint' }, deleteCandidate.mode === 'remote'
+                      ? format(t('This environment is not on this device. Deleting it removes the branch {branch} and its snapshots from the remote; no device can join it afterwards.'), { branch: deleteCandidate.branch })
+                      : format(t('The remote branch {branch} is kept unless you delete it below. Anyone who can read the repository can still read its snapshots.'), { branch: deleteCandidate.branch })),
+                    h(
+                      'label',
+                      { className: 'dsh-sync__switch' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: deleteCandidate.deleteRemote === true,
+                        onChange: (event) => setDeleteCandidate({ ...deleteCandidate, deleteRemote: event.target.checked }),
+                      }),
+                      deleteCandidate.mode === 'remote'
+                        ? t('Confirm deleting the remote branch')
+                        : t('Also delete the remote branch'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--primary',
+                          type: 'button',
+                          // A remote-only row has nothing local to delete: the
+                          // confirmation is the whole decision, so it gates the button.
+                          disabled: busy !== null || (deleteCandidate.mode === 'remote' && deleteCandidate.deleteRemote !== true),
+                          onClick: removeEnvironment,
+                        },
+                        t('Remove'),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => setDeleteCandidate(null) },
+                        t('Cancel'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+            createOpen
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    {
+                      className: 'dsh-sync__dialog',
+                      // Enter submits here the way a short form is expected to; a
+                      // focused button keeps its own behaviour.
+                      onKeyDown: (event) => {
+                        if (event.key !== 'Enter') return
+                        if (event.target?.tagName === 'BUTTON') return
+                        if (busy !== null || createName.trim() === '') return
+                        event.preventDefault()
+                        void createEnvironment()
+                      },
+                    },
+                    h('strong', null, t('Create an environment')),
+                    h('p', { className: 'dsh-sync__hint' }, t('Each environment owns one branch in the same repository; the first upload creates it.')),
+                    h(
+                      'label',
+                      { className: 'dsh-sync__field' },
+                      h('span', { className: 'dsh-sync__label' }, t('Environment name')),
+                      h('input', {
+                        className: 'dsh-sync__input',
+                        value: createName,
+                        placeholder: t('For example: Work'),
+                        spellCheck: false,
+                        autoFocus: true,
+                        onChange: (event) => {
+                          setCreateName(event.target.value)
+                          setCreateError(null)
+                        },
+                      }),
+                    ),
+                    h(
+                      'label',
+                      { className: 'dsh-sync__field' },
+                      h('span', { className: 'dsh-sync__label' }, t('Branch (optional)')),
+                      h('input', {
+                        className: 'dsh-sync__input',
+                        value: createBranch,
+                        spellCheck: false,
+                        onChange: (event) => {
+                          setCreateBranch(event.target.value)
+                          setCreateError(null)
+                        },
+                      }),
+                      h('span', { className: 'dsh-sync__hint' }, t('Leave empty to derive one from the name under env/.')),
+                    ),
+                    // A refusal stays next to the fields it is about, so the form
+                    // is corrected instead of retyped.
+                    createError ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, createError) : null,
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--primary',
+                          type: 'button',
+                          disabled: busy !== null || createName.trim() === '',
+                          onClick: createEnvironment,
+                        },
+                        busy === 'env' ? t('Creating…') : t('Create'),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: closeCreate },
+                        t('Cancel'),
                       ),
                     ),
                   ),

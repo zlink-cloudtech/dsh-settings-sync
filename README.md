@@ -4,7 +4,7 @@ A DeepSeek Harness plugin that keeps one profile's configuration in a git reposi
 
 中文版：[README-zh.md](README-zh.md)
 
-![The Settings sync page: remote URL and branch, the automatic-upload switches and the upload interval, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
+![The Settings sync page: the environment selector with its help button and its create button, the remote URL, the automatic-upload switches and the upload interval, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
 
 ## What it syncs
 
@@ -46,10 +46,11 @@ Installing writes only the profile's dependency entry and `dsh.profile.bundles`;
 
 ## Use
 
-1. Open **Settings → Settings sync**, enter the remote URL and branch (for example `git@github.com:me/dsh-config.git` and `main`), and save.
-2. On device A press **Upload**: this device's configuration is committed and pushed. An empty repository works too — the first upload creates the configured branch and writes the snapshot.
-3. On device B install the plugin, then press **Download and apply**: the current profile is backed up, the snapshot is mirrored onto the device, and the page asks you to restart DSH. **Roll back** returns to the state before the download.
-4. Turn on **Auto upload** (a change on this device is uploaded once the interval has passed) and **Check at startup** when the sync should run on its own.
+1. Open **Settings → Settings sync**, enter the remote URL (for example `git@github.com:me/dsh-config.git`), and save. The profile starts in the **default** environment, whose branch is the one this device already used (`main` on a new install).
+2. To keep two configurations apart — work and home, for example — create an environment on the same card: give it a name, and optionally the branch it should own (leave the branch empty to derive one). See [README.md §Environments](#environments).
+3. On device A press **Upload to …**: this device's configuration is committed and pushed to the current environment. An empty repository works too — the first upload creates that environment's branch and writes the snapshot.
+4. On device B install the plugin, add the environment (on a fresh device press the **+** in **Environments on the remote**, then choose it in **Current environment**), then press **Download and apply**: the current profile is backed up, the snapshot is mirrored onto the device, and the page asks you to restart DSH. **Roll back** returns to the state before the download.
+5. Turn on **Auto upload** (a change on this device is uploaded once the interval has passed, in the current environment) and **Check at startup** when the sync should run on its own.
 
 On a device that already carries a configuration of its own, the first download asks before it writes anything:
 
@@ -78,11 +79,32 @@ Plugin data is not merged line by line: its format belongs to the plugin that wr
 
 In the repository a data path is stored under `profiles/<profile>/data/<path>`, mirroring the home. The manifest records `kind`, digest, byte size and, for a directory, its file and empty-directory counts.
 
+## Environments
+
+One repository can hold several **environments**, and each one is a separate branch: its own snapshots, version history, drift anchors, rollback points, pending changes, plugin-data selection, and automatic-upload timer. A work laptop and a home machine can share one repository without seeing each other's pending changes.
+
+Environment names are free text (Chinese is fine) and unique on one device. The branch is chosen when the environment is created: leave the field empty and one is derived inside the plugin's reserved `env/` namespace — `公司` becomes `env/e-<short digest>`, `Home Lab` becomes `env/home-lab` — so a display name never has to become a pinyin branch; type one and it is used exactly as written, which is how a channel follows an existing convention or a branch protection rule. The channel configured before environments existed is the **default** environment: its branch is whatever `branch` was (`main`, `master`, or a custom name), and it is selected on upgrade with no migration step and no re-upload.
+
+The page always shows the current environment, and **Upload**, **Check**, and **Download and apply** act only on it. A **?** beside the heading shows the longer explanation while you hover it, or after you click it, so the card itself stays short; clicking the **?** again or clicking anywhere else closes it. Creating and switching live on the same card:
+
+- **Create environment** (beside **Rename environment**) opens a small form with the environment name and an optional branch. The name is what the page and the other devices show; the branch is where the snapshots live and is created by the first upload. Leaving the branch empty derives it from the name (`env/home-lab` for `Home Lab`), so nothing has to be translated by hand; a branch you type is used verbatim, and a name git cannot check out is refused with that name in the message. After it is created the page asks whether to switch to it: **Switch to it** runs the same switch the menu runs (including the question about edits this device has not uploaded yet), and **Stay on the current environment** leaves the current channel selected — the new one is in the menu whenever it is wanted.
+- Choosing another environment switches to it. When the current environment has edits that were not uploaded yet, the page asks first: **Upload and switch** uploads them to the current environment, **Switch without uploading** leaves them on this device (nothing is deleted), and **Cancel** stays where you are. Switching never starts an automatic upload, and it resets the automatic-upload countdown.
+- **Environments on the remote** lists, by display name, the channels another device already uploaded. Each row ends in a state glyph and a delete glyph. The state glyph is **+** (adds the channel to this device without selecting it — pick it in **Current environment** to switch to it), a green check (a channel this device already has), or a crossed circle (a channel whose display name is already used here — the hover title names the local environment that holds it, and renaming that one makes the row joinable). The trash glyph deletes that row's environment: for a channel this device already has, the removal dialog keeps the remote branch unless **Also delete the remote branch** is checked; for a channel that exists only on the remote, the dialog says so and **Remove** stays disabled until **Confirm deleting the remote branch** is checked. **Find environments** refreshes the list. A branch counts only when it carries a snapshot of this profile; the name comes from the snapshot manifest.
+- **Rename environment** changes only the display name; the branch and its history stay as they are. Removing an environment always asks again, and removing the current one leaves no environment selected: every action is disabled with an explanation until you choose or create one.
+
+Environments are **logical separation, not access control**. Each one is a branch in the same repository, so anyone who can read the repository, or who holds credentials for any branch, can read every environment's snapshots. Use separate repositories when the configurations must not be readable by the same people.
+
+A branch belongs to only one environment. Creating one refuses a display name already used on this device and a branch that already exists locally, on the remote, or in another environment, and the refusal names the conflicting branch; a branch name git rejects is refused before anything is written. A remote channel keeps the name its snapshot publishes, so joining one that names an environment this device already has is refused too: rename the local environment first, and the row turns joinable the next time the list is read.
+
+Upgrading needs no action: the branch this profile already used becomes the default environment, unchanged and still selected.
+
 ## How sync works
 
-**Upload** writes this device's edited files into the repository. A file this device never touched keeps whatever the remote merged in, so an older copy cannot silently revert another device's change. When both sides changed the same file, the plugin reconciles the local edit against the merged result using the previous upload as the common ancestor.
+Everything below happens inside the **current environment** (`pull` reports it as `environment`, and history and rollback never cross into another one): the branch it names is the only branch an action reads or writes.
 
-An upload into a repository that carries no configured branch yet is a normal first upload, not an error: the button creates the branch, writes the snapshot into it, and the result says `seeded`. That covers both shapes of an empty repository — one created with no commit at all, and one whose commits live on another branch. Whether the branch exists is asked of the remote (`git ls-remote --heads`) rather than guessed from a fetch failure, because every transport words that failure differently; the classification is the same over SSH, HTTPS, and a self-hosted server. A remote that answers but cannot be reached for another reason — bad URL, missing credentials, offline — fails the upload with that reason instead of looking empty.
+**Upload** writes this device's edited files into the current environment. A file this device never touched keeps whatever the remote merged in, so an older copy cannot silently revert another device's change. When both sides changed the same file, the plugin reconciles the local edit against the merged result using the previous upload as the common ancestor.
+
+An upload into a repository that carries no branch for this environment yet is a normal first upload, not an error: the button creates the branch, writes the snapshot into it, and the result says `seeded`. That covers both shapes of an empty repository — one created with no commit at all, and one whose commits live on another branch. Whether the branch exists is asked of the remote (`git ls-remote --heads`) rather than guessed from a fetch failure, because every transport words that failure differently; the classification is the same over SSH, HTTPS, and a self-hosted server. A remote that answers but cannot be reached for another reason — bad URL, missing credentials, offline — fails the upload with that reason instead of looking empty.
 
 An unrelated repository is never overwritten. When the remote has commits that share no history with this device, git rejects the push; the page reports the rejection and notes that the repository carries no configuration snapshot, and leaves the history alone.
 
@@ -123,7 +145,7 @@ Applying a conflicting snapshot is refused before anything is written when the w
 
 ## Version history
 
-Every upload and merge is a commit in the sync worktree, so the repository already is the history of this profile's configuration. The page lists five versions at a time — when it was made, its short hash, and whether this device's DSH accepts the plugins it installs — with **Previous page** and **Next page** to move through older ones, and any of them can be written back to this device. **View diff** opens what that version introduced: the files it touched and their patch, compared with the version it replaced on this branch (for a merge commit, the tip it landed on).
+Every upload and merge is a commit on the current environment's branch in the sync worktree, so the repository already is the history of this profile's configuration; the list never mixes environments. The page lists five versions at a time — when it was made, its short hash, and whether this device's DSH accepts the plugins it installs — with **Previous page** and **Next page** to move through older ones, and any of them can be written back to this device. **View diff** opens what that version introduced: the files it touched and their patch, compared with the version it replaced on this branch (for a merge commit, the tip it landed on).
 
 - The list has two filters, and **Filter** applies them together: **From day** and **To day** name a calendar day (`YYYY-MM-DD`, precise to the day, either end may stay empty, and the same day twice is that one day), while the **Compatible**, **Conflict** and **Unknown** switches narrow by the verdict each row's chip shows — none checked means any. **All versions** clears both. A filter is applied before paging, so the pages are slices of the matching versions: page 1 is the newest five matches, page 2 the next five matches, and **Filter** and **All versions** return to page 1. A day is the local day of the machine running DSH, and a version's time is its commit time, so a row always falls inside the day it is filtered by. `history` takes `page` (one-based), `limit` (the page size), `from`, `to` and `compatibility`, answers with `filter` (the days, the instants they resolved to, and the verdicts) plus `page`, `limit`, `more`, `scanned` and `scanLimited`, and refuses a day that does not exist, a start day after the end day, or a verdict it does not know with `blocked: invalid-filter`.
 - A compatibility filter cannot be pushed down to git: each verdict is judged on this device from the snapshot that version carries, so one page examines at most `(page − 1) × page size + 100` candidates from the newest version and collects one extra match to know whether another page exists. `scanned` says how many versions were examined, `more` says another page exists, and `scanLimited` says the scan window ended before the answer was complete — the page states that instead of pretending nothing older matched.
@@ -133,7 +155,7 @@ Restoring a version previews what it would write — the files and the line-by-l
 
 ![The restore confirmation for an older version, listing the files it would write and the patch it would apply](docs/screenshots/restore-version-en.png)
 - The preview carries that difference as `changes` when the call sends `withPatch: true`: every configuration file the restore would add, modify or delete with its added and removed line counts, the plugin data paths it would replace (compared by digest, never as a patch), and each file's own unified patch. The page shows it in two collapsed steps — a summary opens to the file list, a file opens to its own patch — so `−` lines are what this device holds now and `+` lines are what the version carries, right where a file is opened. The same two caps as `versionDiff` apply: above roughly 2,000 added and removed lines, or more than 200 KB of patches in total, the answer is the file list alone and `truncated` is set. Without `withPatch` the preview stays a file list.
-- A version is restorable only when it is part of the configured branch's history: a commit only on another branch is `blocked: not-in-history`, a hash the repository does not know is `blocked: unknown-version`, and a commit whose tree carries no snapshot is `blocked: no-snapshot`. A refusal never touches the profile.
+- A version is restorable only when it is part of the current environment's history: a commit only on another branch is `blocked: not-in-history`, a hash the repository does not know is `blocked: unknown-version`, and a commit whose tree carries no snapshot is `blocked: no-snapshot`. A refusal never touches the profile.
 - The version is read through a temporary detached worktree at that commit, so neither the branch tip nor the sync worktree moves. A later upload still records this device's current state instead of rewriting history.
 - Mirroring follows a download: a configuration file the version carries is written, a file it does not carry is removed, and a plugin data path follows that version's manifest; a path the version never described is left alone. A restore does not add the version's data paths to this device's list: only paths you listed are uploaded again.
 - The current profile is backed up first — a normal rollback point — so **Roll back** returns to the configuration that preceded the restore.
@@ -145,12 +167,12 @@ Versions another device pushed appear in the list after this device fetches them
 
 ## Settings page
 
-**Settings → Settings sync** holds the remote URL, branch, the automatic-upload switch, the startup check switch, and the upload interval (a number of hours or days), plus the buttons:
+**Settings → Settings sync** holds the current environment (with **Create environment**, **Environments on the remote**, and **Rename environment**), the remote URL, the automatic-upload switch, the startup check switch, and the upload interval (a number of hours or days), plus the buttons:
 
-- **Check** — fetches the remote and lists files that would change, without writing anything.
+- **Check** — fetches the current environment's branch and lists files that would change, without writing anything.
 - **View diff** — next to the pending changes; shows what **Download and apply** would write, compared with this device's configuration. The summary starts closed: opening it lists the files with their line counts, and opening a file shows the lines that apply would write for it. It is a preview, so nothing is written.
-- **Upload** — commits this device's state and pushes it.
-- **Download and apply** — backs up, mirrors, installs, and asks for a restart. It is disabled until a remote URL is configured.
+- **Upload to <environment>** — commits this device's state and pushes it to the current environment; the button and the line above it name the target so an upload cannot go to the wrong channel.
+- **Download and apply** — backs up, mirrors, installs, and asks for a restart. It is disabled until a remote URL and an environment are selected.
 - **Apply anyway** — appears only when the download would overwrite unsynced local edits.
 - **Download anyway** — appears when the branch tip names plugins this DSH rejects; it re-runs the download with the compatibility consent after the details are shown.
 - **Version history** — lists five versions per page as when it was made and its short hash, with a **Compatible**, **Conflict**, or **Unknown** chip; **Previous page** and **Next page** move through older matches, **From day** / **To day** with **Filter** narrow the list to a day range and **All versions** clears it, and the three verdict switches narrow it by plugin compatibility; **View diff** opens that version's changed files and patch; **Restore** on a row previews what would change — the file list and the patch against this device's configuration, both collapsed — then writes that version. A conflicting version requires the risk checkbox before **Force restore** is enabled.
@@ -158,18 +180,18 @@ Versions another device pushed appear in the list after this device fetches them
 
 The automatic upload is scheduled rather than immediate: the first change this device makes starts the clock, and the change is uploaded once the configured interval has passed. The interval is between 1 hour and 30 days; a later edit does not push the deadline back, so a six-hour interval means an upload at most every six hours. A deadline that comes due while DSH is not running is uploaded at the next start, and a manual **Upload** ends the wait and starts the clock again.
 
-The page also shows the repository worktree path (`$DSH_HOME/settings-sync/repo`), the branch head (a long commit message is shortened; hovering shows it in full), how many commits this device is ahead of or behind, and the findings of a refused upload.
+The page also shows the branch head (a long commit message is shortened; hovering shows it in full), how many commits this device is ahead of or behind, and the findings of a refused upload. When no environment is selected, the three actions are disabled and the page says why.
 
 ## Reporting a problem
 
 **Report a problem**, next to the page title, opens a form. A report type (Bug, Feature request, Question) decides the rest: a bug report asks for what happened, steps to reproduce, expected behavior, and relevant log output; a feature request or a question asks only for one description field (labeled accordingly) and drops the other three, since they have nothing to fill in for those two types. Switching the type clears whatever that type does not use, so switching back starts clean.
 
-The form also carries an **Automatically collected environment information** section, collapsed by default: this device's OS and architecture, the running DSH version, this plugin's version, the Node version, the `git` version, how the Host was launched, the profile name, and a few non-identifying facts about the sync configuration (whether a remote is configured, the branch name, the automatic-upload and startup-check switches, the upload interval, how many plugin data paths are listed, whether a snapshot exists, and the outcome of the last sync run). It never includes the repository URL, any absolute path, the device's hostname, or the local username. Opening the section shows the collected text; **Edit** unlocks it for changes, and **Restore collected values** discards an edit and brings back what was collected. An **Include environment information** switch leaves the whole section out of the report when turned off.
+The form also carries an **Automatically collected environment information** section, collapsed by default: this device's OS and architecture, the running DSH version, this plugin's version, the Node version, the `git` version, how the Host was launched, the profile name, and a few non-identifying facts about the sync configuration (the environment name and branch, whether it is the default one, how many environments exist, whether a remote is configured, the branch name, the automatic-upload and startup-check switches, the upload interval, how many plugin data paths are listed, whether a snapshot exists, and the outcome of the last sync run). It never includes the repository URL, any absolute path, the device's hostname, or the local username. Opening the section shows the collected text; **Edit** unlocks it for changes, and **Restore collected values** discards an edit and brings back what was collected. An **Include environment information** switch leaves the whole section out of the report when turned off.
 
 **Open on GitHub** scans the drafted report for anything that looks like a credential and refuses to continue if it finds one, then opens a prefilled issue page on this plugin's GitHub repository in a new tab — nothing is sent automatically, and the issue is only created once submitted there. The confirmation checkbox ("I checked this report for credentials or other private information before submitting.") must be checked first. A report long enough to exceed the browser's URL length limit is shortened before the tab opens and copied to the clipboard in full, so the rest can be pasted on GitHub; the environment section is never shortened. **Copy report** copies the full drafted text at any time.
 ## Configuration
 
-The repository URL normally comes from the Settings page and is stored in `$DSH_HOME/settings-sync/state.json`. A patch row may seed it for an unattended first launch:
+The repository URL and the selected environment normally come from the Settings page and are stored in `$DSH_HOME/settings-sync/state.json` (`environments`, `currentEnvironment`, and one state bucket per environment). A patch row may seed the repository for an unattended first launch:
 
 ```yaml
 - id: settings-sync
@@ -184,16 +206,19 @@ The repository URL normally comes from the Settings page and is stored in `$DSH_
 
 Seeding only applies while no remote is configured yet, so a later change on the Settings page is never overwritten by the patch.
 
+`branch` is the branch of the **default** environment: it is where a profile synced before environments existed, and where a new profile starts. A patch row may also name `environment` (a display name or a branch id) to start in an environment this device already registered; an unknown name is ignored rather than created, because only a branch that carries a snapshot can be joined. Per-environment settings such as `dataPaths` follow the selected environment: saving the list while one environment is current does not change another's.
+
 `uploadIntervalUnit` is `hour` or `day`, and the value is clamped to 1–720 hours or 1–30 days. A configuration written before the interval existed carries `debounceMs` instead; it is still accepted and migrated to whole hours, rounding up, so an existing patch row keeps working and a value below one hour becomes one hour.
 
 ## Requirements and limits
 
 - DSH 0.2.3 or newer is required (`engines.dsh: >=0.2.3-0`). From that release a named WebServer route is admitted only for an authenticated peer, and `/settings-sync/api` declares `auth: 'required'`.
 - `git` must be on `PATH`, with credentials already working for the remote (SSH agent, credential helper, or a token in the keychain). The plugin never prompts for credentials and never stores them.
-- The remote may be a brand new empty repository: the first upload creates the configured branch and writes the snapshot into it, so no "initialize with a README" step is needed.
-- The repository worktree is a normal git checkout under `$DSH_HOME/settings-sync/repo`; it can be inspected with ordinary git commands.
+- The remote may be a brand new empty repository: the first upload creates that environment's branch and writes the snapshot into it, so no "initialize with a README" step is needed.
+- The default environment's worktree is a normal git checkout under `$DSH_HOME/settings-sync/repo`; every additional environment has its own under `$DSH_HOME/settings-sync/environments/<branch>/repo`. Both can be inspected with ordinary git commands, and a worktree is created when its environment is first used.
+- Environments are logical branches in one repository, not separate permissions or encryption. Anyone who can read the repository (or holds credentials for any of its branches) can read every environment; use separate repositories when that is not acceptable.
 - Sessions are deliberately out of scope. A session log is an append-only binary artifact bound to an absolute working directory, so it cannot be merged across devices; `/export` remains the way to carry one over.
-- The engine is plain Node with no DSH imports (`lib/engine.js`, `lib/compat.js`, `lib/semver.js`, `lib/merge.js`, `lib/diff.js`,
+- The engine is plain Node with no DSH imports (`lib/engine.js`, `lib/environments.js`, `lib/compat.js`, `lib/semver.js`, `lib/merge.js`, `lib/diff.js`,
 `lib/secrets.js`, `lib/git.js`), so the same code can be driven from a shell script on a machine whose profile cannot start.
 
 Developers: repository layout, commands and release steps live in AGENTS.md, and test rules in test/AGENTS.md.

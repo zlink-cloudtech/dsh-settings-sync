@@ -260,6 +260,81 @@ test('the page reads the configuration difference without writing anything', () 
   )
 })
 
+test('a remote channel whose name is already taken is refused on its row, not after the click', () => {
+  assert.match(client, /entry\.nameConflict === true/, 'the row renders the verdict the engine sends with the list')
+  assert.match(client, /className: 'dsh-sync__icon-button'/, 'joining is an icon, not a word')
+  assert.match(
+    css,
+    /\.dsh-sync__icon-button \{[^}]*border: 0;[^}]*background: transparent;/,
+    'the plus is drawn unframed, like the check and the crossed circle beside it',
+  )
+  assert.match(client, /className: 'dsh-sync__mark dsh-sync__mark--ok'/, 'a channel this device already has is a check mark')
+  assert.match(client, /className: 'dsh-sync__mark dsh-sync__mark--blocked'/, 'a refused row is a crossed circle')
+  assert.match(client, /title: refusal/, 'the refusal keeps its reason for the hover')
+  assert.match(
+    client,
+    /joinError\?\.branch === entry\.branch/,
+    'a refusal that arrives after the list was read is repeated under the row that was pressed',
+  )
+})
+
+test('each remote row deletes its own environment, and a remote-only channel needs the branch confirmation', () => {
+  assert.match(client, /className: 'dsh-sync__item-actions'/, 'the state glyph and the delete glyph sit in one cluster')
+  assert.match(client, /rowIcon\('delete'\)/, 'deletion is a glyph, not a word')
+  assert.match(client, /onClick: \(\) => openDelete\(entry\)/, 'the row names the environment it deletes')
+  assert.doesNotMatch(client, /t\('Remove environment'\)/, 'the standalone remove button is gone; deletion starts from a row')
+  assert.ok(!en.has('Remove environment') && !zh.has('Remove environment'), 'the retired label is gone from both dictionaries')
+  assert.match(client, /mode: local === undefined \? 'remote' : 'local'/, 'a row decides whether anything local is removed')
+  assert.match(
+    client,
+    /deleteCandidate\.mode === 'remote' && deleteCandidate\.deleteRemote !== true/,
+    'a remote-only deletion stays disabled until the branch is confirmed',
+  )
+  assert.match(client, /post\('deleteRemoteEnvironment'/, 'a remote-only row prunes the branch through its own route')
+  assert.match(client, /dropDiscoveredRow\(candidate\.branch\)/, 'the row disappears once its branch is gone')
+  assert.match(css, /\.dsh-sync__item-actions \{/, 'the cluster is laid out in the stylesheet')
+  for (const dictionary of [enBlock, zhBlock]) {
+    assert.match(dictionary, /'Confirm deleting the remote branch': /, 'both languages ask for the confirmation')
+  }
+  assert.match(
+    client,
+    /\? t\('Confirm deleting the remote branch'\)/,
+    'the hint above already names the branch, so the checkbox does not repeat it',
+  )
+})
+test('joining a channel only registers it, and the menu stays the one place that switches', () => {
+  const joinHandler = sliceBetween('const joinEnvironment = (branch) =>', 'const renameEnvironment = () =>')
+  assert.doesNotMatch(joinHandler, /switchEnvironment/, 'the join icon never switches the channel')
+  assert.doesNotMatch(joinHandler, /switchCandidate/, 'joining never opens the switch confirmation')
+  assert.doesNotMatch(client, /kind: 'join'/, 'the switch dialog has no join mode left')
+  assert.match(
+    client,
+    /t\('Joined \{name\}\. Switch to it in the environment menu above\.'\)/,
+    'the notice says the channel is joined but not selected',
+  )
+  const selectRow = sliceBetween("className: 'dsh-sync__select'", "'Environments on the remote'")
+  assert.doesNotMatch(selectRow, /Create environment/, 'creating no longer sits beside the channel select')
+  assert.match(
+    client,
+    /t\('Rename environment'\),[\s\S]{0,600}t\('Create environment'\)/,
+    'creating sits to the right of renaming',
+  )
+})
+test('creating asks before it switches, and the answer goes through the normal switch', () => {
+  const createHandler = sliceBetween('const createEnvironment = () =>', '/** Take the reader to the environment just created')
+  assert.doesNotMatch(createHandler, /switchCandidate/, 'creating no longer asks about switching before the channel exists')
+  assert.match(createHandler, /setCreatedEnvironment\(\{ id: result\.environment\.id/, 'the page asks after the channel is registered')
+  assert.match(
+    client,
+    /const switchToCreated = \(\) => \{[\s\S]{0,260}switchTo\(created\.id, created\.name\)/,
+    'confirming switches through the same path as the menu',
+  )
+  assert.match(client, /t\('Stay on the current environment'\)/, 'the reader can stay where they are')
+  assert.ok(
+    !en.has('Create the environment {name}?') && !zh.has('Create the environment {name}?'),
+    'the old pre-create switch question is gone',
+  )
+})
 test('the page treats a refused operation as data, not as a failed request', () => {
   const post = sliceBetween('async function post(', 'function SyncSection()')
   assert.match(post, /if \(!response\.ok\) throw/, 'a failed request is still an error')
