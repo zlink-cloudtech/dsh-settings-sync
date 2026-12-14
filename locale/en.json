@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Settings sync",
-    "description": "Keeps one profile's configuration and the plugin data you pick in a git repository so several devices can upload and download it, keeps named environments on separate branches of that repository, restores an earlier version when needed, and checks every version against the plugins this DSH accepts before applying it.",
+    "description": "Keeps one profile's configuration and the plugin data you pick in a git repository or a WebDAV server so several devices can upload and download it, keeps named environments in separate slots on that remote, restores an earlier version when needed, and checks every version against the plugins this DSH accepts before applying it.",
     "detail": "README.md"
   }
 }

@@ -498,3 +498,201 @@ test('only a bug report shows steps, expected behavior, and log fields; the desc
     'switching away from Bug clears the fields only Bug uses, so a later switch back starts clean',
   )
 })
+
+
+/**
+ * The backend helpers (pure constants and functions), evaluated outside React so
+ * their decisions can be driven directly.
+ */
+const backendHelpers = (() => {
+  const body = 'const backendOf = ' + sliceBetween('const backendOf = ', 'async function post(method, params) {')
+  const factory = new Function(
+    body + '\nreturn { backendOf, backendLabel, configPatch, hasUnuploaded }\n',
+  )
+  globalThis.t = (key) => key
+  return factory()
+})()
+
+test('the repository card offers a sync backend and shows only the fields that backend needs', () => {
+  assert.match(client, /t\('Sync backend'\)/, 'the card names the backend choice')
+  assert.match(
+    client,
+    /h\('option', \{ value: 'git' \}, t\('Git repository'\)\)/,
+    'the git backend is offered under its own name',
+  )
+  assert.match(client, /h\('option', \{ value: 'webdav' \}, t\('WebDAV'\)\)/, 'the WebDAV backend is offered too')
+  assert.match(
+    client,
+    /backend === 'webdav' \? webdavFields\(\) : gitField\(\)/,
+    'the card renders one backend',
+  )
+  const webdav = sliceBetween('const webdavFields = () => h(', 'const gitField = () => h(')
+  for (const label of ["t('WebDAV address')", "t('User name')", "t('Password')"]) {
+    assert.ok(webdav.includes(label), 'the WebDAV form includes ' + label)
+  }
+  assert.ok(webdav.includes("placeholder: 'https://dav.example.com/dsh'"), 'the address field shows an example address')
+  assert.match(webdav, /PUT, PROPFIND, MKCOL, and DELETE/, 'the card states which methods the server must support')
+  assert.match(webdav, /self-signed certificates are not supported/, 'the card states which certificates are refused')
+  assert.match(webdav, /credentials are stored on this device/, 'the card says the credentials never leave this device')
+  assert.doesNotMatch(webdav, /t\('Remote URL'\)/, 'the git address is not shown for WebDAV')
+  const git = sliceBetween('const gitField = () => h(', 'React.useEffect(() => {')
+  assert.match(git, /t\('Remote URL'\)/, 'the git backend keeps its repository address field')
+  assert.match(git, /placeholder: 'git@github\.com:me\/dsh-config\.git'/, 'the git address keeps its example')
+  assert.doesNotMatch(git, /WebDAV/, 'the WebDAV fields are not shown for git')
+})
+
+test('the WebDAV password is write-only, and the page shows whether one is saved instead of echoing it', () => {
+  assert.match(client, /type: 'password'/, 'the password field masks what is typed')
+  assert.match(client, /status\?\.config\?\.webdavPasswordSet === true/, 'the saved flag comes from the status answer')
+  assert.doesNotMatch(
+    client,
+    /status\?\.config\?\.webdavPassword(?!Set)/,
+    'the status carries a saved flag, never the password itself',
+  )
+  assert.match(
+    client,
+    /placeholder: savedPassword \? t\('Saved; leave empty to keep it'\)/,
+    'a saved password is announced in the placeholder, and an empty field keeps it',
+  )
+  assert.match(client, /t\('Clear the saved password'\)/, 'the reader can remove a saved password')
+})
+
+test('one save carries only the chosen backend keys, and never a password nobody typed', () => {
+  const { backendOf, configPatch } = backendHelpers
+  const git = configPatch({
+    backend: 'git',
+    repoUrl: 'git@example.com:me/dsh-config.git',
+    branch: 'main',
+    webdavUrl: 'https://dav.example.com/dsh',
+    webdavUsername: 'me',
+    webdavPassword: 'typed-in-the-other-form',
+  })
+  assert.equal(git.backend, 'git')
+  assert.equal(git.repoUrl, 'git@example.com:me/dsh-config.git', 'the repository address is saved')
+  assert.equal(git.branch, 'main', 'the branch still reaches the host')
+  assert.ok(!('webdavUrl' in git), 'a git save never rewrites the stored WebDAV address')
+  assert.ok(!('webdavUsername' in git), 'a git save leaves the WebDAV user name alone')
+  assert.ok(!('webdavPassword' in git), 'a password typed in the WebDAV form is not sent while git is selected')
+
+  const webdav = configPatch({
+    backend: 'webdav',
+    webdavUrl: 'https://dav.example.com/dsh',
+    webdavUsername: 'me',
+    branch: 'work',
+    repoUrl: 'git@example.com:me/dsh-config.git',
+  })
+  assert.equal(webdav.backend, 'webdav')
+  assert.equal(webdav.webdavUrl, 'https://dav.example.com/dsh', 'the base address is saved')
+  assert.equal(webdav.webdavUsername, 'me', 'the user name is saved')
+  assert.equal(webdav.branch, 'work', 'the branch still names the environment directory')
+  assert.ok(!('repoUrl' in webdav), 'a WebDAV save never rewrites the stored repository address')
+  assert.ok(!('webdavPassword' in webdav), 'an untouched password field never overwrites the saved password')
+  assert.equal(
+    configPatch({ backend: 'webdav', webdavPassword: '' }).webdavPassword,
+    '',
+    'an empty password is the explicit clear',
+  )
+
+  assert.equal(backendOf(undefined), 'git', 'a status without the field behaves like git')
+  assert.equal(backendOf('webdav'), 'webdav')
+  assert.equal(backendOf('ftp'), 'git', 'an unknown backend falls back to git instead of breaking the page')
+})
+
+test('switching the backend asks first while unuploaded work is waiting on this device', () => {
+  const { hasUnuploaded } = backendHelpers
+  assert.equal(hasUnuploaded({ dirty: true }), true, 'a dirty worktree counts as unuploaded work')
+  assert.equal(hasUnuploaded({ pending: [{ file: 'package.json' }] }), true, 'pending changes count as unuploaded work')
+  assert.equal(hasUnuploaded({ diff: [{ status: 'modified' }] }), true, 'a diff the page can see counts as unuploaded work')
+  assert.equal(hasUnuploaded({ diff: [{ status: 'same' }] }), false, 'an unchanged worktree does not ask')
+  assert.equal(hasUnuploaded(undefined), false, 'a page that has not loaded yet does not ask')
+
+  assert.match(client, /if \(target === backend\) return/, 'picking the backend already in the draft does nothing')
+  assert.match(
+    client,
+    /if \(hasUnuploaded\(status\)\) \{\n\s+setBackendCandidate\(target\)/,
+    'the switch waits for a confirmation while work is waiting',
+  )
+  assert.match(
+    client,
+    /const confirmBackendSwitch = \(\) => \{[\s\S]{0,220}applyBackend\(target\)/,
+    'confirming changes the draft and saves it',
+  )
+  assert.match(client, /t\('Switch the sync backend\?'\)/, 'the dialog names the decision')
+  assert.match(
+    client,
+    /t\('Switching does not upload anything\. Changes that are still pending stay on this device until you upload them\.'\)/,
+    'the dialog says the switch never uploads and the local work stays here',
+  )
+  assert.match(
+    client,
+    /format\(t\('Switch to \{backend\}'\), \{ backend: backendLabel\(backendCandidate\) \}\)/,
+    'the confirming button names the backend it switches to',
+  )
+  assert.match(client, /t\('Keep the current backend'\)/, 'the reader can keep the backend they have')
+  assert.match(
+    client,
+    /t\('Snapshots the other backend already stored on this device are left where they are\.'\)/,
+    'the dialog says the other backend local snapshots are not deleted',
+  )
+  assert.match(client, /backendCandidate !== null/, 'the dialog renders only while a switch is pending')
+  assert.match(
+    client,
+    /await post\('saveConfig', configPatch\(next\)\)/,
+    'the confirmed switch saves the new draft immediately',
+  )
+})
+
+test('the status card names the backend and its target, and drops the counters the backend cannot report', () => {
+  assert.match(client, /status\?\.remoteTarget/, 'the target comes from the sanitised target the host reports')
+  assert.match(client, /t\('Sync target'\)/, 'the status card labels the target')
+  assert.match(
+    client,
+    /h\('span', \{ className: 'dsh-sync__chip' \}, backendLabel\(backend\)\)/,
+    'the target row names the backend',
+  )
+  assert.match(
+    client,
+    /status\?\.config\?\.repoUrl \?\? config\.repoUrl/,
+    'a host without the reported field falls back to the repository address',
+  )
+  assert.match(client, /const aheadBehind = capabilities\.aheadBehind !== false/, 'the page reads the reported capability')
+  assert.match(
+    client,
+    /status\.remote && aheadBehind \?/,
+    'ahead and behind are left out when the backend cannot report them',
+  )
+  assert.match(client, /t\('Configure a WebDAV address first\.'\)/, 'the empty-target hint speaks the chosen backend language')
+  assert.match(client, /const configureHint = \(\) =>/, 'both empty-target hints come from one place')
+})
+
+test('the version card says its list is local when the backend keeps no remote history', () => {
+  assert.match(client, /const remoteHistory = capabilities\.remoteHistory !== false/, 'the page reads the history capability')
+  assert.match(client, /remoteHistory\n\s+\? null/, 'the note appears only when remote history is missing')
+  assert.match(
+    client,
+    /t\('History comes from this device\\'s own sync records/,
+    'the note says where the list comes from',
+  )
+  assert.match(client, /appears only after you check or download it/, 'the note says how another device version arrives')
+})
+
+test('the bundle description names both sync backends', () => {
+  assert.match(localeEn.meta.description, /git repository/, 'the English description names the git repository')
+  assert.match(localeEn.meta.description, /WebDAV/, 'the English description names WebDAV')
+  assert.match(localeZh.meta.description, /git 仓库/, 'the Chinese description names the git repository')
+  assert.match(localeZh.meta.description, /WebDAV/, 'the Chinese description names WebDAV')
+})
+
+test('a backend switch waits for the first status answer and reports itself as a success', () => {
+  assert.match(client, /if \(status === null\) return/, 'a switch before the first status answer changes nothing')
+  assert.match(
+    client,
+    /tone: 'ok', message: t\('Saved configuration\.'\)/,
+    'a saved switch is shown as success, not as an error notice',
+  )
+  assert.match(
+    client,
+    /disabled: busy !== null \|\| status === null,/,
+    'the backend selector and Save are disabled until the status is known',
+  )
+})

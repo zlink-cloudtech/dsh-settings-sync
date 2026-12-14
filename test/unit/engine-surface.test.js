@@ -35,7 +35,11 @@ test('install-managed files are a subset of the synced allowlist', () => {
 test('the default configuration is stable and returned fresh each time', () => {
   const first = defaultConfig()
   assert.deepEqual(first, {
+    backend: 'git',
     repoUrl: '',
+    webdavUrl: '',
+    webdavUsername: '',
+    webdavPassword: '',
     branch: 'main',
     autoPush: false,
     autoPull: true,

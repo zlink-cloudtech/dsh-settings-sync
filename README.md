@@ -1,10 +1,10 @@
 # dsh-settings-sync
 
-A DeepSeek Harness plugin that keeps one profile's configuration in a git repository, so several machines can upload and download it instead of losing it on a device switch.
+A DeepSeek Harness plugin that keeps one profile's configuration in a git repository or a WebDAV collection, so several machines can upload and download it instead of losing it on a device switch.
 
 中文版：[README-zh.md](README-zh.md)
 
-![The Settings sync page: the environment selector with its help button and its create button, the remote URL, the automatic-upload switches and the upload interval, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
+![The Settings sync page: the environment selector with its help button and its create button, the sync backend selector with its connection fields, the automatic-upload switches and the upload interval, the plugin data list, the sync status and the version history](docs/screenshots/settings-sync-en.png)
 
 ## What it syncs
 
@@ -22,7 +22,7 @@ The list is a positive allowlist, not a filter over everything else: a file DSH 
 ## What it never syncs on its own
 
 - `node_modules` and every installed package: each device installs them from `package.json`.
-- Credentials: `$DSH_HOME/.credentials.yaml`, `$DSH_HOME/.env`, MCP OAuth grants. They are not in the default plugin-data list, and adding them takes an explicit confirmation — the decision is yours.
+- Credentials: `$DSH_HOME/.credentials.yaml`, `$DSH_HOME/.env`, MCP OAuth grants. They are not in the default plugin-data list, and adding them takes an explicit confirmation — the decision is yours. The WebDAV user name and password are stored on this device only (`state.json`, mode `0600`) and are never part of a snapshot; see [README.md §Sync backends](#sync-backends).
 - Session logs, the task board, projection caches, and the plugin manager's own state. Only the task board is offered in the plugin-data reference list.
 - The machine-local layer `$DSH_HOME/cordis.patch.yml`, which typically carries absolute paths written by other tools.
 
@@ -46,9 +46,9 @@ Installing writes only the profile's dependency entry and `dsh.profile.bundles`;
 
 ## Use
 
-1. Open **Settings → Settings sync**, enter the remote URL (for example `git@github.com:me/dsh-config.git`), and save. The profile starts in the **default** environment, whose branch is the one this device already used (`main` on a new install).
+1. Open **Settings → Settings sync**, choose the **Sync backend** — **Git repository** is the default — and fill in what it needs: the remote URL (for example `git@github.com:me/dsh-config.git`) for a repository, or a base address, a user name and a password for WebDAV (see [README.md §Sync backends](#sync-backends)). Save, and the profile starts in the **default** environment, whose branch is the one this device already used (`main` on a new install); on a WebDAV server that branch is the name of the environment's subdirectory.
 2. To keep two configurations apart — work and home, for example — create an environment on the same card: give it a name, and optionally the branch it should own (leave the branch empty to derive one). See [README.md §Environments](#environments).
-3. On device A press **Upload to …**: this device's configuration is committed and pushed to the current environment. An empty repository works too — the first upload creates that environment's branch and writes the snapshot.
+3. On device A press **Upload to …**: this device's configuration is committed to the current environment and published to its remote. On the git backend an empty repository works too — the first upload creates that environment's branch and writes the snapshot; on WebDAV the first upload creates the environment's subdirectory and fills it.
 4. On device B install the plugin, add the environment (on a fresh device press the **+** in **Environments on the remote**, then choose it in **Current environment**), then press **Download and apply**: the current profile is backed up, the snapshot is mirrored onto the device, and the page asks you to restart DSH. **Roll back** returns to the state before the download.
 5. Turn on **Auto upload** (a change on this device is uploaded once the interval has passed, in the current environment) and **Check at startup** when the sync should run on its own.
 
@@ -81,7 +81,7 @@ In the repository a data path is stored under `profiles/<profile>/data/<path>`, 
 
 ## Environments
 
-One repository can hold several **environments**, and each one is a separate branch: its own snapshots, version history, drift anchors, rollback points, pending changes, plugin-data selection, and automatic-upload timer. A work laptop and a home machine can share one repository without seeing each other's pending changes.
+One repository can hold several **environments**, and each one is a separate branch: its own snapshots, version history, drift anchors, rollback points, pending changes, plugin-data selection, and automatic-upload timer. On the WebDAV backend an environment is a subdirectory named after that branch instead of a branch in a repository, and everything else about it — history, anchors, joining, renaming — behaves the same. A work laptop and a home machine can share one repository without seeing each other's pending changes.
 
 Environment names are free text (Chinese is fine) and unique on one device. The branch is chosen when the environment is created: leave the field empty and one is derived inside the plugin's reserved `env/` namespace — `公司` becomes `env/e-<short digest>`, `Home Lab` becomes `env/home-lab` — so a display name never has to become a pinyin branch; type one and it is used exactly as written, which is how a channel follows an existing convention or a branch protection rule. The channel configured before environments existed is the **default** environment: its branch is whatever `branch` was (`main`, `master`, or a custom name), and it is selected on upgrade with no migration step and no re-upload.
 
@@ -92,7 +92,7 @@ The page always shows the current environment, and **Upload**, **Check**, and **
 - **Environments on the remote** lists, by display name, the channels another device already uploaded. Each row ends in a state glyph and a delete glyph. The state glyph is **+** (adds the channel to this device without selecting it — pick it in **Current environment** to switch to it), a green check (a channel this device already has), or a crossed circle (a channel whose display name is already used here — the hover title names the local environment that holds it, and renaming that one makes the row joinable). The trash glyph deletes that row's environment: for a channel this device already has, the removal dialog keeps the remote branch unless **Also delete the remote branch** is checked; for a channel that exists only on the remote, the dialog says so and **Remove** stays disabled until **Confirm deleting the remote branch** is checked. **Find environments** refreshes the list. A branch counts only when it carries a snapshot of this profile; the name comes from the snapshot manifest.
 - **Rename environment** changes only the display name; the branch and its history stay as they are. Removing an environment always asks again, and removing the current one leaves no environment selected: every action is disabled with an explanation until you choose or create one.
 
-Environments are **logical separation, not access control**. Each one is a branch in the same repository, so anyone who can read the repository, or who holds credentials for any branch, can read every environment's snapshots. Use separate repositories when the configurations must not be readable by the same people.
+Environments are **logical separation, not access control**. On the git backend each one is a branch in the same repository, so anyone who can read the repository, or who holds credentials for any branch, can read every environment's snapshots; on WebDAV each one is a subdirectory under the same base address, so whoever holds the account can read all of them. Use separate repositories or separate base addresses when the configurations must not be readable by the same people.
 
 A branch belongs to only one environment. Creating one refuses a display name already used on this device and a branch that already exists locally, on the remote, or in another environment, and the refusal names the conflicting branch; a branch name git rejects is refused before anything is written. A remote channel keeps the name its snapshot publishes, so joining one that names an environment this device already has is refused too: rename the local environment first, and the row turns joinable the next time the list is read.
 
@@ -100,13 +100,13 @@ Upgrading needs no action: the branch this profile already used becomes the defa
 
 ## How sync works
 
-Everything below happens inside the **current environment** (`pull` reports it as `environment`, and history and rollback never cross into another one): the branch it names is the only branch an action reads or writes.
+Everything below happens inside the **current environment** (`pull` reports it as `environment`, and history and rollback never cross into another one): the branch it names is the only target an action reads or writes — a branch on the git remote, or a subdirectory on the WebDAV server (see [README.md §Sync backends](#sync-backends)).
 
 **Upload** writes this device's edited files into the current environment. A file this device never touched keeps whatever the remote merged in, so an older copy cannot silently revert another device's change. When both sides changed the same file, the plugin reconciles the local edit against the merged result using the previous upload as the common ancestor.
 
-An upload into a repository that carries no branch for this environment yet is a normal first upload, not an error: the button creates the branch, writes the snapshot into it, and the result says `seeded`. That covers both shapes of an empty repository — one created with no commit at all, and one whose commits live on another branch. Whether the branch exists is asked of the remote (`git ls-remote --heads`) rather than guessed from a fetch failure, because every transport words that failure differently; the classification is the same over SSH, HTTPS, and a self-hosted server. A remote that answers but cannot be reached for another reason — bad URL, missing credentials, offline — fails the upload with that reason instead of looking empty.
+An upload into a git remote that carries no branch for this environment yet is a normal first upload, not an error: the button creates the branch, writes the snapshot into it, and the result says `seeded`. That covers both shapes of an empty repository — one created with no commit at all, and one whose commits live on another branch. On the git backend, whether the branch exists is asked of the remote (`git ls-remote --heads`) rather than guessed from a fetch failure, because every transport words that failure differently; the classification is the same over SSH, HTTPS, and a self-hosted server. A WebDAV remote with no subdirectory for this environment is the same normal first upload: the subdirectory is created and filled. A remote that answers but cannot be reached for another reason — bad URL, missing credentials, offline — fails the upload with that reason instead of looking empty.
 
-An unrelated repository is never overwritten. When the remote has commits that share no history with this device, git rejects the push; the page reports the rejection and notes that the repository carries no configuration snapshot, and leaves the history alone.
+On the git backend an unrelated repository is never overwritten. When the remote has commits that share no history with this device, git rejects the push; the page reports the rejection and notes that the repository carries no configuration snapshot, and leaves the history alone.
 
 **Download** makes the profile mirror the snapshot. The four synced files are copied to `$DSH_HOME/settings-sync/backups/<timestamp>/` and read back first, and only a verified backup lets the write phase start. Each synced file then follows the snapshot: a file it carries is written, a file it does not carry is **removed**, so rows from two configurations can never mix. Only the allowlist is written or removed.
 
@@ -127,7 +127,75 @@ A first download onto a device that has never synced this repository needs its o
 - The lockfile is taken from one side and regenerated by the install that follows an apply.
 - Any other file kind reports a conflict instead of guessing.
 
-Conflicts never use `<<<<<<<` markers: the plugin picks a side, reports it on the page, and leaves the other version in git history.
+Conflicts never use `<<<<<<<` markers: the plugin picks a side, reports it on the page, and leaves the other version in this device's history.
+
+## Sync backends
+
+**Settings → Settings sync → Sync backend** chooses where a snapshot is stored. **Git repository** is the default and needs no attention on upgrade: a configuration written before the choice existed is read as the git backend, with its environment, branch, history and rollback points untouched. **WebDAV** stores the same snapshot in a collection on a WebDAV server, for a machine or a network where a git remote is not available.
+
+The two backends differ only in transport. What a snapshot is stays in the engine — the allowlist, the plugin data paths, the manifest, the drift anchors, the rollback stack and the three-way merge — because this device's snapshot store is a git repository in both cases; the backend decides where that snapshot is kept.
+
+| | Git repository | WebDAV |
+| --- | --- | --- |
+| What the remote is | one repository, with one branch per environment | one base address, with one subdirectory per environment |
+| What it needs | `git` on `PATH`, and credentials the remote already accepts | `git` on `PATH`, a WebDAV server, a user name and a password |
+| What the remote keeps | the snapshots as commits: the branch carries its whole history | the current snapshot only: `index.json`, `manifest.json` and `profiles/<profile>/…` |
+| Where history comes from | the remote and this device | this device only; a snapshot another device uploaded is not in this device's list |
+| Concurrent uploads | git refuses a push that is not a fast-forward, and the plugin reconciles first | the upload compares the `index.json` revision it last read and sends `If-Match` on each file; a difference makes it re-read and merge once, then it reports a write conflict instead of overwriting |
+| Atomicity | the remote sees a branch tip, which is always a complete snapshot | file contents first, `index.json` last, so another device always reads a complete snapshot |
+| Credentials | not stored by the plugin: the git agent, helper or token provides them | this device's `state.json` only, mode `0600`, never in a snapshot, a manifest, a log line or an error message |
+
+**Switching** the backend never uploads on its own, and it deletes nothing: this device's snapshot store, its versions and its rollback points are the same whichever backend is selected, and the other backend's remote is left as it is. When this device has edits that were not uploaded yet, the page asks first, exactly as an environment switch does.
+
+**WebDAV** takes a base address such as `https://dav.example.com/dsh`, a user name, and a password. Each environment keeps its snapshots in the subdirectory named after its branch, so an environment name and its branch mean exactly what they mean on the git backend. The account is used for HTTP Basic authentication.
+
+1. Choose **WebDAV** in **Sync backend**; the **Remote URL** field becomes **WebDAV address**, **User name** and **Password**.
+2. Enter the base address in **WebDAV address**. The first upload creates the environment's subdirectory, and any segment of that path that does not exist yet (the base included): an address that names nothing yet reads as a remote carrying no snapshot for this environment, and the upload creates the path there. Point the address at the path you mean, because a typo becomes a new directory on the server.
+3. Enter **User name** and, optionally, **Password**. They are written to `$DSH_HOME/settings-sync/state.json` (mode `0600`), which is neither a synced file nor a plugin data path, and they never appear in a snapshot, a manifest, a log line or an error message. A saved password is never shown again: leave the field empty to keep it, and tick **Clear the saved password** to drop it.
+4. Press **Upload to …** on the first device. On the others, **Find environments** lists the subdirectories under the base address that carry a snapshot of this profile, so joining one works exactly as it does for a git environment.
+5. The server must support `PUT`, `GET`, `PROPFIND`, `MKCOL` and `DELETE`, and HTTP Basic authentication. HTTPS is recommended; a self-signed certificate is not accepted in this version.
+
+The remote keeps the current snapshot of each environment in the layout below. The environment's branch is the directory name, and everything the plugin writes lives under it:
+
+```
+https://dav.example.com/dsh/
+  <branch>/
+    index.json
+    manifest.json
+    profiles/<profile>/
+```
+
+A branch whose name carries a slash, such as `team/home`, becomes nested directories (`<base>/team/home/`); an environment created from a display name gets a single-segment branch (`env/<slug>`), so it stays one directory.
+
+`index.json` lists the files of the current snapshot with their digests, and it is written last: every file it names has arrived by then, so a device that reads while another one uploads sees either the previous snapshot or the new one, never a mixture. Deletions only touch the paths `index.json` names, so anything else under the subdirectory is left alone — do not keep other files there. An upload that is interrupted can leave files behind; they are not referenced by `index.json` and are left untouched (never deleted), so they are invisible to every device. Snapshots of several profiles stay apart under `profiles/<profile>/`: when the remote's manifest describes another profile, **Check** and **Download and apply** refuse rather than write two profiles into each other.
+
+A failed upload changes nothing on this device: the configuration, the anchors and the pending changes stay as they were, and the next attempt starts from the same state. A download keeps the confirmations it has on the git backend — first apply, drift, plugin compatibility — and still takes its rollback point before the first byte changes.
+
+History works as before on this device: an upload adds a version, a download adds a version that records the snapshot it adopted, and **Roll back** returns to the point before the last download. What WebDAV cannot offer is the remote's own past, because the remote carries the current snapshot only: a version another device uploaded, and this device never synced, is not in its list. Recover it on the device that made it, from that device's history, or from a backup.
+
+The page reports each failure with the reason the server or the transport gave, already stripped of credentials, and a transport problem is never presented as a configuration conflict:
+
+| What happened | What it means | What to do |
+| --- | --- | --- |
+| The server rejected the account (`401`, `403`) | authentication failure: the user name or the password is wrong, or the server wants another scheme | re-enter the account, and check the server's password policy |
+| The address could not be reached: network down, TLS handshake failed, timeout | the transport never got an answer | check the address and the network; `http://` belongs in a trusted network only |
+| The server has no such collection or file (`404`) | the address points at a path the server does not have, or a file the snapshot lists has vanished | check the address; when a listed file is gone, upload that environment again from a device |
+| The remote carries no snapshot for this environment | nothing has been uploaded yet, which is also what an address naming a path that does not exist reports | upload from a device first; the upload creates the path |
+| A method is not allowed (`405`, `501`) | the server does not offer the WebDAV methods this backend needs, or it redirects the request: `PUT`, `DELETE` and `MKCOL` do not follow a redirect, while `GET` and `PROPFIND` do | use a server that supports `PUT`, `GET`, `PROPFIND`, `MKCOL` and `DELETE`, or go back to the git backend |
+| Another device wrote after **Check** (`409`, `412`, `423`) | write conflict: the remote changed between the check and the write | the plugin re-read and merged once; run **Check**, then **Upload** again |
+| The server refused the body size (`413`, `507`) | the remote is out of space, or its request limit is smaller than the snapshot | free space on the server, or raise its request-size limit |
+| The server failed internally (`5xx`) | a server-side error, not a problem with this device's configuration | retry; when it persists, check the server's logs |
+| The remote snapshot is damaged: `index.json` is not valid JSON, or a file it lists is missing | the snapshot cannot be read as a whole | upload that environment again from a device |
+
+Limits worth knowing before choosing WebDAV:
+
+- **No remote history.** Only this device's versions appear in the list, as described above.
+- **No self-signed certificate.** An `https://` endpoint must present a certificate this device trusts.
+- **No ahead/behind.** The page hides that badge for WebDAV, because a collection has no commit graph to compare.
+- **`git` stays required.** History, the three-way merge, rollback and restoring a version all run on the local store under `$DSH_HOME/settings-sync/`, so `git` is needed whichever backend is selected.
+- **Deleting a remote environment needs a recursive `DELETE`.** A server that refuses to delete a non-empty collection fails that removal with the server's reason instead of leaving a half-deleted directory.
+- **`Find environments` reads up to three levels under the base address.** It lists `<base>/<branch>`, `<base>/<group>/<branch>` and `<base>/<group>/<group>/<branch>`; a directory that carries `index.json` is a channel and is not searched further, and a branch nested deeper than those three levels is not discovered here — create the environment with that branch name to use it.
+- **The environment subdirectories belong to the plugin.** Keep other files out of the base address.
 
 ## Plugin compatibility
 
@@ -145,7 +213,7 @@ Applying a conflicting snapshot is refused before anything is written when the w
 
 ## Version history
 
-Every upload and merge is a commit on the current environment's branch in the sync worktree, so the repository already is the history of this profile's configuration; the list never mixes environments. The page lists five versions at a time — when it was made, its short hash, and whether this device's DSH accepts the plugins it installs — with **Previous page** and **Next page** to move through older ones, and any of them can be written back to this device. **View diff** opens what that version introduced: the files it touched and their patch, compared with the version it replaced on this branch (for a merge commit, the tip it landed on).
+Every upload and merge is a commit on the current environment's branch in this device's snapshot store, so the store already is the history of this profile's configuration; the list never mixes environments. Which versions it holds depends on the backend: on WebDAV only this device's uploads and the snapshots it adopted are recorded, because the remote keeps no history (see [README.md §Sync backends](#sync-backends)). The page lists five versions at a time — when it was made, its short hash, and whether this device's DSH accepts the plugins it installs — with **Previous page** and **Next page** to move through older ones, and any of them can be written back to this device. **View diff** opens what that version introduced: the files it touched and their patch, compared with the version it replaced on this branch (for a merge commit, the tip it landed on).
 
 - The list has two filters, and **Filter** applies them together: **From day** and **To day** name a calendar day (`YYYY-MM-DD`, precise to the day, either end may stay empty, and the same day twice is that one day), while the **Compatible**, **Conflict** and **Unknown** switches narrow by the verdict each row's chip shows — none checked means any. **All versions** clears both. A filter is applied before paging, so the pages are slices of the matching versions: page 1 is the newest five matches, page 2 the next five matches, and **Filter** and **All versions** return to page 1. A day is the local day of the machine running DSH, and a version's time is its commit time, so a row always falls inside the day it is filtered by. `history` takes `page` (one-based), `limit` (the page size), `from`, `to` and `compatibility`, answers with `filter` (the days, the instants they resolved to, and the verdicts) plus `page`, `limit`, `more`, `scanned` and `scanLimited`, and refuses a day that does not exist, a start day after the end day, or a verdict it does not know with `blocked: invalid-filter`.
 - A compatibility filter cannot be pushed down to git: each verdict is judged on this device from the snapshot that version carries, so one page examines at most `(page − 1) × page size + 100` candidates from the newest version and collects one extra match to know whether another page exists. `scanned` says how many versions were examined, `more` says another page exists, and `scanLimited` says the scan window ended before the answer was complete — the page states that instead of pretending nothing older matched.
@@ -167,12 +235,12 @@ Versions another device pushed appear in the list after this device fetches them
 
 ## Settings page
 
-**Settings → Settings sync** holds the current environment (with **Create environment**, **Environments on the remote**, and **Rename environment**), the remote URL, the automatic-upload switch, the startup check switch, and the upload interval (a number of hours or days), plus the buttons:
+**Settings → Settings sync** holds the current environment (with **Create environment**, **Environments on the remote**, and **Rename environment**), **Sync backend** with the connection fields that belong to it (a **Remote URL**, or a **WebDAV address** with a **User name** and a **Password**; see [README.md §Sync backends](#sync-backends)), the automatic-upload switch, the startup check switch, and the upload interval (a number of hours or days), plus the buttons:
 
 - **Check** — fetches the current environment's branch and lists files that would change, without writing anything.
 - **View diff** — next to the pending changes; shows what **Download and apply** would write, compared with this device's configuration. The summary starts closed: opening it lists the files with their line counts, and opening a file shows the lines that apply would write for it. It is a preview, so nothing is written.
 - **Upload to <environment>** — commits this device's state and pushes it to the current environment; the button and the line above it name the target so an upload cannot go to the wrong channel.
-- **Download and apply** — backs up, mirrors, installs, and asks for a restart. It is disabled until a remote URL and an environment are selected.
+- **Download and apply** — backs up, mirrors, installs, and asks for a restart. It is disabled until the current backend's remote and an environment are selected.
 - **Apply anyway** — appears only when the download would overwrite unsynced local edits.
 - **Download anyway** — appears when the branch tip names plugins this DSH rejects; it re-runs the download with the compatibility consent after the details are shown.
 - **Version history** — lists five versions per page as when it was made and its short hash, with a **Compatible**, **Conflict**, or **Unknown** chip; **Previous page** and **Next page** move through older matches, **From day** / **To day** with **Filter** narrow the list to a day range and **All versions** clears it, and the three verdict switches narrow it by plugin compatibility; **View diff** opens that version's changed files and patch; **Restore** on a row previews what would change — the file list and the patch against this device's configuration, both collapsed — then writes that version. A conflicting version requires the risk checkbox before **Force restore** is enabled.
@@ -180,22 +248,25 @@ Versions another device pushed appear in the list after this device fetches them
 
 The automatic upload is scheduled rather than immediate: the first change this device makes starts the clock, and the change is uploaded once the configured interval has passed. The interval is between 1 hour and 30 days; a later edit does not push the deadline back, so a six-hour interval means an upload at most every six hours. A deadline that comes due while DSH is not running is uploaded at the next start, and a manual **Upload** ends the wait and starts the clock again.
 
-The page also shows the branch head (a long commit message is shortened; hovering shows it in full), how many commits this device is ahead of or behind, and the findings of a refused upload. When no environment is selected, the three actions are disabled and the page says why.
+Choosing the other kind of backend asks first when this device still holds changes it has not uploaded: **Switch to WebDAV** (or **Switch to Git**) changes the backend and uploads nothing, **Keep the current backend** leaves the choice as it was, and the dialog says that snapshots the other backend already stored on this device stay where they are. Without such changes the choice is saved directly, and a switch never starts an automatic upload.
+
+The page also shows the branch head (a long commit message is shortened; hovering shows it in full), how many commits this device is ahead of or behind, and the findings of a refused upload. The ahead/behind count is hidden on the WebDAV backend, because a collection has no commits to compare. When no environment is selected, the three actions are disabled and the page says why.
 
 ## Reporting a problem
 
 **Report a problem**, next to the page title, opens a form. A report type (Bug, Feature request, Question) decides the rest: a bug report asks for what happened, steps to reproduce, expected behavior, and relevant log output; a feature request or a question asks only for one description field (labeled accordingly) and drops the other three, since they have nothing to fill in for those two types. Switching the type clears whatever that type does not use, so switching back starts clean.
 
-The form also carries an **Automatically collected environment information** section, collapsed by default: this device's OS and architecture, the running DSH version, this plugin's version, the Node version, the `git` version, how the Host was launched, the profile name, and a few non-identifying facts about the sync configuration (the environment name and branch, whether it is the default one, how many environments exist, whether a remote is configured, the branch name, the automatic-upload and startup-check switches, the upload interval, how many plugin data paths are listed, whether a snapshot exists, and the outcome of the last sync run). It never includes the repository URL, any absolute path, the device's hostname, or the local username. Opening the section shows the collected text; **Edit** unlocks it for changes, and **Restore collected values** discards an edit and brings back what was collected. An **Include environment information** switch leaves the whole section out of the report when turned off.
+The form also carries an **Automatically collected environment information** section, collapsed by default: this device's OS and architecture, the running DSH version, this plugin's version, the Node version, the `git` version, how the Host was launched, the profile name, and a few non-identifying facts about the sync configuration (the environment name and branch, whether it is the default one, how many environments exist, which sync backend is selected, whether a remote is configured, the branch name, the automatic-upload and startup-check switches, the upload interval, how many plugin data paths are listed, whether a snapshot exists, and the outcome of the last sync run). It never includes the repository URL, any absolute path, the device's hostname, or the local username. Opening the section shows the collected text; **Edit** unlocks it for changes, and **Restore collected values** discards an edit and brings back what was collected. An **Include environment information** switch leaves the whole section out of the report when turned off.
 
 **Open on GitHub** scans the drafted report for anything that looks like a credential and refuses to continue if it finds one, then opens a prefilled issue page on this plugin's GitHub repository in a new tab — nothing is sent automatically, and the issue is only created once submitted there. The confirmation checkbox ("I checked this report for credentials or other private information before submitting.") must be checked first. A report long enough to exceed the browser's URL length limit is shortened before the tab opens and copied to the clipboard in full, so the rest can be pasted on GitHub; the environment section is never shortened. **Copy report** copies the full drafted text at any time.
 ## Configuration
 
-The repository URL and the selected environment normally come from the Settings page and are stored in `$DSH_HOME/settings-sync/state.json` (`environments`, `currentEnvironment`, and one state bucket per environment). A patch row may seed the repository for an unattended first launch:
+The sync backend, its connection details and the selected environment normally come from the Settings page and are stored in `$DSH_HOME/settings-sync/state.json` (`environments`, `currentEnvironment`, and one state bucket per environment). A patch row may seed the remote for an unattended first launch:
 
 ```yaml
 - id: settings-sync
   config:
+    backend: git
     repoUrl: git@github.com:me/dsh-config.git
     branch: main
     autoPush: false
@@ -206,6 +277,8 @@ The repository URL and the selected environment normally come from the Settings 
 
 Seeding only applies while no remote is configured yet, so a later change on the Settings page is never overwritten by the patch.
 
+`backend` is `git` or `webdav`; a configuration written before the key existed, and an unknown value, is read as `git`. `repoUrl` belongs to the git backend, and `branch` names a branch there; on WebDAV `webdavUrl` replaces `repoUrl`, and `branch` is the directory the environment's snapshots live in. A patch row may seed `backend`, `webdavUrl` and `webdavUsername`. It never seeds `webdavPassword`: the patch layer is itself one of the synced files, so a password typed there would be uploaded, and the plugin does not read one. Type the password on the Settings page instead — it is written to `state.json` (mode `0600`) only, and the settings the page reads say whether one is set, never what it is.
+
 `branch` is the branch of the **default** environment: it is where a profile synced before environments existed, and where a new profile starts. A patch row may also name `environment` (a display name or a branch id) to start in an environment this device already registered; an unknown name is ignored rather than created, because only a branch that carries a snapshot can be joined. Per-environment settings such as `dataPaths` follow the selected environment: saving the list while one environment is current does not change another's.
 
 `uploadIntervalUnit` is `hour` or `day`, and the value is clamped to 1–720 hours or 1–30 days. A configuration written before the interval existed carries `debounceMs` instead; it is still accepted and migrated to whole hours, rounding up, so an existing patch row keeps working and a value below one hour becomes one hour.
@@ -213,12 +286,16 @@ Seeding only applies while no remote is configured yet, so a later change on the
 ## Requirements and limits
 
 - DSH 0.2.3 or newer is required (`engines.dsh: >=0.2.3-0`). From that release a named WebServer route is admitted only for an authenticated peer, and `/settings-sync/api` declares `auth: 'required'`.
-- `git` must be on `PATH`, with credentials already working for the remote (SSH agent, credential helper, or a token in the keychain). The plugin never prompts for credentials and never stores them.
-- The remote may be a brand new empty repository: the first upload creates that environment's branch and writes the snapshot into it, so no "initialize with a README" step is needed.
-- The default environment's worktree is a normal git checkout under `$DSH_HOME/settings-sync/repo`; every additional environment has its own under `$DSH_HOME/settings-sync/environments/<branch>/repo`. Both can be inspected with ordinary git commands, and a worktree is created when its environment is first used.
-- Environments are logical branches in one repository, not separate permissions or encryption. Anyone who can read the repository (or holds credentials for any of its branches) can read every environment; use separate repositories when that is not acceptable.
+- `git` must be on `PATH` for both backends: this device's snapshot store is a git repository, and history, the three-way merge, rollback and restoring a version all run on it. On the git backend its credentials must already work for the remote (SSH agent, credential helper, or a token in the keychain); the plugin never prompts for them and never stores them.
+- On the git backend the remote may be a brand new empty repository: the first upload creates that environment's branch and writes the snapshot into it, so no "initialize with a README" step is needed.
+- The WebDAV server must support `PUT`, `GET`, `PROPFIND`, `MKCOL` and `DELETE`, plus HTTP Basic authentication. The first upload creates the environment's subdirectory and any missing segment of the base path; `index.json` is written last and deletion only touches the paths it names, so other files under that path are never changed. HTTPS is recommended, and a self-signed certificate is not accepted in this version. Deleting a remote environment on a server that refuses to delete a non-empty collection fails with that reason instead of leaving a half-deleted directory.
+- The WebDAV account is the user name and password typed on the Settings page. They are sent as HTTP Basic, kept in `$DSH_HOME/settings-sync/state.json` with mode `0600`, and redacted out of every log line and error message, so a credential never reaches a page, a report or a snapshot.
+- The default environment's worktree is a normal git checkout under `$DSH_HOME/settings-sync/repo`; every additional environment has its own under `$DSH_HOME/settings-sync/environments/<branch>/repo`. Both are this device's snapshot store, so both can be inspected with ordinary git commands, and a worktree is created when its environment is first used. On the WebDAV backend the remote is not a git repository, so the history there is this device's alone (see [README.md §Sync backends](#sync-backends)).
+- Environments are logical branches in one repository, not separate permissions or encryption. Anyone who can read the repository — or, on WebDAV, anyone holding the account for the base address — can read every environment; use separate repositories or separate base addresses when that is not acceptable.
 - Sessions are deliberately out of scope. A session log is an append-only binary artifact bound to an absolute working directory, so it cannot be merged across devices; `/export` remains the way to carry one over.
 - The engine is plain Node with no DSH imports (`lib/engine.js`, `lib/environments.js`, `lib/compat.js`, `lib/semver.js`, `lib/merge.js`, `lib/diff.js`,
-`lib/secrets.js`, `lib/git.js`), so the same code can be driven from a shell script on a machine whose profile cannot start.
+`lib/secrets.js`, `lib/git.js`, `lib/backends/index.js`, `lib/backends/git.js`, `lib/backends/webdav.js`,
+`lib/backends/webdav-tree.js`), and the WebDAV backend speaks HTTP through `node:http` / `node:https` instead of adding a runtime
+dependency, so the same code can be driven from a shell script on a machine whose profile cannot start.
 
 Developers: repository layout, commands and release steps live in AGENTS.md, and test rules in test/AGENTS.md.

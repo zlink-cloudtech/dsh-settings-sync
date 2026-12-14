@@ -13,7 +13,7 @@
 | 层 | 目录 | 边界 |
 | --- | --- | --- |
 | unit | `test/unit/` | 不 spawn git、不起 HTTP、不启 DSH；允许临时目录与仓库内脚本 |
-| integration | `test/integration/` | 真实 git / 临时 profile / 假 Cordis 上下文与 HTTP 请求 |
+| integration | `test/integration/` | 真实 git / 假 WebDAV 服务 / 临时 profile / 假 Cordis 上下文与 HTTP 请求 |
 | e2e | `test/e2e/` | 真实 `dsh` 进程、真实 plugin install、真实 HTTP |
 
 - 单测/集成测文件命名 `*.test.js`；端测命名 `*.e2e.js`，由 `test:e2e` 的 glob 匹配。
@@ -21,6 +21,7 @@
 - helper 只放 `test/support/`，不要命名为 `*.test.js`。
 - 测试名用完整英文句子描述用户可见行为（例：`a download removes a file the snapshot does not carry`）。
 - `test/unit/version-check.test.js` 会 spawn 本仓库的 `node scripts/version-check.js`（不涉及 git/HTTP/DSH），断言 release 命令的退出码与输出；`test/unit/docs-check.test.js` 用临时目录驱动 `scripts/docs-check.js` 的纯函数与 CLI，其中也包括 `.agents/notes/` 归档的形状、头部表格与 prd↔plan 互链校验。这是 unit 层允许的进程调用。
+- WebDAV 传输层分两层测：纯函数在 `lib/backends/webdav-tree.js`（镜像遍历、`index.json` 构建、上传/下载计划、Multistatus 解析），由 `test/unit/webdav-tree.test.js` 覆盖；HTTP 行为（方法、`If-Match`、状态码与失败分类）由 `test/integration/webdav-backend.test.js` 用假 WebDAV 服务覆盖。unit 层仍然不起 HTTP。
 
 ## 共享 fixture
 
@@ -31,6 +32,7 @@
 - `support/fixtures.js`：`PATCH_A`、`PATCH_B`、`packageJson()`、`pluginManifest()`、`LOCKFILE`、`WORKSPACE`。
 - `support/profile.js`：`seedProfile()`（`plugins` 会写入 `node_modules/<name>/package.json`）、`makeDevice()`（带 engine；可用 `{ dshVersion, platform, arch }` 固定兼容性判定的运行时）、`makeProfile()`（只建文件，供 host 测试）、`readProfile()`、`writeProfile()`、`removeProfile()`、`profilePath()`、`readStateFile()`、`writeStateFile()`（把 `state.json` 打补丁，用来把自动上传的到期时间改到过去）。
 - `support/remote.js`：`makeBareRemote()`、`makeRemoteWithCommit()`、`remoteShow()`、`remoteHeads()`、`remoteBranchExists()`、`syncRepoDir()`、`dropRemoteFile()`。
+- `support/webdav.js`：integration 与端测专用（unit 不许起 HTTP）；`startWebdav({ username, password, root })` 在动态端口的 `127.0.0.1` 上起一个假 WebDAV 服务器，`root` 是它的存储目录（用 `makeRoot()` 创建；省略则自建临时目录并在 `close()` 时删掉），返回 `url`、`port`、`root`、请求日志 `log`、`close()` 与 `reset()`；`failNext(method, status)` / `failPath(pathPrefix, status)` 注入下一次 / 指定路径前缀的失败，用来覆盖认证失败（401/403）、方法不支持（405/501）、写入冲突（409/412/423）与空间不足（413/507）等分类。
 - `support/wait.js`：`waitFor(predicate, { timeoutMs, intervalMs, label })`。
 - `support/host.js`：`fakeContext()`、`startPlugin()`（可传 `{ installAnchor }` 让 Host 读到固定的 DSH 版本）、`call()`、`callRaw()`、`waitForLog()`。
 - `support/dsh.js`：端测专用；`findDsh()`、`freePort()`、`installBundle()`、`bootHost()`、`stopHost()`、`api()`、`dumpConfig()`、`bootUrl()`。
@@ -40,6 +42,7 @@
 - 临时目录一律 `makeRoot()` 创建、`cleanupRoot()` 清理；每个 `test()` 用 `t.after()` 注册清理，suite 用 `after()`。排障时用 `TEST_KEEP_TMP=1` 保留并打印路径。
 - integration 文件必须 import `support/env.js`；端测**不要** import 它（避免影响 `dsh plugin` 的 pnpm/git 行为）。
 - 任何测试不得使用 `~/.dsh`、用户真实 profile 或固定端口。
+- 假 WebDAV 服务器同样只用动态端口并监听 `127.0.0.1`，存储目录挂在临时根下；测试结束必须 `close()`（用 `t.after()` 注册），不要跨用例复用一个实例。
 - 不要依赖开发者全局 git config；`env.js` 已把 `GIT_CONFIG_GLOBAL` 指向空文件。
 
 ## 稳定性
@@ -70,7 +73,8 @@
 ## 质量闸门
 
 - 覆盖率：行 ≥ 90%、分支 ≥ 80%、函数 ≥ 85%（`pnpm test:coverage`）。`client.js` 是浏览器脚本，Node 覆盖率无法插桩，由 `test/unit/client-contract.test.js` 静态契约覆盖；`scripts/version-check.js` 与 `scripts/docs-check.js` 同样不在采集范围（`--test-coverage-include` 只含 `lib/**` 与 `index.js`），分别由 `test/unit/version-check.test.js`、`test/unit/docs-check.test.js` 覆盖。
-- 当前基线：单测 + 集成测 327 个用例（约 30s，并行）；端测 10 个用例（约 15s）；覆盖率行 94.1 / 分支 85.2 / 函数 91.5。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
+- 当前基线：单测 + 集成测 378 个用例（约 37s，并行；同步后端新增 unit 29 = `webdav-tree` 12 + `backends` 9 + `client-contract` 8，integration 22 = `webdav-backend` 13 + `engine-webdav` 9）；端测 11 个用例（约 25s；新增 `test/e2e/webdav-two-device.e2e.js` 一个 WebDAV 双实例用例）；覆盖率行 94.2 / 分支 83.1 / 函数 91.7。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
+- WebDAV 后端的用例分布在 `test/unit/webdav-tree.test.js`（纯函数）、`test/unit/backends.test.js`（后端共享助手与能力位）、`test/integration/webdav-backend.test.js`（HTTP 与失败分类）与 `test/integration/engine-webdav.test.js`（引擎的跨后端语义）；端测见 `test/e2e/webdav-two-device.e2e.js`；用例数与覆盖率基线统一回填在上一条，不在其他文档重复。
 - 不提交 `test.only`、无理由的 `skip`、调试 `console.log`、临时目录或 `TEST_KEEP_TMP` 产物。
 - 新增/删除命令、层或 helper 时，同批更新本文件；命令说明见 `@../AGENTS.md`（§环境与命令）。
 - 不创建 `test/README.md`；测试规范只维护本文件。
