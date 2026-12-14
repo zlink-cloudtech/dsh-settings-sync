@@ -1,6 +1,6 @@
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 已实现（分支 `feat/webdav-sync-backend`，未合并；`pnpm check` / `pnpm test:coverage` / `pnpm test:e2e` 通过，验收对照见文末） |
+| 状态 | 已实现（分支 `feat/webdav-sync-backend`，提交 `4d22e73`；未合并、未推送。`pnpm check` / `pnpm test:coverage` / `pnpm test:e2e` 通过，验收对照见文末） |
 | 日期 | 2026-12-14 |
 | 需求 | [PRD](./2026-12-14-prd-webdav-sync-backend.md) |
 | 范围 | 后端抽象边界、WebDAV 传输实现、远端布局与提交点、错误映射、凭据存储、配置与迁移、环境映射、能力降级、测试与文档落点 |
@@ -160,7 +160,7 @@ lib/engine.js  ── snapshot 语义（白名单、manifest、锚点、合并�
 
 ## 验收结论（2026-12-14）
 
-- 分支 `feat/webdav-sync-backend`（在当前 worktree 内创建；未提交、未推送）。
+- 分支 `feat/webdav-sync-backend`，提交 `4d22e73`（未推送）；手工验收在临时 `DSH_HOME` dev 实例进行。
 - `pnpm check`：通过 —— ESLint 0 warning、`docs:check` 通过、单测 + 集成测 378/378。
 - `pnpm test:coverage`：行 94.2 / 分支 83.1 / 函数 91.7（阈值 90 / 80 / 85）。
 - `pnpm test:e2e`：11/11 —— git 双设备 10 个 + WebDAV 双设备 1 个（真实 `dsh` 进程、真实 plugin install、进程内假 WebDAV 服务器）。
