@@ -138,9 +138,15 @@ test('an automatic upload acts only on the selected environment', { timeout: 30_
   await writeStateFile(profile.home, { pendingUploadAt: new Date(Date.now() - 2 * 3_600_000).toISOString() })
   await writeProfile(profile, 'cordis.patch.yml', '[]\n- id: auto-main\n')
 
-  await waitFor(() => {
+  // The remote becomes visible the instant the push returns, a moment before the
+  // Host settles the deadline it was counting. Wait for the state the reader
+  // sees, not for the push alone, or a loaded machine reads the state inside that
+  // window and reports a deadline that is about to be cleared.
+  await waitFor(async () => {
     try {
-      return remoteShow(remote, 'main', 'profiles/web/cordis.patch.yml').includes('auto-main')
+      if (!remoteShow(remote, 'main', 'profiles/web/cordis.patch.yml').includes('auto-main')) return false
+      const state = await readStateFile(profile.home)
+      return state.pendingUploadAt === null
     } catch {
       return false
     }

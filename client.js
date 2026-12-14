@@ -16,10 +16,30 @@ window.__ModuleLoader__.load({
 
     const EN = {
       'Settings sync': 'Settings sync',
-      'Back up and restore this profile through a git repository.': 'Back up and restore this profile through a git repository.',
+      'Back up and restore this profile through a git repository or a WebDAV server.': 'Back up and restore this profile through a git repository or a WebDAV server.',
       'Repository': 'Repository',
       'Remote URL': 'Remote URL',
       'Branch': 'Branch',
+      'Sync backend': 'Sync backend',
+      'Git repository': 'Git repository',
+      'WebDAV': 'WebDAV',
+      'Git': 'Git',
+      'WebDAV address': 'WebDAV address',
+      'User name': 'User name',
+      'Password': 'Password',
+      'Optional; stored on this device only': 'Optional; stored on this device only',
+      'Saved; leave empty to keep it': 'Saved; leave empty to keep it',
+      'A password is saved on this device and is never shown again.': 'A password is saved on this device and is never shown again.',
+      'No password is saved on this device.': 'No password is saved on this device.',
+      'Clear the saved password': 'Clear the saved password',
+      'Each environment is a directory under the base address; credentials are stored on this device and never uploaded. The server must support PUT, PROPFIND, MKCOL, and DELETE, and self-signed certificates are not supported.': 'Each environment is a directory under the base address; credentials are stored on this device and never uploaded. The server must support PUT, PROPFIND, MKCOL, and DELETE, and self-signed certificates are not supported.',
+      'Switch the sync backend?': 'Switch the sync backend?',
+      'Switch to {backend}': 'Switch to {backend}',
+      'Keep the current backend': 'Keep the current backend',
+      'Switching does not upload anything. Changes that are still pending stay on this device until you upload them.': 'Switching does not upload anything. Changes that are still pending stay on this device until you upload them.',
+      'Snapshots the other backend already stored on this device are left where they are.': 'Snapshots the other backend already stored on this device are left where they are.',
+      'Sync target': 'Sync target',
+      'Configure a WebDAV address first.': 'Configure a WebDAV address first.',
       'Automatic upload': 'Automatic upload',
       'Upload interval': 'Upload interval',
       'hours': 'hours',
@@ -134,6 +154,7 @@ window.__ModuleLoader__.load({
       'Version history': 'Version history',
       'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
         'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.',
+      'History comes from this device\'s own sync records; a version another device uploaded appears only after you check or download it.': 'History comes from this device\'s own sync records; a version another device uploaded appears only after you check or download it.',
       'Refresh': 'Refresh',
       'Loading versions…': 'Loading versions…',
       'No versions yet.': 'No versions yet.',
@@ -307,10 +328,30 @@ window.__ModuleLoader__.load({
 
     const ZH = {
       'Settings sync': '配置同步',
-      'Back up and restore this profile through a git repository.': '通过 git 仓库备份与恢复当前 profile 的配置。',
+      'Back up and restore this profile through a git repository or a WebDAV server.': '通过 git 仓库或 WebDAV 服务器备份与恢复当前 profile 的配置。',
       'Repository': '仓库',
       'Remote URL': '远端地址',
       'Branch': '分支',
+      'Sync backend': '同步后端',
+      'Git repository': 'Git 仓库',
+      'WebDAV': 'WebDAV',
+      'Git': 'Git',
+      'WebDAV address': 'WebDAV 地址',
+      'User name': '用户名',
+      'Password': '密码',
+      'Optional; stored on this device only': '可选；只保存在本机',
+      'Saved; leave empty to keep it': '已保存；留空表示不修改',
+      'A password is saved on this device and is never shown again.': '本机已保存密码，页面不会再次显示它。',
+      'No password is saved on this device.': '本机没有保存密码。',
+      'Clear the saved password': '清除已保存的密码',
+      'Each environment is a directory under the base address; credentials are stored on this device and never uploaded. The server must support PUT, PROPFIND, MKCOL, and DELETE, and self-signed certificates are not supported.': '基地址下每个环境一个目录；凭据只保存在本机，不会上传；服务器需支持 PUT、PROPFIND、MKCOL、DELETE，且不支持自签证书。',
+      'Switch the sync backend?': '切换同步后端？',
+      'Switch to {backend}': '切换到 {backend}',
+      'Keep the current backend': '保留当前后端',
+      'Switching does not upload anything. Changes that are still pending stay on this device until you upload them.': '切换不会上传任何内容；尚未上传的改动仍留在本机，等你自己上传。',
+      'Snapshots the other backend already stored on this device are left where they are.': '另一个后端已保存在本机的快照目录保持原样。',
+      'Sync target': '同步目标',
+      'Configure a WebDAV address first.': '请先填写 WebDAV 地址。',
       'Automatic upload': '自动上传',
       'Upload interval': '上传间隔',
       'hours': '小时',
@@ -424,6 +465,7 @@ window.__ModuleLoader__.load({
       'Version history': '版本历史',
       'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
         '每次上传都是这个 profile 的一个版本。回溯会把该版本的配置写回本机，并先备份当前配置。',
+      'History comes from this device\'s own sync records; a version another device uploaded appears only after you check or download it.': '历史记录来自本机的同步记录；其他设备上传的版本要检查或下载之后才会出现。',
       'Refresh': '刷新',
       'Loading versions…': '正在读取版本…',
       'No versions yet.': '还没有任何版本。',
@@ -1159,6 +1201,58 @@ window.__ModuleLoader__.load({
           }
           return { url, truncated }
         }
+
+        /**
+         * The backend a configuration or a status answer stands for.
+         *
+         * A status from a Host that predates the backend field carries none; the
+         * page then behaves exactly as it did for a git repository.
+         */
+        const backendOf = (value) => (value === 'webdav' ? 'webdav' : 'git')
+
+        /** The reader-facing name of one backend. */
+        const backendLabel = (value) => (backendOf(value) === 'webdav' ? t('WebDAV') : t('Git'))
+
+        /**
+         * The configuration patch one save sends.
+         *
+         * Only the keys the chosen backend uses are sent, so saving a WebDAV form
+         * never rewrites a stored repository address (and the other way round).
+         * The password is sent only when the reader typed one: an empty string is
+         * the explicit "clear it" signal, while an untouched field must never
+         * overwrite the password already saved on this device.
+         */
+        const configPatch = (config) => {
+          const backend = backendOf(config?.backend)
+          const patch = {
+            backend,
+            branch: config?.branch,
+            autoPush: config?.autoPush === true,
+            autoPull: config?.autoPull !== false,
+            uploadIntervalValue: config?.uploadIntervalValue,
+            uploadIntervalUnit: config?.uploadIntervalUnit,
+          }
+          if (Array.isArray(config?.dataPaths)) patch.dataPaths = config.dataPaths
+          if (backend === 'webdav') {
+            patch.webdavUrl = String(config?.webdavUrl ?? '')
+            patch.webdavUsername = String(config?.webdavUsername ?? '')
+            if (typeof config?.webdavPassword === 'string') patch.webdavPassword = config.webdavPassword
+            return patch
+          }
+          patch.repoUrl = String(config?.repoUrl ?? '')
+          return patch
+        }
+
+        /**
+         * Whether one status answer reports work a backend switch would leave
+         * behind: pending changes, or a worktree the page cannot diff yet.
+         */
+        const hasUnuploaded = (status) => {
+          if (status?.dirty === true) return true
+          if ((status?.pending?.length ?? 0) > 0) return true
+          return (status?.diff ?? []).some((row) => row.status !== 'same')
+        }
+
         async function post(method, params) {
           const response = await fetch(API, {
             method: 'POST',
@@ -1218,6 +1312,8 @@ window.__ModuleLoader__.load({
           const [discovered, setDiscovered] = React.useState(null)
           const [joinError, setJoinError] = React.useState(null)
           const [switchCandidate, setSwitchCandidate] = React.useState(null)
+          /** The backend the reader picked before confirming it, or null. */
+          const [backendCandidate, setBackendCandidate] = React.useState(null)
           const [renameOpen, setRenameOpen] = React.useState(false)
           const [renameName, setRenameName] = React.useState('')
           const [deleteCandidate, setDeleteCandidate] = React.useState(null)
@@ -1322,9 +1418,21 @@ window.__ModuleLoader__.load({
             }
           }
 
+          /**
+           * Drop a typed password from the draft once it has been saved: the
+           * field must start empty again, so pressing Save twice never sends the
+           * same secret a second time.
+           */
+          const discardPasswordDraft = () => {
+            setDraft((current) => (current === null || typeof current.webdavPassword !== 'string'
+              ? current
+              : { ...current, webdavPassword: undefined }))
+          }
+
           const saveConfig = () =>
             act('save', async () => {
-              await post('saveConfig', draft)
+              await post('saveConfig', configPatch(draft ?? status?.config ?? {}))
+              discardPasswordDraft()
               return { message: t('Saved configuration.') }
             })
 
@@ -1999,8 +2107,34 @@ window.__ModuleLoader__.load({
               }
             })()
           }
-          const config = draft ?? status?.config ?? { repoUrl: '', branch: 'main', autoPush: false, autoPull: true, uploadIntervalValue: 1, uploadIntervalUnit: 'hour', dataPaths: [] }
-          const configured = String(config.repoUrl ?? '').trim().length > 0
+          const config = draft ?? status?.config ?? {
+            backend: 'git',
+            repoUrl: '',
+            webdavUrl: '',
+            webdavUsername: '',
+            branch: 'main',
+            autoPush: false,
+            autoPull: true,
+            uploadIntervalValue: 1,
+            uploadIntervalUnit: 'hour',
+            dataPaths: [],
+          }
+          // A status from a Host that predates backends carries neither field; the
+          // page then reads and behaves exactly as a git configuration.
+          const backend = backendOf(config.backend)
+          const savedPassword = status?.config?.webdavPasswordSet === true
+          const capabilities = status?.capabilities ?? {}
+          const aheadBehind = capabilities.aheadBehind !== false
+          const remoteHistory = capabilities.remoteHistory !== false
+          const configured = (backend === 'webdav'
+            ? String(config.webdavUrl ?? '')
+            : String(config.repoUrl ?? '')).trim().length > 0
+          // The backend names its target; the address the person configured is
+          // only the fallback for a Host that does not report one yet.
+          const targetText = String(status?.remoteTarget ?? '').trim()
+            || String((backend === 'webdav'
+              ? status?.config?.webdavUrl ?? config.webdavUrl
+              : status?.config?.repoUrl ?? config.repoUrl) ?? '').trim()
           const currentEnvironment = status?.environment ?? null
           const environments = status?.environments ?? []
           const head = headLabel(status?.head)
@@ -2026,6 +2160,152 @@ window.__ModuleLoader__.load({
                 : t('Plugin compatibility') + ': ' + filterApplied.compatibility.map(compatibilityLabel).join(', ')
             return [days, verdicts].filter(Boolean).join(' · ')
           })()
+
+          /** The sentence one configured-looking target is missing for this backend. */
+          const configureHint = () =>
+            backend === 'webdav' ? t('Configure a WebDAV address first.') : t('Configure a remote URL first.')
+
+          /** Save the switched draft; switching a backend itself never uploads. */
+          const applyBackend = (target) =>
+            act('save', async () => {
+              // Before the first status answer the page does not yet know the
+              // stored address or data paths; saving the placeholder draft then
+              // would clear them on the Host.
+              if (status === null) return { tone: 'warn', message: t('Loading…') }
+              const next = { ...config, backend: target }
+              await post('saveConfig', configPatch(next))
+              // The draft follows only after the Host accepted the switch: a
+              // refused save leaves the select on the backend that is stored.
+              setDraft(next)
+              discardPasswordDraft()
+              return { tone: 'ok', message: t('Saved configuration.') }
+            })
+
+          /**
+           * Take the reader's backend choice.
+           *
+           * A switch is a mode change, not a sync: it never uploads, and work
+           * still waiting to be uploaded stays on this device. When the page is
+           * holding such work the change asks first, so a half-finished sync is
+           * not silently pointed at another backend. Picking the backend already
+           * in the draft does nothing.
+           */
+          const chooseBackend = (next) => {
+            const target = backendOf(next)
+            if (target === backend) return
+            if (status === null) return
+            if (hasUnuploaded(status)) {
+              setBackendCandidate(target)
+              return
+            }
+            void applyBackend(target)
+          }
+
+          /** The reader confirmed the switch: change the draft and save it. */
+          const confirmBackendSwitch = () => {
+            const target = backendCandidate
+            setBackendCandidate(null)
+            if (target !== null) void applyBackend(target)
+          }
+
+          /** The reader kept the backend the draft already carries. */
+          const keepBackend = () => setBackendCandidate(null)
+
+          /** The fields, the password state, and the limits of the WebDAV backend. */
+          const webdavFields = () => h(
+            'div',
+            { className: 'dsh-sync__stack' },
+            h(
+              'div',
+              { className: 'dsh-sync__row' },
+              h(
+                'label',
+                { className: 'dsh-sync__field' },
+                h('span', { className: 'dsh-sync__label' }, t('WebDAV address')),
+                h('input', {
+                  className: 'dsh-sync__input',
+                  value: String(config.webdavUrl ?? ''),
+                  placeholder: 'https://dav.example.com/dsh',
+                  spellCheck: false,
+                  onChange: (event) => setDraft({ ...config, webdavUrl: event.target.value }),
+                }),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dsh-sync__row' },
+              h(
+                'label',
+                { className: 'dsh-sync__field' },
+                h('span', { className: 'dsh-sync__label' }, t('User name')),
+                h('input', {
+                  className: 'dsh-sync__input',
+                  value: String(config.webdavUsername ?? ''),
+                  autoComplete: 'off',
+                  spellCheck: false,
+                  onChange: (event) => setDraft({ ...config, webdavUsername: event.target.value }),
+                }),
+              ),
+              h(
+                'label',
+                { className: 'dsh-sync__field' },
+                h('span', { className: 'dsh-sync__label' }, t('Password')),
+                // The saved password never travels back to the page: the field
+                // starts empty, and an empty field means "keep the saved one".
+                h('input', {
+                  className: 'dsh-sync__input',
+                  type: 'password',
+                  value: typeof config.webdavPassword === 'string' ? config.webdavPassword : '',
+                  placeholder: savedPassword ? t('Saved; leave empty to keep it') : t('Optional; stored on this device only'),
+                  autoComplete: 'new-password',
+                  spellCheck: false,
+                  onChange: (event) => setDraft({ ...config, webdavPassword: event.target.value }),
+                }),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dsh-sync__row' },
+              savedPassword
+                ? h(
+                    'label',
+                    { className: 'dsh-sync__switch' },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: config.webdavPassword === '',
+                      onChange: (event) => setDraft({ ...config, webdavPassword: event.target.checked ? '' : undefined }),
+                    }),
+                    t('Clear the saved password'),
+                  )
+                : null,
+              h(
+                'span',
+                { className: 'dsh-sync__hint' },
+                savedPassword
+                  ? t('A password is saved on this device and is never shown again.')
+                  : t('No password is saved on this device.'),
+              ),
+            ),
+            h('p', { className: 'dsh-sync__hint' }, t('Each environment is a directory under the base address; credentials are stored on this device and never uploaded. The server must support PUT, PROPFIND, MKCOL, and DELETE, and self-signed certificates are not supported.')),
+          )
+
+          /** The single field the git backend needs. */
+          const gitField = () => h(
+            'div',
+            { className: 'dsh-sync__row' },
+            h(
+              'label',
+              { className: 'dsh-sync__field' },
+              h('span', { className: 'dsh-sync__label' }, t('Remote URL')),
+              h('input', {
+                className: 'dsh-sync__input',
+                value: String(config.repoUrl ?? ''),
+                placeholder: 'git@github.com:me/dsh-config.git',
+                spellCheck: false,
+                onChange: (event) => setDraft({ ...config, repoUrl: event.target.value }),
+              }),
+            ),
+          )
 
           React.useEffect(() => {
             if (configured && currentEnvironment) void loadVersions(filterDraft, 1)
@@ -2072,7 +2352,7 @@ window.__ModuleLoader__.load({
                   t('Report a problem'),
                 ),
               ),
-              h('p', { className: 'dsh-sync__page-hint' }, t('Back up and restore this profile through a git repository.')),
+              h('p', { className: 'dsh-sync__page-hint' }, t('Back up and restore this profile through a git repository or a WebDAV server.')),
               h('p', { className: 'dsh-sync__page-hint' }, t('This page syncs the profile configuration (package.json, cordis.patch.yml, pnpm-lock.yaml, pnpm-workspace.yaml) plus the plugin data paths you add below. Everything else stays on this device.')),
             ),
             h(
@@ -2170,7 +2450,7 @@ window.__ModuleLoader__.load({
                     discovered?.loading === true ? t('Looking for environments…') : t('Find environments'),
                   ),
                 ),
-                !configured ? h('p', { className: 'dsh-sync__hint' }, t('Configure a remote URL first.')) : null,
+                !configured ? h('p', { className: 'dsh-sync__hint' }, configureHint()) : null,
                 discovered?.error ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, discovered.error) : null,
                 discovered && discovered.loading !== true && (discovered.environments ?? []).length === 0 && configured
                   ? h('p', { className: 'dsh-sync__hint' }, t('No environment was found on the remote.'))
@@ -2342,16 +2622,21 @@ window.__ModuleLoader__.load({
                 h(
                   'label',
                   { className: 'dsh-sync__field' },
-                  h('span', { className: 'dsh-sync__label' }, t('Remote URL')),
-                  h('input', {
-                    className: 'dsh-sync__input',
-                    value: String(config.repoUrl ?? ''),
-                    placeholder: 'git@github.com:me/dsh-config.git',
-                    spellCheck: false,
-                    onChange: (event) => setDraft({ ...config, repoUrl: event.target.value }),
-                  }),
+                  h('span', { className: 'dsh-sync__label' }, t('Sync backend')),
+                  h(
+                    'select',
+                    {
+                      className: 'dsh-sync__select',
+                      value: backend,
+                      disabled: busy !== null || status === null,
+                      onChange: (event) => chooseBackend(event.target.value),
+                    },
+                    h('option', { value: 'git' }, t('Git repository')),
+                    h('option', { value: 'webdav' }, t('WebDAV')),
+                  ),
                 ),
               ),
+              backend === 'webdav' ? webdavFields() : gitField(),
               h(
                 'div',
                 { className: 'dsh-sync__row' },
@@ -2408,7 +2693,12 @@ window.__ModuleLoader__.load({
                 ),
                 h(
                   'button',
-                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: saveConfig },
+                  {
+                    className: 'dsh-sync__button dsh-sync__button--secondary',
+                    type: 'button',
+                    disabled: busy !== null || status === null,
+                    onClick: saveConfig,
+                  },
                   t('Save'),
                 ),
               ),
@@ -2514,6 +2804,21 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { className: 'dsh-sync__row dsh-sync__row--between' },
+                      h('span', { className: 'dsh-sync__label' }, t('Sync target')),
+                      h(
+                        'span',
+                        { className: 'dsh-sync__row' },
+                        h('span', { className: 'dsh-sync__chip' }, backendLabel(backend)),
+                        h(
+                          'span',
+                          { className: 'dsh-sync__path', style: { overflowWrap: 'anywhere' } },
+                          targetText === '' ? t('Not configured') : targetText,
+                        ),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row dsh-sync__row--between' },
                       h('span', { className: 'dsh-sync__label' }, t('Branch head')),
                       h(
                         'span',
@@ -2567,7 +2872,7 @@ window.__ModuleLoader__.load({
                         !currentEnvironment
                           ? t('Select an environment first.')
                           : !configured
-                          ? t('Configure a remote URL first.')
+                          ? configureHint()
                           : seedPending
                           ? t('The repository has no configuration yet; upload seeds it.')
                           : pending.length === 0
@@ -2576,7 +2881,7 @@ window.__ModuleLoader__.load({
                             + (!seedPending && pending.filter((row) => row.status === 'local-only').length > 0
                               ? ` · ${format(t('{count} will be deleted'), { count: pending.filter((row) => row.status === 'local-only').length })}`
                               : '')
-                            + (status.remote ? ` · ${format(t('Ahead {ahead} · behind {behind}'), { ahead: status.ahead ?? 0, behind: status.behind ?? 0 })}` : ''),
+                            + (status.remote && aheadBehind ? ` · ${format(t('Ahead {ahead} · behind {behind}'), { ahead: status.ahead ?? 0, behind: status.behind ?? 0 })}` : ''),
                       ),
                     ),
                     status.rollback
@@ -2830,6 +3135,13 @@ window.__ModuleLoader__.load({
                   loadingVersions ? t('Loading versions…') : t('Refresh'),
                 ),
               ),
+              remoteHistory
+                ? null
+                : h(
+                    'p',
+                    { className: 'dsh-sync__hint' },
+                    t('History comes from this device\'s own sync records; a version another device uploaded appears only after you check or download it.'),
+                  ),
               currentEnvironment
                 ? h(
                     'p',
@@ -2923,7 +3235,7 @@ window.__ModuleLoader__.load({
                   )
                 : null,
               !configured
-                ? h('p', { className: 'dsh-sync__hint' }, t('Configure a remote URL first.'))
+                ? h('p', { className: 'dsh-sync__hint' }, configureHint())
                 : !currentEnvironment
                   ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('Select an environment first.'))
                 : versions === null || loadingVersions
@@ -3255,6 +3567,41 @@ window.__ModuleLoader__.load({
                         'button',
                         { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => setSwitchCandidate(null) },
                         t('Cancel'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+            backendCandidate !== null
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog' },
+                    h('strong', null, t('Switch the sync backend?')),
+                    h(
+                      'p',
+                      { className: 'dsh-sync__hint' },
+                      t('Switching does not upload anything. Changes that are still pending stay on this device until you upload them.'),
+                    ),
+                    h(
+                      'p',
+                      { className: 'dsh-sync__hint' },
+                      t('Snapshots the other backend already stored on this device are left where they are.'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null, onClick: confirmBackendSwitch },
+                        format(t('Switch to {backend}'), { backend: backendLabel(backendCandidate) }),
+                      ),
+                      h(
+                        'button',
+                        { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: keepBackend },
+                        t('Keep the current backend'),
                       ),
                     ),
                   ),

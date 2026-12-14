@@ -16,6 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { autoUploadIntervalMs, createEngine, SYNCED_FILES } from './lib/engine.js'
+import { normalizeBackend, remoteConfigured } from './lib/backends/index.js'
 import { dataAbsPath, describePath, listDirectory, normalizeDataPath, warningsFor } from './lib/data.js'
 import { git } from './lib/git.js'
 import { scanSecrets } from './lib/secrets.js'
@@ -114,8 +115,20 @@ export function apply(ctx, rowConfig = {}) {
         return { ok: true, findings }
       }
       case 'saveConfig': {
+        // Only keys the page actually sent are applied: a partial save must not
+        // reset the backend, and an absent password keeps the stored one.
+        const backend = params.backend === undefined ? {} : { backend: params.backend }
+        const webdav = params.webdavUrl === undefined && params.webdavUsername === undefined && params.webdavPassword === undefined
+          ? {}
+          : {
+              ...(params.webdavUrl === undefined ? {} : { webdavUrl: params.webdavUrl }),
+              ...(params.webdavUsername === undefined ? {} : { webdavUsername: params.webdavUsername }),
+              ...(params.webdavPassword === undefined ? {} : { webdavPassword: params.webdavPassword }),
+            }
         const config = await engine.saveConfig({
-          repoUrl: params.repoUrl,
+          ...backend,
+          ...webdav,
+          ...(params.repoUrl === undefined ? {} : { repoUrl: params.repoUrl }),
           branch: params.branch,
           autoPush: Boolean(params.autoPush),
           autoPull: Boolean(params.autoPull),
@@ -245,8 +258,8 @@ export function apply(ctx, rowConfig = {}) {
   const MAX_TIMER_MS = 2 ** 31 - 1
 
   /** The configuration the automatic upload acts on, with the interval already converted. */
-  /** @type {{ autoPush: boolean, autoPull: boolean, repoUrl: string, intervalMs: number }} */
-  let lastConfig = { autoPush: false, autoPull: true, repoUrl: '', intervalMs: autoUploadIntervalMs() }
+  /** @type {{ autoPush: boolean, autoPull: boolean, remoteConfigured: boolean, intervalMs: number }} */
+  let lastConfig = { autoPush: false, autoPull: true, remoteConfigured: false, intervalMs: autoUploadIntervalMs() }
 
   /**
    * When the first change without an upload was seen, as an ISO stamp.
@@ -274,7 +287,7 @@ export function apply(ctx, rowConfig = {}) {
     lastConfig = {
       autoPush: config.autoPush === true,
       autoPull: config.autoPull !== false,
-      repoUrl: String(config.repoUrl ?? '').trim(),
+      remoteConfigured: remoteConfigured(config),
       intervalMs: autoUploadIntervalMs(config),
     }
   }
@@ -326,7 +339,7 @@ export function apply(ctx, rowConfig = {}) {
   const armAutoUpload = () => {
     if (uploadTimer) clearTimeout(uploadTimer)
     uploadTimer = null
-    if (disposed || !lastConfig.autoPush || !lastConfig.repoUrl || pendingUploadAt === null) return
+    if (disposed || !lastConfig.autoPush || !lastConfig.remoteConfigured || pendingUploadAt === null) return
     if (currentEnvironmentId === null) return
     uploadTimer = setTimeout(runAutoUpload, Math.min(Math.max(remainingMs(), 0), MAX_TIMER_MS))
     uploadTimer.unref?.()
@@ -368,13 +381,26 @@ export function apply(ctx, rowConfig = {}) {
 
   /** A synced file changed on this device: remember the upload and arm its deadline. */
   const onProfileChange = () => {
-    if (disposed || !lastConfig.autoPush || !lastConfig.repoUrl || currentEnvironmentId === null) return
+    if (disposed || !lastConfig.autoPush || !lastConfig.remoteConfigured || currentEnvironmentId === null) return
     void serial(async () => {
       // The persisted stamp wins, so a deadline recorded before a restart (or
       // by another Host on the same home) is never pushed back by a later edit.
       const state = await engine.readState()
       currentEnvironmentId = state.currentEnvironment ?? null
       if (currentEnvironmentId === null) return
+      // A watch event can be delivered after the upload that already carried the
+      // edit (the watcher and the upload share this queue). Comparing the
+      // profile with the snapshot tells the two apart: when nothing differs,
+      // nothing is waiting to be uploaded, and a stamp recorded now would only
+      // schedule a redundant upload for work that is already done.
+      const current = await engine.status().catch(() => undefined)
+      const stillDiffers = current === undefined || (current.diff ?? []).some((row) => row.status !== 'same')
+      if (!stillDiffers) {
+        if (state.pendingUploadAt !== null) await engine.writeState({ pendingUploadAt: null })
+        pendingUploadAt = null
+        armAutoUpload()
+        return
+      }
       const stored = typeof state.pendingUploadAt === 'string' ? state.pendingUploadAt : null
       const stamp = stored ?? new Date().toISOString()
       if (stored === null) await engine.writeState({ pendingUploadAt: stamp })
@@ -415,11 +441,20 @@ export function apply(ctx, rowConfig = {}) {
   void serial(async () => {
     try {
       await mkdir(path.join(profile.home, 'settings-sync'), { recursive: true })
-      if (rowConfig && typeof rowConfig === 'object' && (rowConfig.repoUrl || rowConfig.branch)) {
+      const seedable = rowConfig && typeof rowConfig === 'object'
+        && (rowConfig.repoUrl || rowConfig.branch || rowConfig.backend || rowConfig.webdavUrl || rowConfig.webdavUsername)
+      if (seedable) {
         const current = await engine.readState()
-        if (!current.config.repoUrl) {
+        // A patch row seeds an unconfigured profile, and may also name the
+        // backend. The password is deliberately not read from the row: the row
+        // lives in cordis.patch.yml, which is itself a synced file.
+        const wantedBackend = rowConfig.backend === undefined ? undefined : normalizeBackend(rowConfig.backend)
+        if (!remoteConfigured(current.config) || (wantedBackend !== undefined && wantedBackend !== current.config.backend)) {
           await engine.saveConfig({
-            repoUrl: String(rowConfig.repoUrl ?? ''),
+            ...(wantedBackend === undefined ? {} : { backend: wantedBackend }),
+            ...(rowConfig.repoUrl === undefined ? {} : { repoUrl: String(rowConfig.repoUrl ?? '') }),
+            ...(rowConfig.webdavUrl === undefined ? {} : { webdavUrl: String(rowConfig.webdavUrl ?? '') }),
+            ...(rowConfig.webdavUsername === undefined ? {} : { webdavUsername: String(rowConfig.webdavUsername ?? '') }),
             branch: String(rowConfig.branch ?? current.config.branch),
             autoPush: rowConfig.autoPush === true,
             autoPull: rowConfig.autoPull !== false,
@@ -449,7 +484,7 @@ export function apply(ctx, rowConfig = {}) {
       pendingUploadAt = state.pendingUploadAt
       currentEnvironmentId = state.currentEnvironment ?? null
       armAutoUpload()
-      if (!state.config.repoUrl || currentEnvironmentId === null) return
+      if (!remoteConfigured(state.config) || currentEnvironmentId === null) return
       if (state.config.autoPull) {
         const pending = await engine.pull({ dryRun: true })
         if (pending.diff?.length) report('startup check', `${pending.diff.length} file(s) available to download`)
@@ -652,7 +687,8 @@ async function collectDiagnostics(ctx, profile, engine) {
       environmentBranch: status?.environment?.branch ?? 'none',
       environmentDefault: status?.environment?.default === true,
       environmentCount: Array.isArray(status?.environments) ? status.environments.length : 0,
-      remoteConfigured: Boolean(status?.config?.repoUrl),
+      backend: status?.backend ?? 'git',
+      remoteConfigured: status?.config === undefined ? false : remoteConfigured(status.config),
       branch: status?.branch ?? status?.config?.branch ?? 'main',
       autoPush: status?.config?.autoPush === true,
       autoPull: status?.config?.autoPull !== false,

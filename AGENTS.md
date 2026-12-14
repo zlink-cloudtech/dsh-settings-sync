@@ -1,6 +1,6 @@
 # AGENTS.md — dsh-settings-sync
 
-DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的插件数据存进 git 仓库，让多台设备之间上传与下载。本文件是 agent 开发本插件的入口：文档地图、结构、不变量、命令、开发流程、发布与文档治理。用户行为细节见 [README.md §How sync works](README.md#how-sync-works)。
+DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的插件数据存进 git 仓库或 WebDAV 集合，让多台设备之间上传与下载。本文件是 agent 开发本插件的入口：文档地图、结构、不变量、命令、开发流程、发布与文档治理。用户行为细节见 [README.md §How sync works](README.md#how-sync-works) 与 [README.md §Sync backends](README.md#sync-backends)。
 
 ## 文档地图
 
@@ -27,6 +27,10 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `lib/semver.js` | DSH 兼容性所需的 SemVer 范围解析与匹配（无运行时依赖） |
 | `lib/data.js` | 插件数据路径：清单校验、目录树摘要、复制与镜像恢复、浏览列表（不 import DSH 包） |
 | `lib/git.js` | git 子进程封装（非交互、超时、远端探测） |
+| `lib/backends/index.js` | 后端 id（`git` / `webdav`）与能力位、共享助手：`BackendError`、URL 清洗与校验（拒绝 userinfo）、凭据脱敏、远端显示名、对外可见的配置（密码换成「已设置」标记） |
+| `lib/backends/git.js` | git 远端传输：抓取与推送分支、列举/删除远端分支、ahead-behind、最新提交；快照语义仍在引擎 |
+| `lib/backends/webdav.js` | WebDAV 传输：`PUT` / `GET` / `PROPFIND` / `MKCOL` / `DELETE`、`If-Match` 并发处理与失败分类（用 `node:http` / `node:https`，无运行时依赖） |
+| `lib/backends/webdav-tree.js` | WebDAV 纯函数：镜像遍历、`index.json` 构建、上传/下载计划、Multistatus 解析 |
 | `lib/merge.js` | 按文件语义的合并（patch 行、package.json、lockfile） |
 | `lib/diff.js` | 本机与目标配置之间的逐行差异与 patch 组装（纯函数，无 fs/git 依赖） |
 | `lib/secrets.js` | 提交前凭据扫描 |
@@ -50,6 +54,11 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 - 配置文件只读写 `SYNCED_FILES` 白名单；插件数据只读写配置里 `dataPaths` 列出的路径，且路径必须是 `$DSH_HOME` 内的相对路径。扩大任何一边的范围都等于改变产品语义，必须同批改测试与文档。
 - 环境是逻辑隔离：一个环境只读写自己的分支与 worktree，锚点、回滚栈、待上传计时、`dataPaths` 按环境分桶；默认环境（`builtin`）沿用历史 worktree `settings-sync/repo`，其它环境在 `settings-sync/environments/<branch>/repo`。改动这套映射等于改变同步语义，必须同批改测试与文档。
 - 环境是逻辑隔离，不是权限隔离：文档与设置页必须同时说明，不能把“看不串”写成“无权限读取”。
+- 后端只负责「快照存到哪里」，快照语义仍归引擎：白名单、数据路径、manifest、锚点、回滚与三方合并与后端无关；本机镜像在两种后端下都是 git 仓库，历史、三方合并与回溯共用这份本地仓库，所以 WebDAV 后端同样需要本机 `git`。
+- WebDAV 远端布局与提交点固定为 `<base>/<branch>/{index.json,manifest.json,profiles/<profile>/…}`，分支名里的 `/` 映射成嵌套目录，每段按 URL 编码；`index.json` 最后写入，作为提交点，所以别的设备永远读到完整快照；删除只针对远端 `index.json` 列出的路径，不碰该环境目录下的其它文件（上传中断留下的文件不在 index 中，不会被引用，也不会被删除）。
+- 凭据只存本机 `$DSH_HOME/settings-sync/state.json`（`0600`），永不进入快照、manifest、远端、日志或错误文案；错误文案必须脱敏；带 userinfo 的地址一律拒绝并提示把账号填到独立字段。`webdavPassword` 不从 patch 行读取（`cordis.patch.yml` 在被同步白名单里），状态接口只回「是否已设置密码」，不回明文。
+- git 后端的行为与存量配置不变：`config.backend` 缺省、以及无法识别的值都按 `git`；仓库地址、分支、环境=分支、历史/回溯/回滚与 ahead-behind 全部照旧，升级不需要迁移。
+- 切换后端不改变快照语义：不自动上传，不删除另一个后端已同步的本机快照目录；本机有未上传改动时先确认。远端能力差异（无远端历史、无 ahead/behind、不支持自签证书）必须在界面降级说明，不能假装支持。
 - 设置页只走本插件自己的同源路由，不依赖其他 Client 包。
 - 不新增运行时依赖；devDependencies 只放 lint 工具（`eslint`、`@eslint/js`），测试不引入框架依赖（`node:test` 已够用）。
 - 包管理器是 pnpm（版本见 `package.json` 的 `packageManager`）；脚本、文档与命令统一用 pnpm，不要用 npm/npx，也不要提交 npm 生成的 lockfile。
@@ -70,7 +79,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `pnpm docs:check` | 文档链接、内嵌图片、章节锚点、双语 README 结构与 `meta.detail` 校验 |
 | `pnpm test` | 单测 + 集成测（不需要 `dsh`） |
 | `pnpm test:unit` | 纯函数、导出面、设置页静态契约、文档门禁单测 |
-| `pnpm test:integration` | 真实 git + 临时 profile + 假 Host 上下文 |
+| `pnpm test:integration` | 真实 git / 假 WebDAV 服务 + 临时 profile + 假 Host 上下文 |
 | `pnpm test:e2e` | 真实 DSH 双设备端测（需要本机 `dsh`） |
 | `pnpm test:coverage` | 覆盖率闸门（行 90 / 分支 80 / 函数 85） |
 | `pnpm test:watch` | 单测 + 集成测的 watch 模式 |
@@ -110,8 +119,9 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | 变更 | 同批更新 |
 | --- | --- |
 | 行为、拒绝语义、合并规则、回滚/回溯 | `README.md` + `README-zh.md` + 相应测试 |
+| 同步后端（新增或改动后端、远端布局、凭据存储、能力降级） | 两份 README 的 §同步后端 + 本文件 §仓库结构 / §不变量 + 对应测试 |
 | 安装流程、设置页控件、用户可见标签 | 两份 README + `client.js` 文案 + `test/unit/client-contract.test.js` + 重拍命中的 `docs/screenshots/` 截图（§引用规范） |
-| 配置注入键（`repoUrl` 等） | `README.md` §Configuration + `index.js` / `client.js` + 测试 |
+| 配置注入键（`repoUrl` / `backend` / `webdav*` 等） | `README.md` §Configuration + `index.js` / `client.js` + 测试 |
 | 命令、分层、fixture、用例与覆盖率基线 | `test/AGENTS.md` + `package.json` |
 | 目录与模块职责 | §仓库结构 |
 | 发布流程与门禁 | §发布 + `.github/workflows/` |
