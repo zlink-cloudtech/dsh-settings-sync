@@ -1,6 +1,6 @@
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 已实现（分支 `feat/webdav-sync-backend`，提交 `4d22e73`；未合并、未推送。AE-1…AE-9 由 plan 的验收对照与文末结论覆盖） |
+| 状态 | 已实现（[PR #16](https://github.com/zlink-cloudtech/dsh-settings-sync/pull/16)，squash 合并提交 `dd178cf`，2026-12-14 合并；AE-1…AE-9 由 plan 的验收对照与文末结论覆盖） |
 | 日期 | 2026-12-14 |
 | 需求 | 见本文件 |
 | 范围 | 可插拔同步后端抽象；首个非 git 后端 WebDAV；设置页后端选择与连接信息；凭据只存本机；错误分类可诊断；环境映射到远端目录；存量 git 配置零迁移 |
