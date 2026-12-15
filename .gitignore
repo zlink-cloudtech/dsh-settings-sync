@@ -1,3 +1,6 @@
 node_modules/
 .pnpm-store/
 .dsh-dev-*/
+# Playwright UI layer output (traces, screenshots, HTML report).
+test-results/
+playwright-report/
