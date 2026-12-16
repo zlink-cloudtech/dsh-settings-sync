@@ -50,6 +50,11 @@
     "test:integration": "node --test \"test/integration/**/*.test.js\"",
     "test:watch": "node --test --watch \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
     "test:e2e": "node --test --env-file=test/e2e/e2e.env --test-timeout=600000 \"test/e2e/**/*.e2e.js\"",
+    "test:ui": "playwright test",
+    "test:ui:headed": "playwright test --headed",
+    "test:ui:debug": "playwright test --debug",
+    "test:ui:report": "playwright show-report test-results/ui-report",
+    "test:ui:install": "playwright install chromium",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"lib/**\" --test-coverage-include=\"index.js\" --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=85 \"test/unit/**/*.test.js\" \"test/integration/**/*.test.js\"",
     "check": "pnpm lint && pnpm docs:check && pnpm test",
     "version:check": "node scripts/version-check.js",
@@ -70,6 +75,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "eslint": "^10.16.0"
   }
 }

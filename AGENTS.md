@@ -41,11 +41,12 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `scripts/version-check.js` | `pnpm version:check <version>`：release 前校验 tag 与版本一致（不进包） |
 | `scripts/docs-check.js` | `pnpm docs:check`：链接、图片、锚点、双语结构、`meta.detail` 与 `.agents/notes/` 归档校验（不进包） |
 | `eslint.config.js` | ESLint 扁平配置；只声明代码真正用到的 Node / 浏览器全局（不进包） |
-| `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → 文档校验 → tests）与 `release.yml`（发布门禁见 §发布） |
+| `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → 文档校验 → tests 与 UI tests 并行）与 `release.yml`（发布门禁见 §发布） |
 | `.github/ISSUE_TEMPLATE/` | 设置页「反馈问题」预填的 GitHub issue 表单（`bug_report.yml`）与 `config.yml`；字段 `id` 必须与 `client.js` 预填逻辑一致（不进 npm 包，随仓库发布到 GitHub） |
 | `.agents/notes/` | 需求与设计记录：`<type>/<YYYY-MM-DD>/<日期>-<prd\|plan>-<slug>.md`；不进 npm 包，规则见 §Notes |
 | `locale/` | bundle 元数据文案与详情页路径 |
-| `pnpm-lock.yaml` | 锁定 pnpm 版本与 lint 的 devDependencies（没有运行时依赖）；不是被同步的 profile lockfile |
+| `pnpm-lock.yaml` | 锁定 pnpm 版本与 lint / Playwright 的 devDependencies（没有运行时依赖）；不是被同步的 profile lockfile |
+| `playwright.config.js` | UI 自动化层（`pnpm test:ui`）的 Playwright 配置；用例在 `test/ui/`，规则见 `test/AGENTS.md`（不进包） |
 | `package.json` | 包清单：`files` 白名单、scripts、`dsh.bundle` / `dsh.client` |
 
 ## 不变量
@@ -60,12 +61,12 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 - git 后端的行为与存量配置不变：`config.backend` 缺省、以及无法识别的值都按 `git`；仓库地址、分支、环境=分支、历史/回溯/回滚与 ahead-behind 全部照旧，升级不需要迁移。
 - 切换后端不改变快照语义：不自动上传，不删除另一个后端已同步的本机快照目录；本机有未上传改动时先确认。远端能力差异（无远端历史、无 ahead/behind、不支持自签证书）必须在界面降级说明，不能假装支持。
 - 设置页只走本插件自己的同源路由，不依赖其他 Client 包。
-- 不新增运行时依赖；devDependencies 只放 lint 工具（`eslint`、`@eslint/js`），测试不引入框架依赖（`node:test` 已够用）。
+- 不新增运行时依赖；devDependencies 只放 lint 工具（`eslint`、`@eslint/js`）与 UI 自动化框架（`@playwright/test`，只供 `test/ui/` 使用）；unit / integration / e2e 不引入测试框架依赖（`node:test` 已够用）。
 - 包管理器是 pnpm（版本见 `package.json` 的 `packageManager`）；脚本、文档与命令统一用 pnpm，不要用 npm/npx，也不要提交 npm 生成的 lockfile。
 - 任何命令或测试不得写入用户真实的 `$HOME/.dsh` 或 profile；需要 profile 时使用临时 `DSH_HOME`。
 - 不要执行会准备用户 profile 的 `dsh` 子命令。`dsh --version` 安全；`dsh web --help`、`dsh --dump-config` 之类必须在显式 `DSH_HOME` 下运行。端测一律通过 `test/support/dsh.js` 启动。
 - 不为了测试方便新增产品导出或放宽封装；确需改接口时先说明理由并同批记录到 `test/AGENTS.md`。
-- 发布的 tarball 只含 `files` 白名单：两份 README、`docs/screenshots/`、`locale/*.json`、运行文件、patch 与 icon；`test/`、`scripts/`、`eslint.config.js`、`AGENTS.md`、`.agents/` 不得进入。
+- 发布的 tarball 只含 `files` 白名单：两份 README、`docs/screenshots/`、`locale/*.json`、运行文件、patch 与 icon；`test/`、`scripts/`、`eslint.config.js`、`playwright.config.js`、`test-results/`、`AGENTS.md`、`.agents/` 不得进入。
 - `.agents/notes/` 全部入库但不进 tarball：它是开发过程的记录，不是运行文件。笔记不写凭据、token、远端地址或 profile 原文，只写路径与字段名。
 
 ## 环境与命令
@@ -81,6 +82,9 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `pnpm test:unit` | 纯函数、导出面、设置页静态契约、文档门禁单测 |
 | `pnpm test:integration` | 真实 git / 假 WebDAV 服务 + 临时 profile + 假 Host 上下文 |
 | `pnpm test:e2e` | 真实 DSH 双设备端测（需要本机 `dsh`） |
+| `pnpm test:ui` | Playwright UI 自动化：真实 DSH 实例 + 浏览器操作设置页（需要本机 `dsh` 与浏览器；本机 Chrome 可用 `UI_BROWSER_CHANNEL=chrome`） |
+| `pnpm test:ui:install` | 下载 Playwright 自带的 Chromium（首次跑 `pnpm test:ui` 前） |
+| `pnpm test:ui:headed` / `pnpm test:ui:debug` / `pnpm test:ui:report` | UI 用例的有头运行、逐步调试与 HTML 报告 |
 | `pnpm test:coverage` | 覆盖率闸门（行 90 / 分支 80 / 函数 85） |
 | `pnpm test:watch` | 单测 + 集成测的 watch 模式 |
 | `pnpm check` | `pnpm lint` + `pnpm docs:check` + `pnpm test` |
@@ -96,7 +100,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 3. 命令、分层、fixture、用例或覆盖率基线变化：同批改 `test/AGENTS.md` 与 `package.json`。
 4. 目录与模块职责变化：同批改 §仓库结构。
 5. 发布流程变化：同批改 §发布 与 `.github/workflows/`。
-6. 提交前跑 `pnpm check`；涉及 Host 行为时再跑 `pnpm test:e2e`。纯文档改动同样要跑：`pnpm docs:check` 抓断链、错锚点、双语结构漂移与笔记归档。
+6. 提交前跑 `pnpm check`；涉及 Host 行为时再跑 `pnpm test:e2e`；涉及设置页渲染或交互时再跑 `pnpm test:ui`。纯文档改动同样要跑：`pnpm docs:check` 抓断链、错锚点、双语结构漂移与笔记归档。
 7. 交付时回填笔记的状态与验收结论。分支命名与提交信息遵循全局 `~/.dsh/AGENTS.md`；一个提交只表达一个逻辑变更。
 
 ## 文档职责
@@ -120,7 +124,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | --- | --- |
 | 行为、拒绝语义、合并规则、回滚/回溯 | `README.md` + `README-zh.md` + 相应测试 |
 | 同步后端（新增或改动后端、远端布局、凭据存储、能力降级） | 两份 README 的 §同步后端 + 本文件 §仓库结构 / §不变量 + 对应测试 |
-| 安装流程、设置页控件、用户可见标签 | 两份 README + `client.js` 文案 + `test/unit/client-contract.test.js` + 重拍命中的 `docs/screenshots/` 截图（§引用规范） |
+| 安装流程、设置页控件、用户可见标签 | 两份 README + `client.js` 文案 + `test/unit/client-contract.test.js` + `test/support/ui/pages/` 的定位器与命中的 `test/ui/` 用例 + 重拍命中的 `docs/screenshots/` 截图（§引用规范） |
 | 配置注入键（`repoUrl` / `backend` / `webdav*` 等） | `README.md` §Configuration + `index.js` / `client.js` + 测试 |
 | 命令、分层、fixture、用例与覆盖率基线 | `test/AGENTS.md` + `package.json` |
 | 目录与模块职责 | §仓库结构 |
