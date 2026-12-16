@@ -1,10 +1,10 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-14T03:05+08:00",
-  "lastSuccessAt": "2026-12-14T03:05+08:00",
-  "lastNpmWeeklyDownloads": 469,
-  "lastNpmWindow": "2026-12-06..2026-12-12",
-  "lastDshVersion": "0.2.3-alpha.4",
+  "cursor": "2026-12-17T03:11+08:00",
+  "lastSuccessAt": "2026-12-17T03:11+08:00",
+  "lastNpmWeeklyDownloads": 455,
+  "lastNpmWindow": "2026-12-09..2026-12-15",
+  "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
     ".credentials.yaml",
@@ -16,6 +16,11 @@
     "dsh-kube.json",
     "dsh-market",
     "dsh-ssh.json",
+    "dsh-update-checker-backups",
+    "dsh-update-checker-ops.log",
+    "dsh-update-checker-state.json",
+    "dsh-update-checker-update-progress.json",
+    "dsh-update-checker-worker.err.log",
     "dsh-windows-mcp.versions.json",
     "kube-backups",
     "kube-profile-backups",
@@ -26,6 +31,7 @@
     "settings-sync",
     "settings.yaml",
     "settings.yaml.imported",
+    "skills",
     "storages",
     "task-board"
   ],
@@ -48,7 +54,10 @@
       12,
       13,
       14,
-      15
+      15,
+      16,
+      17,
+      18
     ]
   },
   "candidates": {
@@ -80,11 +89,23 @@
       "ecosystem:data-path-subtree-exclusion",
       "ecosystem:data-path-cache-defaults",
       "ecosystem:data-path-item-selection-179"
+    ],
+    "D-009": [
+      "ecosystem:shared-agents-directory"
+    ],
+    "D-010": [
+      "host-drift:skills"
+    ],
+    "D-011": [
+      "logs:startup-check-unreachable"
+    ],
+    "D-012": [
+      "ecosystem:dsh-datadirs-discovery"
     ]
   },
   "dayStart": {
-    "date": "2026-12-14",
-    "windowStart": "2026-12-13T03:03+08:00"
+    "date": "2026-12-17",
+    "windowStart": "2026-12-14T03:05+08:00"
   },
-  "nextCandidateNumber": 9
+  "nextCandidateNumber": 13
 }
