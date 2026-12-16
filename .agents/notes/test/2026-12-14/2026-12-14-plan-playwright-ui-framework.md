@@ -4,7 +4,7 @@
 | 日期 | 2026-12-14 |
 | 需求 | 无独立 PRD：测试基础设施改动，不改变产品行为；目标是引入 Playwright UI 自动化框架并定好编写标准 |
 | 范围 | `@playwright/test` devDependency、`playwright.config.js`、`test/support/ui/`（fixture 与页面对象）、`test/ui/` 冒烟用例、UI 层静态契约单测、`pnpm test:ui*` 命令、`test/AGENTS.md` §UI 自动化 与根 `AGENTS.md` 的同步更新 |
-| 不做 | 业务交互用例（创建/切换环境、上传/下载、回溯等，后续逐批补）；视觉回归截图比对；把 UI 层接进 CI；多浏览器矩阵；从 §端测（E2E）人工清单移除条目（冒烟用例未覆盖其中任何一条完整检查项） |
+| 不做 | 业务交互用例（创建/切换环境、上传/下载、回溯等，后续逐批补）；视觉回归截图比对；多浏览器矩阵；从 §端测（E2E）人工清单移除条目（冒烟用例未覆盖其中任何一条完整检查项） |
 
 # Playwright UI 自动化框架：设计与实施
 
@@ -29,11 +29,13 @@
 - 落法：用例只从 `test/support/ui/fixtures.js` 取 `test` / `expect` 与页面对象；定位器只在 `test/support/ui/pages/`；外壳只建模到达设置页所需的最少控件（`ShellPage`），本插件区块是 `SettingsSyncPage`。
 - 定位用 role + accessible name，文案取 `client.js` 的 `EN` 表，配置固定 `en-US`。
 
-### D-4 首启提示用 `addLocatorHandler` 统一处理
+### D-4 首启弹窗由 `ShellPage.open()` 确定性关闭
 
-- 依据：全新 home 会先后弹出 Preview Notice 与 Get started（没有模型），出现时机不定，会遮挡点击（实测 `element is inert` / mask 拦截指针）。
-- 落法：`ShellPage.open()` 注册两个 handler，任何操作前自动关掉；用例不再处理外壳弹窗。
-- 被否方案：预写 DSH 的「已读」状态文件。依赖 DSH 内部存储格式，升级即失效。
+- 依据：无凭据的 home 每次加载都会弹出 Get started（`loginTitle`，DSH 在账号未登录时总是渲染该弹窗），全新 home 首屏还会先弹 Preview Notice。两者都是 modal，弹出期间点击被 mask 拦下（实测 `element is inert`、`element was detached`）。
+- 落法：`open()` 先等第一个可见弹窗出现，再轮询「关掉看得到的那个，直到没有可见 `[role=dialog]`」。可见性是判断依据，因为 DSH 把已关闭的弹窗留在 DOM 里，按数量判断会永远不归零。
+- 被否方案：`page.addLocatorHandler`。它会等被拦截的弹窗隐藏才继续；两个弹窗前后脚到达时，第二个在 handler 完成前又盖上来，等待永不结束（实测 `--repeat-each=4` 8 个用例全挂）。
+- 被否方案：预写 DSH 的「已读」状态文件或 localStorage。依赖 DSH 内部存储格式，升级即失效。
+- 被否方案：按固定时间等首屏稳定。命中率取决于机器，换 CI 就会变。
 
 ### D-5 规则用单测静态守住，UI 层不进 `pnpm test`
 
@@ -43,7 +45,14 @@
 ### D-6 浏览器：默认 Playwright Chromium，可切本机 Chrome
 
 - 依据：本机网络下载 Chromium 失败过一次；本机 Chrome 可直接用。
-- 落法：`UI_BROWSER_CHANNEL=chrome` 切到本机 Chrome；`pnpm test:ui:install` 下载 Playwright Chromium。CI 接入时再决定缓存与安装方式。
+- 落法：`UI_BROWSER_CHANNEL=chrome` 切到本机 Chrome；`pnpm test:ui:install` 下载 Playwright Chromium。
+
+### D-7 UI 层进 CI：独立 `ui` job，钉住 DSH 版本
+
+- 依据：UI 用例只在本机跑，设置页回归要到人工验收才暴露。
+- 落法：`ci.yml` 新增 `ui` job（`needs: lint`，与 `test` 并行）：Node 24（DSH 要求）；`pnpm add --dir $RUNNER_TEMP/dsh @deepseek-ai/dsh@$DSH_VERSION`，用 `--allow-build` 只放行 DSH 的原生模块（`@deepseek-ai/dsh-subprocess-local`、`koffi`、`node-pty`、`protobufjs`），经 `DSH_BIN` 交给 fixture；按 Playwright 版本缓存 `~/.cache/ms-playwright`，命中缓存时只补系统库；失败上传 `test-results/`。
+- 被否方案：跟随 DSH 最新版（`@next`）。外壳一改 CI 就红，且与本 PR 无关；钉版本让升级成为有意的改动。
+- 被否方案：并入 `test` job。`test` 用 Node 22 验证插件下限，DSH 需要 Node 24，两者不能共用一个 Node。
 
 ## 架构与数据流
 
@@ -74,4 +83,5 @@ test/ui/*.ui.js ──uses──▶ test/support/ui/fixtures.js ──▶ dsh (w
 
 - `UI_BROWSER_CHANNEL=chrome pnpm test:ui`：2 个冒烟用例通过。
 - `pnpm check`：lint、文档校验、单测与集成测通过（含 UI 层静态契约）。
+- `act pull_request -W .github/workflows/ci.yml -j ui`：本地跑通 `ui` job（装 DSH、装 Chromium、2 个用例通过）。
 - `pnpm pack --dry-run`：`playwright.config.js`、`test/`、`test-results/` 不进包。

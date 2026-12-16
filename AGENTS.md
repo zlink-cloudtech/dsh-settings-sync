@@ -41,7 +41,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `scripts/version-check.js` | `pnpm version:check <version>`：release 前校验 tag 与版本一致（不进包） |
 | `scripts/docs-check.js` | `pnpm docs:check`：链接、图片、锚点、双语结构、`meta.detail` 与 `.agents/notes/` 归档校验（不进包） |
 | `eslint.config.js` | ESLint 扁平配置；只声明代码真正用到的 Node / 浏览器全局（不进包） |
-| `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → 文档校验 → tests）与 `release.yml`（发布门禁见 §发布） |
+| `.github/workflows/` | `ci.yml`（main 的 PR/push：lint → 文档校验 → tests 与 UI tests 并行）与 `release.yml`（发布门禁见 §发布） |
 | `.github/ISSUE_TEMPLATE/` | 设置页「反馈问题」预填的 GitHub issue 表单（`bug_report.yml`）与 `config.yml`；字段 `id` 必须与 `client.js` 预填逻辑一致（不进 npm 包，随仓库发布到 GitHub） |
 | `.agents/notes/` | 需求与设计记录：`<type>/<YYYY-MM-DD>/<日期>-<prd\|plan>-<slug>.md`；不进 npm 包，规则见 §Notes |
 | `locale/` | bundle 元数据文案与详情页路径 |

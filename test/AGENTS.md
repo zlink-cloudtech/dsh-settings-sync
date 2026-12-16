@@ -87,7 +87,7 @@ UI 层用 Playwright 驱动**真实 DSH Web 实例里渲染出来的设置页**�
 - 定位优先级：`getByRole`（带 accessible name）→ `getByLabel` / `getByPlaceholder` → `getByText` → `getByTestId`。禁止按 CSS class 选（DSH 外壳的 class 是构建哈希，插件的 class 是样式实现）。确需 test id 时在 `client.js` 加 `data-testid`，并同批记入本节。
 - 文案定位用 `client.js` 的 `EN` 表里的英文；配置固定 `locale: 'en-US'`。`client.js` 改文案时同批改页面对象，只改页面对象一处。中文文案的覆盖另写专门用例，在用例里新建 `zh-CN` context，不改全局 locale。
 - 禁止 `waitForTimeout` 与固定 sleep；用 web-first 断言（`toBeVisible`、`toHaveText`…）或 `locator.waitFor()` 等状态。
-- 随时可能弹出、会挡住点击的外壳提示（首启 Preview Notice、Get started）用 `page.addLocatorHandler` 在 `ShellPage.open()` 里统一关掉，不在用例里各自处理。
+- 会挡住点击的外壳弹窗（首启 Preview Notice、无凭据 home 的 Get started）由 `ShellPage.open()` 统一关掉，不在用例里各自处理。做法是「等第一个弹窗出现 → 关掉看得到的那个 → 轮询到没有可见 `[role=dialog]`」：两个弹窗都在首屏之后才到，顺序不固定。不要用 `page.addLocatorHandler`：它要求被拦截的弹窗先消失才继续，两个弹窗排队时这个等待会卡死；也不要按固定时间等待。关闭状态以**可见**的 `[role=dialog]` 为准，DSH 会把已关闭的弹窗留在 DOM 里。
 - 测试名同其它层：完整英文句子描述用户可见行为；`test.describe` 按页面或区块分组。断言消息写用户看到的行为（`expect(locator, '...')`）。
 - 只验证本插件拥有的界面。DSH 外壳只建模“到达设置页”所需的最少控件；外壳改版导致的失败修在 `pages/shell.js`。
 - 同一行为能在 HTTP 层（integration / e2e）证明时就不写 UI 用例；UI 用例证明的是“用户在页面上能看到、能操作”。需要远端或数据前置时，优先在 fixture 里通过 `support/dsh.js` 的 `api()` 或文件准备，而不是在页面上点出来。
@@ -101,6 +101,7 @@ UI 层用 Playwright 驱动**真实 DSH Web 实例里渲染出来的设置页**�
 - 浏览器：默认用 Playwright 自带的 Chromium（`pnpm test:ui:install` 下载）；本机已装 Chrome 时可用 `UI_BROWSER_CHANNEL=chrome pnpm test:ui` 免下载。
 - 需要本机 `dsh`（或 `DSH_BIN`）；找不到时 `dsh` fixture 直接失败并提示，不静默跳过。`DSH_E2E_KEEP=1 pnpm test:ui` 保留实例与 lab 并打印登录地址，供人工查看。
 - 排障：`pnpm test:ui:headed` 看浏览器、`pnpm test:ui:debug` 逐步执行、`pnpm test:ui:report` 打开 HTML 报告；失败用例自动保留 trace（`pnpm exec playwright show-trace <trace.zip>`）。
+- CI：`.github/workflows/ci.yml` 的 `ui` job 在 lint 之后跑 `pnpm test:ui`。它用 Node 24（DSH 的 `engines.node`）、把 `DSH_VERSION` 钉住的 `@deepseek-ai/dsh` 装进 `$RUNNER_TEMP/dsh` 并经 `DSH_BIN` 交给 fixture（只放行 DSH 原生模块的构建脚本），按 Playwright 版本缓存 Chromium，失败时上传 `test-results/`（报告与 trace，保留 7 天）。升级 DSH 时改 `DSH_VERSION`，外壳变了同批改 `pages/shell.js`。
 - `pnpm test` 不跑 UI 层（它需要 `dsh` 与浏览器）；`test/unit/ui-layer.test.js` 在 `pnpm test` 里静态守住本节的硬规则（fixture 入口、不 sleep、不按 class 选、用例不直接写定位器、无 `test.only`）。涉及设置页的改动在提交前跑 `pnpm test:ui`。
 
 ### 新增一个 UI 用例

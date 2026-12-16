@@ -1,7 +1,8 @@
 name: CI
 
-# Lint and the documentation reference check first, then the test suite: a
-# pull request or a push to main cannot land a tree that fails any gate.
+# Lint and the documentation reference check first, then the test suite and
+# the Playwright UI layer: a pull request or a push to main cannot land a tree
+# that fails any gate.
 on:
   push:
     branches: [main]
@@ -43,3 +44,57 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:coverage
+
+  ui:
+    name: UI tests
+    needs: lint
+    runs-on: ubuntu-latest
+    env:
+      # The DSH release the UI layer boots. Bump it on purpose, together with
+      # the shell page object if the DSH shell changed.
+      DSH_VERSION: 0.3.0-rc.2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          # DSH itself needs Node 24 (its engines.node), unlike the bundle.
+          node-version: 24.x
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install DSH
+        # Into a runner-owned directory, not the global prefix; the fixtures
+        # find it through DSH_BIN.
+        run: |
+          dir="$RUNNER_TEMP/dsh"
+          mkdir -p "$dir"
+          echo '{"private":true}' > "$dir/package.json"
+          # DSH ships native modules (terminal, FFI); pnpm blocks build scripts
+          # unless they are named, so allow exactly these.
+          pnpm add --dir "$dir" "@deepseek-ai/dsh@$DSH_VERSION" \
+            --allow-build=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs
+          echo "DSH_BIN=$dir/node_modules/.bin/dsh" >> "$GITHUB_ENV"
+          "$dir/node_modules/.bin/dsh" --version
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache the Playwright browser
+        id: browser-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - name: Install the Playwright browser
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Install the browser's system libraries
+        if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - run: pnpm test:ui
+      - name: Keep the UI report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-results
+          path: test-results/
+          retention-days: 7
