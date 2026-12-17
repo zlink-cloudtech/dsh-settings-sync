@@ -156,3 +156,25 @@ test('a data path that disappeared from this device is removed from the reposito
   await deviceB.engine.pull({})
   await assert.rejects(() => readData(deviceB, 'storages/workspace.json'), 'the repository no longer carries the path')
 })
+
+test('the plugin market favorites file reaches a device that never configured the path', async (t) => {
+  const { root, remote } = await setup(t, 'data-market-favorites')
+  const deviceA = await makeDevice(root, 'device-a')
+  const marketPath = 'profiles/web/.dsh-market/state.json'
+  const market = `${JSON.stringify({ favorites: ['https://github.com/example/plugin'] })}\n`
+
+  const known = (await deviceA.engine.status()).knownData.find((row) => row.id === 'marketFavorites')
+  assert.equal(known?.path, marketPath, 'the status offers the reference path of the running profile')
+  assert.deepEqual(known?.warnings, [], 'the market state reference does not carry a generated-data warning')
+
+  await writeData(deviceA, marketPath, market)
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main', dataPaths: [marketPath] })
+  const upload = await deviceA.engine.push()
+  assert.equal(upload.ok, true, upload.message)
+
+  const deviceB = await freshDevice(root, 'device-b')
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main', dataPaths: [] })
+  const download = await deviceB.engine.pull({})
+  assert.equal(download.ok, true, download.message)
+  assert.equal(await readData(deviceB, marketPath), market, 'the favorites arrive with the snapshot on a device that never added the path')
+})

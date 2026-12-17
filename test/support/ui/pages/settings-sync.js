@@ -35,4 +35,17 @@ export class SettingsSyncPage {
     await this.navEntry.click()
     await this.heading.waitFor()
   }
+
+  /** Expand the plugin data reference list. */
+  async showReferenceList() {
+    await this.page.getByText('Reference list', { exact: true }).click()
+  }
+
+  /**
+   * One visible entry of the plugin data reference list.
+   * @param {string} text - the label and path the row shows
+   */
+  referenceEntry(text) {
+    return this.page.getByText(text, { exact: true })
+  }
 }

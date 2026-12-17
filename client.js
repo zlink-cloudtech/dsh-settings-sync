@@ -151,6 +151,7 @@ window.__ModuleLoader__.load({
       'Windows MCP versions': 'Windows MCP versions',
       'Task board': 'Task board',
       'Global instructions': 'Global instructions',
+      'Plugin Market favorites': 'Plugin Market favorites',
       'Version history': 'Version history',
       'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
         'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.',
@@ -462,6 +463,7 @@ window.__ModuleLoader__.load({
       'Windows MCP versions': 'Windows MCP 版本',
       'Task board': '任务板',
       'Global instructions': '全局指令',
+      'Plugin Market favorites': '插件市场收藏',
       'Version history': '版本历史',
       'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
         '每次上传都是这个 profile 的一个版本。回溯会把该版本的配置写回本机，并先备份当前配置。',
@@ -764,6 +766,7 @@ window.__ModuleLoader__.load({
           windowsMcp: 'Windows MCP versions',
           taskBoard: 'Task board',
           agents: 'Global instructions',
+          marketFavorites: 'Plugin Market favorites',
         }
 
         /** Human-readable size for the data list. */

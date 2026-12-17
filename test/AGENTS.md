@@ -122,8 +122,8 @@ UI 层用 Playwright 驱动**真实 DSH Web 实例里渲染出来的设置页**�
 ## 质量闸门
 
 - 覆盖率：行 ≥ 90%、分支 ≥ 80%、函数 ≥ 85%（`pnpm test:coverage`）。`client.js` 是浏览器脚本，Node 覆盖率无法插桩，由 `test/unit/client-contract.test.js` 静态契约覆盖；`scripts/version-check.js` 与 `scripts/docs-check.js` 同样不在采集范围（`--test-coverage-include` 只含 `lib/**` 与 `index.js`），分别由 `test/unit/version-check.test.js`、`test/unit/docs-check.test.js` 覆盖。
-- UI 层基线：`test/ui/settings-sync-smoke.ui.js` 2 个冒烟用例（设置导航能打开本区块；五张卡片与同步按钮都渲染），单 worker 约 6s（不含首次 bundle 安装）。
-- 当前基线：单测 + 集成测 382 个用例（含 `test/unit/ui-layer.test.js` 4 个 UI 层静态契约）（约 37s，并行；同步后端新增 unit 29 = `webdav-tree` 12 + `backends` 9 + `client-contract` 8，integration 22 = `webdav-backend` 13 + `engine-webdav` 9）；端测 11 个用例（约 25s；新增 `test/e2e/webdav-two-device.e2e.js` 一个 WebDAV 双实例用例）；覆盖率行 94.2 / 分支 83.1 / 函数 91.7。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
+- UI 层基线：`test/ui/settings-sync-smoke.ui.js` 2 个冒烟用例（设置导航能打开本区块；五张卡片与同步按钮都渲染）与 `test/ui/plugin-data-reference.ui.js` 1 个用例（参考清单显示当前 profile 的 Plugin Market favorites 与状态路径），单 worker 约 11s（不含首次 bundle 安装）。
+- 当前基线：单测 + 集成测 384 个用例（含 `test/unit/ui-layer.test.js` 4 个 UI 层静态契约）（约 35s，并行；同步后端新增 unit 29 = `webdav-tree` 12 + `backends` 9 + `client-contract` 8，integration 22 = `webdav-backend` 13 + `engine-webdav` 9；Plugin Market favorites 参考条目新增 unit 1 + integration 1）；端测 11 个用例（约 18s；新增 `test/e2e/webdav-two-device.e2e.js` 一个 WebDAV 双实例用例）；覆盖率行 94.3 / 分支 83.2 / 函数 92.1。用例数或耗时明显变化时更新本段；其他文档不重复这些数字。
 - WebDAV 后端的用例分布在 `test/unit/webdav-tree.test.js`（纯函数）、`test/unit/backends.test.js`（后端共享助手与能力位）、`test/integration/webdav-backend.test.js`（HTTP 与失败分类）与 `test/integration/engine-webdav.test.js`（引擎的跨后端语义）；端测见 `test/e2e/webdav-two-device.e2e.js`；用例数与覆盖率基线统一回填在上一条，不在其他文档重复。
 - 不提交 `test.only`、无理由的 `skip`、调试 `console.log`、临时目录或 `TEST_KEEP_TMP` 产物。
 - 新增/删除命令、层或 helper 时，同批更新本文件；命令说明见 `@../AGENTS.md`（§环境与命令）。

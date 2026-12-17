@@ -51,7 +51,7 @@ test('the default list is one small file every machine has', () => {
 
 test('the reference list offers the task board but never a path it would warn about', async (t) => {
   const root = await home(t, 'data-known')
-  const rows = await describeKnownDataPaths(root)
+  const rows = await describeKnownDataPaths(root, 'web')
   const paths = rows.map((row) => row.path)
   assert.ok(paths.includes('task-board/ledger-v2.json'), 'the task board is still offered')
   assert.ok(!paths.includes('storages/mcp_connector.json'), 'the connector store is no longer offered')
@@ -68,14 +68,34 @@ test('the global instructions file is offered as one file under the Harness home
   const entry = KNOWN_DATA_PATHS.find((candidate) => candidate.id === 'agents')
   assert.equal(entry?.path, 'AGENTS.md', 'the reference list names the home-root instructions file')
 
-  const before = (await describeKnownDataPaths(root)).find((row) => row.id === 'agents')
+  const before = (await describeKnownDataPaths(root, 'web')).find((row) => row.id === 'agents')
   assert.equal(before.exists, false, 'a home without instructions shows the path as absent, not as an error')
   assert.equal(before.path, 'AGENTS.md')
 
   await writeFile(path.join(root, 'AGENTS.md'), '# Global rules\n', 'utf8')
-  const after = (await describeKnownDataPaths(root)).find((row) => row.id === 'agents')
+  const after = (await describeKnownDataPaths(root, 'web')).find((row) => row.id === 'agents')
   assert.equal(after.exists, true)
   assert.equal(after.kind, 'file')
+})
+
+test('the plugin market state file is offered for the running profile and does not warn', async (t) => {
+  const root = await home(t, 'data-known-market')
+  const row = (await describeKnownDataPaths(root, 'web')).find((candidate) => candidate.id === 'marketFavorites')
+  assert.ok(row, 'the reference list offers the plugin market state file')
+  assert.equal(row.path, 'profiles/web/.dsh-market/state.json', 'the path names the running profile directory')
+  assert.deepEqual(row.warnings, [], 'the market state is user-chosen data, not rebuilt data')
+  assert.equal(row.exists, false, 'a profile without market state shows the path as absent')
+
+  const state = path.join(root, 'profiles', 'web', '.dsh-market', 'state.json')
+  await mkdir(path.dirname(state), { recursive: true })
+  await writeFile(state, '{"favorites":["https://github.com/example/plugin"]}\n', 'utf8')
+  const present = (await describeKnownDataPaths(root, 'web')).find((candidate) => candidate.id === 'marketFavorites')
+  assert.equal(present.exists, true)
+  assert.equal(present.kind, 'file')
+
+  const other = (await describeKnownDataPaths(root, 'dsh-tui')).find((candidate) => candidate.id === 'marketFavorites')
+  assert.equal(other.path, 'profiles/dsh-tui/.dsh-market/state.json', 'the path follows the running profile name')
+  assert.ok(warningsFor('profiles/web/settings.json').includes('generated'), 'other paths under profiles/ are still warned about')
 })
 
 test('a directory digest depends on content, not on creation order', async (t) => {
