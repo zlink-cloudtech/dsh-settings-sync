@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-17T03:11+08:00",
-  "lastSuccessAt": "2026-12-17T03:11+08:00",
-  "lastNpmWeeklyDownloads": 455,
-  "lastNpmWindow": "2026-12-09..2026-12-15",
+  "cursor": "2026-12-18T03:07+08:00",
+  "lastSuccessAt": "2026-12-18T03:07+08:00",
+  "lastNpmWeeklyDownloads": 635,
+  "lastNpmWindow": "2026-12-10..2026-12-16",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -101,11 +101,17 @@
     ],
     "D-012": [
       "ecosystem:dsh-datadirs-discovery"
+    ],
+    "D-013": [
+      "logs:credential-scan-blocks-upload"
+    ],
+    "D-014": [
+      "ecosystem:git-ssh-key-not-configurable"
     ]
   },
   "dayStart": {
-    "date": "2026-12-17",
-    "windowStart": "2026-12-14T03:05+08:00"
+    "date": "2026-12-18",
+    "windowStart": "2026-12-17T03:11+08:00"
   },
-  "nextCandidateNumber": 13
+  "nextCandidateNumber": 15
 }
