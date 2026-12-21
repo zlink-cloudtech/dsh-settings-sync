@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-21T03:04+08:00",
-  "lastSuccessAt": "2026-12-21T03:04+08:00",
-  "lastNpmWeeklyDownloads": 478,
-  "lastNpmWindow": "2026-12-13..2026-12-19",
+  "cursor": "2026-12-22T03:11+08:00",
+  "lastSuccessAt": "2026-12-22T03:11+08:00",
+  "lastNpmWeeklyDownloads": 471,
+  "lastNpmWindow": "2026-12-14..2026-12-20",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -13,6 +13,7 @@
     "attachments",
     "cordis.patch.yml",
     "cordis.patch.yml.bak",
+    "dsh-kube.active",
     "dsh-kube.json",
     "dsh-market",
     "dsh-ssh.json",
@@ -92,10 +93,14 @@
       "ecosystem:data-path-item-selection-179"
     ],
     "D-009": [
-      "ecosystem:shared-agents-directory"
+      "ecosystem:shared-agents-directory",
+      "ecosystem:shared-agents-virtual-skill-overlap-220"
     ],
     "D-010": [
-      "host-drift:skills"
+      "host-drift:skills",
+      "ecosystem:virtual-skills-conditional-write-conflict-220",
+      "ecosystem:simple-sync-skills-module",
+      "ecosystem:sync-helper-skills-state"
     ],
     "D-011": [
       "logs:startup-check-unreachable"
@@ -108,11 +113,15 @@
     ],
     "D-014": [
       "ecosystem:git-ssh-key-not-configurable"
+    ],
+    "D-015": [
+      "ecosystem:encrypted-credential-sync-simple-sync",
+      "ecosystem:encrypted-credential-sync-helper"
     ]
   },
   "dayStart": {
-    "date": "2026-12-21",
-    "windowStart": "2026-12-19T03:05+08:00"
+    "date": "2026-12-22",
+    "windowStart": "2026-12-21T03:04+08:00"
   },
-  "nextCandidateNumber": 15
+  "nextCandidateNumber": 16
 }
