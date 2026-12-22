@@ -8,19 +8,20 @@
 
 | 编号 | 需求 | 首次发现 | 最近复现 | 证据 | 来源组 | 优先级 | 价值 | 成本 | 复核日 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| D-010 | `$DSH_HOME/skills` 新增技能目录不在同步参考清单，换机后已安装技能不会跟走 | 2026-12-17 | 2026-12-22 | 5（E：顶层差集；D：yjwffgsfm 默认扫描 `skills/**`、dsh-config-manager 外部 issue #220、Skystmyr/dsh-simple-sync 技能模块、PaulWangCN/dsh-sync-helper 默认同步技能） | E、D | P0 | 4 | M | 2026-12-22 | 候选 |
+| D-010 | `$DSH_HOME/skills` 新增技能目录不在同步参考清单，换机后已安装技能不会跟走 | 2026-12-17 | 2026-12-23 | 8（E：顶层差集；D：yjwffgsfm 默认扫描 `skills/**`、dsh-config-manager 外部 issue #220、Skystmyr/dsh-simple-sync 技能模块、PaulWangCN/dsh-sync-helper 默认同步技能、catmasks/dsh-settings-sync、lvrgb777/dsh-backup-sync、Jeson-f/dsh-config-vault） | E、D | P0 | 4 | M | 2026-12-22 | 候选 |
 | D-012 | 插件数据路径靠手工填写，未读取插件 package.json 的 `dsh.dataDirs` 声明来自动发现 | 2026-12-17 | 2026-12-19 | 2（D：DS-Bot #4061、dsh-mnemon #846） | D | P0 | 4 | M | 2026-12-22 | 候选 |
 | D-014 | git 后端没有指定 SSH 私钥 / `GIT_SSH_COMMAND` 的入口，非默认私钥或内网裸仓库只能改系统 ssh 配置 | 2026-12-18 | 2026-12-19 | 1（D：外部同类插件 issue #8） | D | P0 | 4 | M | 2026-12-22 | 候选 |
 | D-008 | 插件数据只能按整目录同步：选中父目录（如代码根目录）时无法排除子目录与缓存，整棵子树会被打包 | 2026-12-09 | 2026-12-21 | 3（D：外部同类插件 #5、#6 + 同类项目 #179） | D | P1 | 4 | L | 2026-12-22 | 候选 |
-| D-005 | 与四条同名仓库并列，按名字搜索容易装错 | 2026-12-07 | 2026-12-22 | 4（D：同名条目） | D | P1 | 3 | S | 2026-12-22 | 候选 |
-| D-007 | Git 后端支持仓库内子目录前缀，便于多个工具共用一个私有仓库 | 2026-12-07 | 2026-12-22 | 1（D：外部 issue #131） | D | P1 | 3 | M | 2026-12-22 | 候选 |
-| D-001 | `$DSH_HOME/dsh-kube.json`（Kube 插件集群配置）不在同步白名单，也不在设置页参考清单 | 2026-12-07 | 2026-12-22 | 1（E：顶层差集） | E | P2 | 2 | S | 2026-12-22 | 候选 |
-| D-002 | 全局 `settings.yaml` 不在同步范围，应先评估可同步的非敏感键 | 2026-12-07 | 2026-12-22 | 1（E：顶层差集） | E | P2 | 2 | M | 2026-12-22 | 候选 |
-| D-003 | 只能同步当前绑定的 profile，第二个 profile 不随同步走 | 2026-12-07 | 2026-12-22 | 1（E：`profiles/dsh-tui`） | E | P2 | 2 | L | 2026-12-22 | 候选 |
-| D-009 | 共享 `~/.agents` 目录（skills、AGENTS.md）不在同步范围，dataPaths 目前只能位于 `$DSH_HOME` 内 | 2026-12-17 | 2026-12-22 | 3（D：dsh-config-manager PR #175 与外部 issue #220、yjwffgsfm/dsh-config-sync） | D | P2 | 2 | L | 2026-12-22 | 候选 |
+| D-005 | 与五条同名仓库并列，按名字搜索容易装错 | 2026-12-07 | 2026-12-23 | 5（D：同名条目） | D | P1 | 3 | S | 2026-12-22 | 候选 |
+| D-007 | Git 后端支持仓库内子目录前缀，便于多个工具共用一个私有仓库 | 2026-12-07 | 2026-12-23 | 1（D：外部 issue #131） | D | P1 | 3 | M | 2026-12-22 | 候选 |
+| D-001 | `$DSH_HOME/dsh-kube.json`（Kube 插件集群配置）不在同步白名单，也不在设置页参考清单 | 2026-12-07 | 2026-12-23 | 1（E：顶层差集） | E | P2 | 2 | S | 2026-12-22 | 候选 |
+| D-002 | 全局 `settings.yaml` 不在同步范围，应先评估可同步的非敏感键 | 2026-12-07 | 2026-12-23 | 1（E：顶层差集） | E | P2 | 2 | M | 2026-12-22 | 候选 |
+| D-003 | 只能同步当前绑定的 profile，第二个 profile 不随同步走 | 2026-12-07 | 2026-12-23 | 1（E：`profiles/dsh-tui`） | E | P2 | 2 | L | 2026-12-22 | 候选 |
+| D-009 | 共享 `~/.agents` 目录（skills、AGENTS.md）不在同步范围，dataPaths 目前只能位于 `$DSH_HOME` 内 | 2026-12-17 | 2026-12-23 | 5（D：dsh-config-manager PR #175 与外部 issue #220、yjwffgsfm/dsh-config-sync、lvrgb777/dsh-backup-sync、misszhang-enfu/dsh-config-migrate） | D | P2 | 2 | L | 2026-12-22 | 候选 |
 | D-011 | 远端不可达时启动检查只写 warn：无离线降级/退避，也无用户可见状态 | 2026-12-17 | 2026-12-17 | 1（F：本机启动日志 7 次） | F | P2 | 2 | M | 2026-12-22 | 候选 |
-| D-013 | 同步清单内的文件带凭据形态字段时（本机为 `dsh-ssh.json` 的主机凭据字段），上传被整轮拒绝；界面只报命中数量，不指出文件与行号，也没有按路径/字段豁免的入口 | 2026-12-18 | 2026-12-22 | 1（F：本机上传被拒 + 扫描复现 2 处） | F | P2 | 2 | M | 2026-12-22 | 候选 |
-| D-015 | 模型供应商 API Key 等凭据存放在 `.credentials.yaml`，无法随配置跨机迁移、只能逐台重填；可选方向是默认关闭、口令加密的凭据包同步，而不是明文入库 | 2026-12-22 | 2026-12-22 | 2（D：Skystmyr/dsh-simple-sync、PaulWangCN/dsh-sync-helper） | D | P2 | 2 | L | 2026-12-22 | 候选 |
+| D-013 | 同步清单内的文件带凭据形态字段时（本机为 `dsh-ssh.json` 的主机凭据字段），上传被整轮拒绝；界面只报命中数量，不指出文件与行号，也没有按路径/字段豁免的入口 | 2026-12-18 | 2026-12-23 | 1（F：本机上传被拒 + 扫描复现 2 处） | F | P2 | 2 | M | 2026-12-22 | 候选 |
+| D-015 | 模型供应商 API Key 等凭据存放在 `.credentials.yaml`，无法随配置跨机迁移、只能逐台重填；可选方向是默认关闭、口令加密的凭据包同步，而不是明文入库 | 2026-12-22 | 2026-12-23 | 7（D：Skystmyr/dsh-simple-sync、PaulWangCN/dsh-sync-helper、dsh-config-manager 外部 issue #226、Xraytion-Git/DshProfileSync-Open、Jeson-f/dsh-config-vault、nancao-mac/dsh-model-config-sync、GTX300011/synchub-dsh） | D | P2 | 2 | L | 2026-12-22 | 候选 |
+| D-016 | 多设备同时修改全局 `AGENTS.md` 时没有内容级合并，只能整份选「用本机 / 用云端」；跨平台同步还会因平台专属分区导致拉取失败 | 2026-12-23 | 2026-12-23 | 1（D：huanyu-a/dsh-profile-config-sync 外部 issue #33） | D | — | — | — | — | 候选 |
 | D-004 | 后端只有 git，缺 WebDAV / S3 / zip 导出等可选后端 | 2026-12-07 | 2026-12-18 | 10（D：同类插件检索） | D | — | — | — | — | 已交付 WebDAV 后端（v0.8.0，PR #16；任务板 `8971bfd9-38d2-4295-83f2-1de3ecd1b386`） |
 
 ## 备注
@@ -71,3 +72,18 @@
 - 观察（未立候选，2026-12-22）：`QcWyGm/dsh-config-sync-plugin` 12-21 发布 0.4.102（说明称合并 0.4.100–0.4.102），新增默认关闭的配额满自动建新仓续推（`autoCreateRepoOnQuota`）与旧仓清理（保留最近 N 个、活跃仓不删），建仓/清仓改由退出后执行体直连 Gitee REST，含 429 退避、设置回写、指针与配额标记。无对应 user issue，属维护者自驱；排除粒度未变，D-008 证据维持 3，不立候选。
 - 观察（未立候选，2026-12-22）：`xiajiajun516/dsh-config-manager` 外部用户 #221（12-21，DSH 0.3.0-rc.2，Windows 局域网访问）报面板 API 全部 403，根因是竞品访问围栏仍调用已被宿主移除的 `connection.requestRejection`、取不到后回退仅回环。属竞品自身旧 API 适配缺陷；本插件路由只声明 `auth: 'required'`，未调用该接口，不立候选。维护者同日提交 78858f3 修正 sync-v2 测试工作目录仓库根判据，属内部维护。
 - 观察（未立候选，2026-12-22）：`thaoba/dsh-sync-fixed` 为 `weibaohui/dsh-sync` 0.4.12 的他人修改版，窗口内两次提交，适配 DSH 0.3.0-rc.4 认证并改名 0.4.12-fix.2，另有 Gitee 直推基线分支绕过 PR 审查门槛；属 fork 维护而非用户诉求，只记录 DSH rc.4 生态适配信号。`shangshuo/dsh-sync` 与 `shipyard-products/dsh-profile-backup-rollback-and-cloud-sync` 仅元数据更新时间变化，游标后无新提交或 release。
+
+- D-005 补记（2026-12-23）：同名检索 `dsh-settings-sync in:name` 得 5 条同名仓库（不含本仓库），比上轮多出 `catmasks/dsh-settings-sync`（12-07 创建，12-22 01:57 UTC 三次提交：孤儿文件补回、首次同步定时备份限制、React 升级与文档）。此前漏计，本轮补记；D-005 证据 4→5，需求陈述的「四条」改「五条」。该仓库同步 `~/.dsh/skills` 等九类内容，另记 D-010 来源。
+- D-009 后续（2026-12-23）：新增两个来源：`lvrgb777/dsh-backup-sync` 默认备份 `<agentsHome>/skills`（`includeAgentsSkills` 默认 true），`misszhang-enfu/dsh-config-migrate` 默认导出 `~/.agents/skills`。证据 3→5。
+- D-010 后续（2026-12-23）：新增三个来源：`catmasks/dsh-settings-sync` 同步 `~/.dsh/skills`（含伴随脚本）、`lvrgb777/dsh-backup-sync` 备份 `$DSH_HOME/skills`、`Jeson-f/dsh-config-vault` 默认备份 `skills/`。证据 5→8。
+- D-015 后续（2026-12-23）：新增 5 个来源：`xiajiajun516/dsh-config-manager` 外部用户 #226（v2 手动推送不带凭据载荷，预览仍显示「含凭据」）；`Xraytion-Git/DshProfileSync-Open`（可选凭据同步默认关闭，明文写自己的私有仓库，未加密）；`Jeson-f/dsh-config-vault`（整包 AES-256-GCM，含 `.credentials.yaml`）；`nancao-mac/dsh-model-config-sync`（模型供应商 / API Key / 默认模型配置码，可选口令加密）；`GTX300011/synchub-dsh`（可选 `.credentials.yaml` 端到端加密）。证据 2→7。
+- D-016（2026-12-23）：`huanyu-a/dsh-profile-config-sync` 外部用户 issue #33（12-22，0.9.1，Windows↔macOS）报云端 `AGENTS.md` 不能与本地合并、冲突只能整份选「用本机 / 用云端」，且 macOS 先推送后 Windows 拉取会因平台分区（`profile/darwin/*`、`prompt/darwin/AGENTS.md`）失败。本插件的 `mergeByKind` 对 `AGENTS.md` 也没有专用规则（冲突时保留本机并报告），同样缺少内容级合并；平台分区不适用于本插件，但「一份备份双端可用」的诉求仍成立。记 1 条 D 组 issue 来源。
+- 观察（未立候选，2026-12-23）：`xiajiajun516/dsh-config-manager` 窗口内新增 #223–#227：产物库只读 v1 快照并附通道选择 / 基线问题（#223）、Gitee 的 `Authorization: basic` 大小写（#224）、v1→v2 Git 仓库升级卡在 `git-remote-branch-missing`（#225）、v2 手动推送不带「导出密钥」载荷（#226，已记 D-015）、启动备份持有环境锁阻塞启动（#227）；另有 #222（npm 11 把 UUID 插件 tarball 文件名脱敏成 `***` 后漏备）。都是竞品自身 sync-v2 实现或适配缺陷，本插件不经过这些路径，不立候选。#219–#221 于 12-21 20:55Z 前后关闭，维护者说明 #220 的修复把 `skills` 分区限定为 `$DSH_HOME/skills` 下真实物理文件、`sharedAgents` 仍覆盖 `~/.agents/skills`；#222 也已修复。
+- 观察（未立候选，2026-12-23）：`QcWyGm/dsh-config-sync-plugin` 连发 0.4.103–0.4.105 测试版：测试版徽章、修复无 upstream 时「本机一致检查未检测」、告警分类与推送可观测性、`gc --aggressive` 降级与仓库体积闸门改为增量、zstd 会话字节保真。仍无对应用户 issue，排除粒度未变，D-008 证据不增。外部用户 #10（12-22）问云端领先一版、没法拉也没法推、如何清空云端数据换链，作者本人当天关闭，无评论；只作竞品观测。
+- 观察（未立候选，2026-12-23）：`Skystmyr/dsh-simple-sync` 窗口内 3 次提交（`workspaces.json` 结构合并、两阶段会话同步、默认排除 `mnemon-run-*`、重建 session projection cache、工作区增删生命周期）；按 plan D-8 会话 / 工作区不在候选范围。
+- 观察（未立候选，2026-12-23）：窗口内新出现的同类 / 相邻仓库：`Xraytion-Git/DshProfileSync-Open`（12-22，2.1.1→2.1.2，git 私有仓库，插件级同步范围、可选凭据同步默认关闭、只做快进合并）、`Jeson-f/dsh-config-vault`（AES-256-GCM 整包加密备份到 Cloudflare R2，含 `.credentials.yaml` 与 `skills/`）、`nancao-mac/dsh-model-config-sync`（模型供应商 / API Key / 默认模型配置码，可选口令加密）、`GTX300011/synchub-dsh`（WebSocket 同步到 SyncHub，配置 / 插件状态 / 可选加密凭据）、`lvrgb777/dsh-backup-sync`（启动时增量备份，含 `$DSH_HOME/skills` 与 `<agentsHome>/skills`）、`misszhang-enfu/dsh-config-migrate`（离线导出 `~/.agents/skills`）、`Li-chuang-wang/dshm-backup`（DSHM 数据备份含 skills）、`Arkee-Z/dsh-lan-sync-plugin`（SSH 备份会话 / 附件 / 工作区文件）、`Salixialu/dsh-cross-profile`（跨 profile 插件管理）。前六条已分别记入 D-015 / D-010 / D-009；其余只作观测。`lingdawork/dsh-plugin-vault` 与旧仓 `lingda-ai/dsh-plugin-vault` 的迁移、`xiaoyuyu6420/dsh-backup` 窗口内的更新只作观测，不立候选。
+- 观察（未立候选，2026-12-23）：登记渠道：`awesome-dsh-plugin/awesome-dsh-plugin` 窗口内 371 次提交，但本插件条目路径最后改动仍是 12-03；`Werewolf-Wu/awesome-dsh-plugin-status` 12-22 09:07 UTC 的每日快照仍照抄过期中文描述；`2BingLing/dsh-market` 12-22 01:32 UTC 的每日更新没有改本插件条目，`description` 仍为空、`descriptionZh` 仍只提 Git、`updatedAt` 仍为 12-03。三个 D-006 来源均复现，证据维持 3（该编号已废弃，只改 `discarded.md` 的证据与最近复现）。`unStone/dsh-xray` 12-22 扫描刷新没有改本插件页面或徽章（`C3 · 2 flags`，12-01）。
+- D-013 后续（2026-12-23）：用 `lib/secrets.js` 对当前 4 条数据路径重跑扫描，`dsh-ssh.json` 第 81、97 行 2 处 `inline-credential`，其余 0；`~/.dsh/settings-sync/state.json` 的 `lastRun` 为 12-22 10:24 的 push、`ok: false`、`refused to commit: 2 credential-shaped value(s) found`，`pendingUploadAt` 10:45；快照仓库最后提交仍是 12-12 16:45、工作区干净，约 10 天 10 小时没有新的成功上传。证据维持 1。
+- D-011 后续（2026-12-23）：日志目录 18,055 个文件，游标后 0 个修改；最新启动日志仍是 12-16 19:39，无新样本，证据维持 1。
+- 补记（2026-12-23）：本地快照仓库的远端 refs 还有 `origin/env/dev`（另一设备的「个人开发」环境，5 次提交，最新 12-21 14:40），本机 `environments` 只有 `main`，未加入该环境；该分支早于本轮游标，此前未记录，属补记观察，不立候选。
+- 观察（未立候选，2026-12-23）：A 组新 PR #19（插件数据推荐清单：加入 Plugin Market 收藏、按已安装插件过滤并改名）与 #20（建立每日候选需求复核任务）均为维护者自驱，无关联外部 issue，不立候选；#19 还带入了 5 个此前未推送的 12-17–12-22 日报提交。
