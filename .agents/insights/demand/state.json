@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-22T03:11+08:00",
-  "lastSuccessAt": "2026-12-22T03:11+08:00",
-  "lastNpmWeeklyDownloads": 471,
-  "lastNpmWindow": "2026-12-14..2026-12-20",
+  "cursor": "2026-12-23T03:12+08:00",
+  "lastSuccessAt": "2026-12-23T03:12+08:00",
+  "lastNpmWeeklyDownloads": 413,
+  "lastNpmWindow": "2026-12-15..2026-12-21",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -58,7 +58,9 @@
       15,
       16,
       17,
-      18
+      18,
+      19,
+      20
     ]
   },
   "candidates": {
@@ -78,7 +80,8 @@
       "ecosystem:same-name-elfgzp",
       "ecosystem:same-name-sorawithcat",
       "ecosystem:same-name-he0119",
-      "ecosystem:same-name-antonbru"
+      "ecosystem:same-name-antonbru",
+      "ecosystem:same-name-catmasks"
     ],
     "D-006": [
       "ecosystem:registry-description-stale",
@@ -94,13 +97,18 @@
     ],
     "D-009": [
       "ecosystem:shared-agents-directory",
-      "ecosystem:shared-agents-virtual-skill-overlap-220"
+      "ecosystem:shared-agents-virtual-skill-overlap-220",
+      "ecosystem:backup-sync-agents-skills",
+      "ecosystem:config-migrate-agents-skills"
     ],
     "D-010": [
       "host-drift:skills",
       "ecosystem:virtual-skills-conditional-write-conflict-220",
       "ecosystem:simple-sync-skills-module",
-      "ecosystem:sync-helper-skills-state"
+      "ecosystem:sync-helper-skills-state",
+      "ecosystem:catmasks-skills",
+      "ecosystem:backup-sync-skills",
+      "ecosystem:config-vault-skills"
     ],
     "D-011": [
       "logs:startup-check-unreachable"
@@ -116,14 +124,22 @@
     ],
     "D-015": [
       "ecosystem:encrypted-credential-sync-simple-sync",
-      "ecosystem:encrypted-credential-sync-helper"
+      "ecosystem:encrypted-credential-sync-helper",
+      "ecosystem:credential-payload-missing-v2-226",
+      "ecosystem:xraytion-optional-credential-sync",
+      "ecosystem:config-vault-encrypted-credentials",
+      "ecosystem:model-config-sync-encrypted-code",
+      "ecosystem:synchub-encrypted-credentials"
+    ],
+    "D-016": [
+      "ecosystem:agents-md-merge-cross-platform-33"
     ]
   },
   "dayStart": {
-    "date": "2026-12-22",
-    "windowStart": "2026-12-21T03:04+08:00"
+    "date": "2026-12-23",
+    "windowStart": "2026-12-22T03:11+08:00"
   },
-  "nextCandidateNumber": 16,
+  "nextCandidateNumber": 17,
   "review": {
     "lastReviewAt": "2026-12-22T14:16:44+08:00",
     "lastReviewedRun": "2026-12-22T03:11+08:00",
