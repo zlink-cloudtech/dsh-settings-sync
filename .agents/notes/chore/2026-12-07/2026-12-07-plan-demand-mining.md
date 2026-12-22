@@ -195,3 +195,10 @@ D-6 被取代：账本改为入库 `main`，不再只提交到 `chore/demand-min
 - 分支处理：`chore/demand-mining` 保留为历史，不再写入；12-07 的两份笔记与 `.agents/insights/` 已并入 `main`。
 - AE-8 修订：「产物提交在本地分支 `chore/demand-mining`，`main` 未被改动」改为「产物提交在 `main`；不 push；`chore/demand-mining` 冻结」。
 - 12-08 日报的 E 组误判已在该文件末尾追加「勘误」，未改写原结论。
+
+## 取代与修订（2026-12-22）
+
+- 2026-12-09 的「直接写主检出 main」和「只有主检出不位于 main 时不跑」已被 2026-12-22 的实际运行方式取代：主检出只读，挖掘 task 在 `.agents/worktrees/demand-insights-<D>` 的独立 worktree 中写、提交、push，并通过 PR squash 合入 main。
+- 原 R-8 周一复盘由每日 08:30 的复核任务接管，见 [复核 PRD](../2026-12-22/2026-12-22-prd-demand-review.md) 与 [复核 plan](../2026-12-22/2026-12-22-plan-demand-review.md)。挖掘 prompt 第 6 步改为「不做排序、废弃与周一复盘」。
+- 字段分工：`backlog.md` 新增优先级、价值、成本、复核日四列，`state.json` 新增 `review` 对象；这两处只由复核任务写。挖掘继续写证据列与 `state.candidates`；命中 `discarded.md` 中的编号时，只在 `discarded.md` 更新证据与最近复现，不改状态、不移回 `backlog.md`。
+- 候选状态 `已拒绝` 改为移入 `.agents/insights/demand/discarded.md`。
