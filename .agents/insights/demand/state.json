@@ -123,5 +123,19 @@
     "date": "2026-12-22",
     "windowStart": "2026-12-21T03:04+08:00"
   },
-  "nextCandidateNumber": 16
+  "nextCandidateNumber": 16,
+  "review": {
+    "lastReviewAt": "2026-12-22T14:16:44+08:00",
+    "lastReviewedRun": "2026-12-22T03:11+08:00",
+    "discarded": {
+      "D-006": {
+        "rule": "R2",
+        "date": "2026-12-22",
+        "fingerprintsAtDiscard": [
+          "ecosystem:registry-description-stale",
+          "ecosystem:registry-status-snapshot-copy"
+        ]
+      }
+    }
+  }
 }
