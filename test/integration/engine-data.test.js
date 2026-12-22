@@ -159,7 +159,7 @@ test('a data path that disappeared from this device is removed from the reposito
 
 test('the plugin market favorites file reaches a device that never configured the path', async (t) => {
   const { root, remote } = await setup(t, 'data-market-favorites')
-  const deviceA = await makeDevice(root, 'device-a')
+  const deviceA = await makeDevice(root, 'device-a', { deps: { dshmarket: '1.88.3' }, bundles: ['@deepseek-ai/dsh-base', 'dshmarket'] })
   const marketPath = 'profiles/web/.dsh-market/state.json'
   const market = `${JSON.stringify({ favorites: ['https://github.com/example/plugin'] })}\n`
 
@@ -177,4 +177,20 @@ test('the plugin market favorites file reaches a device that never configured th
   const download = await deviceB.engine.pull({})
   assert.equal(download.ok, true, download.message)
   assert.equal(await readData(deviceB, marketPath), market, 'the favorites arrive with the snapshot on a device that never added the path')
+})
+
+test('the status recommends plugin data only for plugins the profile installs', async (t) => {
+  const { root } = await setup(t, 'data-recommend-installed')
+  const bare = await makeDevice(root, 'device-bare', { deps: {}, bundles: ['@deepseek-ai/dsh-base'] })
+  const bareIds = (await bare.engine.status()).knownData.map((row) => row.id)
+  assert.deepEqual(bareIds, ['workspace', 'agents'], 'a profile without plugins is offered only the entries DSH itself writes')
+
+  const market = await makeDevice(root, 'device-market', { deps: { dshmarket: '1.88.3' }, bundles: ['@deepseek-ai/dsh-base', 'dshmarket'] })
+  const marketIds = (await market.engine.status()).knownData.map((row) => row.id)
+  assert.ok(marketIds.includes('marketFavorites'), 'installing the market brings its favorites into the recommended list')
+  assert.ok(!marketIds.includes('taskBoard'), 'a plugin that is not installed is still not recommended')
+
+  const broken = await makeDevice(root, 'device-broken', { omit: ['package.json'] })
+  const brokenIds = (await broken.engine.status()).knownData.map((row) => row.id)
+  assert.deepEqual(brokenIds, ['workspace', 'agents'], 'a profile without package.json still gets the DSH entries')
 })

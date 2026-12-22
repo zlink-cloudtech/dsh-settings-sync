@@ -23,7 +23,7 @@ The list is a positive allowlist, not a filter over everything else: a file DSH 
 
 - `node_modules` and every installed package: each device installs them from `package.json`.
 - Credentials: `$DSH_HOME/.credentials.yaml`, `$DSH_HOME/.env`, MCP OAuth grants. They are not in the default plugin-data list, and adding them takes an explicit confirmation — the decision is yours. The WebDAV user name and password are stored on this device only (`state.json`, mode `0600`) and are never part of a snapshot; see [README.md §Sync backends](#sync-backends).
-- Session logs, the task board, projection caches, and the plugin manager's own state. The plugin-data reference list offers the task board and the current profile's Plugin Market state file; adding either is up to you.
+- Session logs, the task board, projection caches, and the plugin manager's own state. The plugin-data recommended list offers the task board and the current profile's Plugin Market state file when their plugins are installed; adding either is up to you.
 - The machine-local layer `$DSH_HOME/cordis.patch.yml`, which typically carries absolute paths written by other tools.
 
 An upload is refused when the staged content looks like a credential (a literal API key, a bearer token, a private key block), whether it sits in a configuration file or in a plugin data path, so a careless edit cannot publish one.
@@ -63,11 +63,22 @@ On a device that already carries a configuration of its own, the first download 
 **Settings → Settings sync → Plugin data** lists the files and directories that plugins keep under `$DSH_HOME`. A row may name one file or one directory.
 
 1. **Browse…** opens a picker rooted at `$DSH_HOME`: enter a directory, click a file to choose it, or press **Select this folder** to add the directory itself.
-2. The list is edited at any time. A first install seeds one row, `storages/workspace.json`; every other known path — including `$DSH_HOME/AGENTS.md`, the global instructions every session loads, and the current profile's Plugin Market state file, which holds your favorites — is offered in the reference list and stays off until you add it.
+2. The list is edited at any time. A first install seeds one row, `storages/workspace.json`; every other known path — including `$DSH_HOME/AGENTS.md`, the global instructions every session loads, and the current profile's Plugin Market state file, which holds your favorites — is offered in the **Recommended list** and stays off until you add it.
 3. Adding a path that usually holds credentials (`.credentials.yaml`, `.env`, private keys), a very large directory (`sessions/`, `logs/`, `attachments/`), rebuilt data (projection caches, the context cache), or MCP connector settings shows a warning first. The warning explains the consequence, and the path is added once you confirm: the decision is yours.
 4. Data paths are collected on a manual **Upload** only, as described in [Use](#use).
 
 The Plugin Market entry is the whole state file for this profile, `profiles/<profile>/.dsh-market/state.json`: favorites travel to the other device together with the market's other local choices, such as groups, notes and disabled plugins.
+
+The recommended list only names data of plugins this profile has. An entry that belongs to a plugin appears while the profile's `package.json` lists that plugin as a dependency or a bundle, and disappears once it is uninstalled; a path you already added stays in your list either way. The entries DSH writes itself (`storages/workspace.json` and `AGENTS.md`) are always offered.
+
+| Entry | Path | Shown while installed |
+| --- | --- | --- |
+| Workspace list | `storages/workspace.json` | always |
+| Global instructions | `AGENTS.md` | always |
+| Remote hosts | `dsh-ssh.json` | `@zlink-cloudtech/dsh-ssh` or `@zlink-cloudtech/dsh-remote` |
+| Windows MCP versions | `dsh-windows-mcp.versions.json` | `dsh-windows-mcp` |
+| Task board | `task-board/ledger-v2.json` | `@linxin666/dsh-client-ui-task-board` |
+| Plugin Market favorites | `profiles/<profile>/.dsh-market/state.json` | `dshmarket` |
 
 The picker starts at the Harness home and opens one folder at a time:
 

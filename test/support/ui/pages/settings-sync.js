@@ -36,16 +36,16 @@ export class SettingsSyncPage {
     await this.heading.waitFor()
   }
 
-  /** Expand the plugin data reference list. */
-  async showReferenceList() {
-    await this.page.getByText('Reference list', { exact: true }).click()
+  /** Expand the plugin data recommended list. */
+  async showRecommendedList() {
+    await this.page.getByText('Recommended list', { exact: true }).click()
   }
 
   /**
-   * One visible entry of the plugin data reference list.
+   * One visible entry of the plugin data recommended list.
    * @param {string} text - the label and path the row shows
    */
-  referenceEntry(text) {
+  recommendedEntry(text) {
     return this.page.getByText(text, { exact: true })
   }
 }
