@@ -35,4 +35,17 @@ export class SettingsSyncPage {
     await this.navEntry.click()
     await this.heading.waitFor()
   }
+
+  /** Expand the plugin data recommended list. */
+  async showRecommendedList() {
+    await this.page.getByText('Recommended list', { exact: true }).click()
+  }
+
+  /**
+   * One visible entry of the plugin data recommended list.
+   * @param {string} text - the label and path the row shows
+   */
+  recommendedEntry(text) {
+    return this.page.getByText(text, { exact: true })
+  }
 }

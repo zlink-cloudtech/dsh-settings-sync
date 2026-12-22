@@ -156,3 +156,41 @@ test('a data path that disappeared from this device is removed from the reposito
   await deviceB.engine.pull({})
   await assert.rejects(() => readData(deviceB, 'storages/workspace.json'), 'the repository no longer carries the path')
 })
+
+test('the plugin market favorites file reaches a device that never configured the path', async (t) => {
+  const { root, remote } = await setup(t, 'data-market-favorites')
+  const deviceA = await makeDevice(root, 'device-a', { deps: { dshmarket: '1.88.3' }, bundles: ['@deepseek-ai/dsh-base', 'dshmarket'] })
+  const marketPath = 'profiles/web/.dsh-market/state.json'
+  const market = `${JSON.stringify({ favorites: ['https://github.com/example/plugin'] })}\n`
+
+  const known = (await deviceA.engine.status()).knownData.find((row) => row.id === 'marketFavorites')
+  assert.equal(known?.path, marketPath, 'the status offers the reference path of the running profile')
+  assert.deepEqual(known?.warnings, [], 'the market state reference does not carry a generated-data warning')
+
+  await writeData(deviceA, marketPath, market)
+  await deviceA.engine.saveConfig({ repoUrl: remote, branch: 'main', dataPaths: [marketPath] })
+  const upload = await deviceA.engine.push()
+  assert.equal(upload.ok, true, upload.message)
+
+  const deviceB = await freshDevice(root, 'device-b')
+  await deviceB.engine.saveConfig({ repoUrl: remote, branch: 'main', dataPaths: [] })
+  const download = await deviceB.engine.pull({})
+  assert.equal(download.ok, true, download.message)
+  assert.equal(await readData(deviceB, marketPath), market, 'the favorites arrive with the snapshot on a device that never added the path')
+})
+
+test('the status recommends plugin data only for plugins the profile installs', async (t) => {
+  const { root } = await setup(t, 'data-recommend-installed')
+  const bare = await makeDevice(root, 'device-bare', { deps: {}, bundles: ['@deepseek-ai/dsh-base'] })
+  const bareIds = (await bare.engine.status()).knownData.map((row) => row.id)
+  assert.deepEqual(bareIds, ['workspace', 'agents'], 'a profile without plugins is offered only the entries DSH itself writes')
+
+  const market = await makeDevice(root, 'device-market', { deps: { dshmarket: '1.88.3' }, bundles: ['@deepseek-ai/dsh-base', 'dshmarket'] })
+  const marketIds = (await market.engine.status()).knownData.map((row) => row.id)
+  assert.ok(marketIds.includes('marketFavorites'), 'installing the market brings its favorites into the recommended list')
+  assert.ok(!marketIds.includes('taskBoard'), 'a plugin that is not installed is still not recommended')
+
+  const broken = await makeDevice(root, 'device-broken', { omit: ['package.json'] })
+  const brokenIds = (await broken.engine.status()).knownData.map((row) => row.id)
+  assert.deepEqual(brokenIds, ['workspace', 'agents'], 'a profile without package.json still gets the DSH entries')
+})

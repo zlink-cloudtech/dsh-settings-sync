@@ -23,7 +23,7 @@ English: [README.md](README.md)
 
 - `node_modules` 与所有已安装的包：每台设备按 `package.json` 自己安装。
 - 凭据：`$DSH_HOME/.credentials.yaml`、`$DSH_HOME/.env`、MCP OAuth 授权。它们不在默认的插件数据清单里，加入需要你明确确认——决定权在你。WebDAV 的用户名与密码同样只存在本机（`state.json`，权限 `0600`），永远不进入快照；见 [README-zh.md §同步后端](#同步后端)。
-- 会话日志、任务看板、投影缓存，以及插件管理器自己的状态。参考清单里只提供任务看板。
+- 会话日志、任务看板、投影缓存，以及插件管理器自己的状态。对应插件已安装时，推荐清单里会提供任务看板与当前 profile 的插件市场状态文件，是否同步由你决定。
 - 机器本地的 `$DSH_HOME/cordis.patch.yml`，它通常带着别的工具写入的绝对路径。
 
 上传前会扫描待提交内容：看起来像凭据的东西（明文 API Key、Bearer Token、私钥块）会让上传被拒绝，无论它在配置文件里还是在插件数据路径里，所以一次疏忽的编辑不会把凭据发布出去。
@@ -63,9 +63,22 @@ English: [README.md](README.md)
 **设置 → 配置同步 → 插件数据** 列出插件保存在 `$DSH_HOME` 下的文件与目录。一条路径可以是单个文件，也可以是一个目录。
 
 1. 点 **浏览…** 打开选择框：目录点进去，文件点一下选中，底部 **选择当前目录** 把整条目录加进清单。
-2. 清单可以随时增删。首次安装时预置一条 `storages/workspace.json`；其余常用路径——包括 `$DSH_HOME/AGENTS.md`（本机所有会话都会加载的全局指令）——都在 **参考清单** 里，不加就不参与同步。
+2. 清单可以随时增删。首次安装时预置一条 `storages/workspace.json`；其余常用路径——包括 `$DSH_HOME/AGENTS.md`（本机所有会话都会加载的全局指令）和当前 profile 的插件市场状态文件（收藏就在里面）——都在 **推荐清单** 里，不加就不参与同步。
 3. 添加 `.credentials.yaml`、`.env`、私钥、`sessions/`、`logs/`、`attachments/` 这类路径，或投影缓存、上下文缓存、MCP 连接器设置时，会先弹窗说明后果，确认后照常添加——决定权在你。
 4. 数据路径只在手动 **上传** 时收集，见 [使用](#使用)。
+
+插件市场这一条指向当前 profile 的整份市场状态文件 `profiles/<profile>/.dsh-market/state.json`：收藏会跟到其它设备，分组、备注与停用的插件等其它市场本地选择也一起同步。
+
+推荐清单只列出本 profile 已安装插件的数据。属于某个插件的条目，在 profile 的 `package.json` 把该插件列为依赖或 bundle 时出现，卸载后消失；你已经加入清单的路径不受影响。DSH 自己写的条目（`storages/workspace.json` 与 `AGENTS.md`）始终提供。
+
+| 条目 | 路径 | 安装后才显示 |
+| --- | --- | --- |
+| 工作区列表 | `storages/workspace.json` | 始终 |
+| 全局指令 | `AGENTS.md` | 始终 |
+| 远程主机 | `dsh-ssh.json` | `@zlink-cloudtech/dsh-ssh` 或 `@zlink-cloudtech/dsh-remote` |
+| Windows MCP 版本 | `dsh-windows-mcp.versions.json` | `dsh-windows-mcp` |
+| 任务板 | `task-board/ledger-v2.json` | `@linxin666/dsh-client-ui-task-board` |
+| 插件市场收藏 | `profiles/<profile>/.dsh-market/state.json` | `dshmarket` |
 
 选择框从 Harness 主目录开始，一次进一个目录：
 

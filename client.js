@@ -128,7 +128,7 @@ window.__ModuleLoader__.load({
       'Browse…': 'Browse…',
       'No data paths yet.': 'No data paths yet.',
       'Remove': 'Remove',
-      'Reference list': 'Reference list',
+      'Recommended list': 'Recommended list',
       'Add': 'Add',
       'Choose a file or folder': 'Choose a file or folder',
       'Home': 'Harness home',
@@ -151,6 +151,7 @@ window.__ModuleLoader__.load({
       'Windows MCP versions': 'Windows MCP versions',
       'Task board': 'Task board',
       'Global instructions': 'Global instructions',
+      'Plugin Market favorites': 'Plugin Market favorites',
       'Version history': 'Version history',
       'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
         'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.',
@@ -439,7 +440,7 @@ window.__ModuleLoader__.load({
       'Browse…': '浏览…',
       'No data paths yet.': '还没有选择任何路径。',
       'Remove': '移除',
-      'Reference list': '参考清单',
+      'Recommended list': '推荐清单',
       'Add': '添加',
       'Choose a file or folder': '选择文件或目录',
       'Home': 'Harness 主目录',
@@ -462,6 +463,7 @@ window.__ModuleLoader__.load({
       'Windows MCP versions': 'Windows MCP 版本',
       'Task board': '任务板',
       'Global instructions': '全局指令',
+      'Plugin Market favorites': '插件市场收藏',
       'Version history': '版本历史',
       'Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.':
         '每次上传都是这个 profile 的一个版本。回溯会把该版本的配置写回本机，并先备份当前配置。',
@@ -757,13 +759,14 @@ window.__ModuleLoader__.load({
           connector: 'This path holds MCP connector settings, including request headers that may carry credentials.',
         }
 
-        /** Reference entries, mapped to their localized name. */
+        /** Recommended entries, mapped to their localized name. */
         const KNOWN_LABEL = {
           workspace: 'Workspace list',
           ssh: 'Remote hosts',
           windowsMcp: 'Windows MCP versions',
           taskBoard: 'Task board',
           agents: 'Global instructions',
+          marketFavorites: 'Plugin Market favorites',
         }
 
         /** Human-readable size for the data list. */
@@ -2757,7 +2760,7 @@ window.__ModuleLoader__.load({
                 ? h(
                     'details',
                     { className: 'dsh-sync__details' },
-                    h('summary', null, t('Reference list')),
+                    h('summary', null, t('Recommended list')),
                     h(
                       'ul',
                       { className: 'dsh-sync__list', style: { marginTop: 8 } },

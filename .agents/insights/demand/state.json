@@ -1,10 +1,10 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-14T03:05+08:00",
-  "lastSuccessAt": "2026-12-14T03:05+08:00",
-  "lastNpmWeeklyDownloads": 469,
-  "lastNpmWindow": "2026-12-06..2026-12-12",
-  "lastDshVersion": "0.2.3-alpha.4",
+  "cursor": "2026-12-22T03:11+08:00",
+  "lastSuccessAt": "2026-12-22T03:11+08:00",
+  "lastNpmWeeklyDownloads": 471,
+  "lastNpmWindow": "2026-12-14..2026-12-20",
+  "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
     ".credentials.yaml",
@@ -13,9 +13,15 @@
     "attachments",
     "cordis.patch.yml",
     "cordis.patch.yml.bak",
+    "dsh-kube.active",
     "dsh-kube.json",
     "dsh-market",
     "dsh-ssh.json",
+    "dsh-update-checker-backups",
+    "dsh-update-checker-ops.log",
+    "dsh-update-checker-state.json",
+    "dsh-update-checker-update-progress.json",
+    "dsh-update-checker-worker.err.log",
     "dsh-windows-mcp.versions.json",
     "kube-backups",
     "kube-profile-backups",
@@ -26,6 +32,7 @@
     "settings-sync",
     "settings.yaml",
     "settings.yaml.imported",
+    "skills",
     "storages",
     "task-board"
   ],
@@ -48,7 +55,10 @@
       12,
       13,
       14,
-      15
+      15,
+      16,
+      17,
+      18
     ]
   },
   "candidates": {
@@ -71,7 +81,8 @@
       "ecosystem:same-name-antonbru"
     ],
     "D-006": [
-      "ecosystem:registry-description-stale"
+      "ecosystem:registry-description-stale",
+      "ecosystem:registry-status-snapshot-copy"
     ],
     "D-007": [
       "ecosystem:git-subdir-prefix-131"
@@ -80,11 +91,37 @@
       "ecosystem:data-path-subtree-exclusion",
       "ecosystem:data-path-cache-defaults",
       "ecosystem:data-path-item-selection-179"
+    ],
+    "D-009": [
+      "ecosystem:shared-agents-directory",
+      "ecosystem:shared-agents-virtual-skill-overlap-220"
+    ],
+    "D-010": [
+      "host-drift:skills",
+      "ecosystem:virtual-skills-conditional-write-conflict-220",
+      "ecosystem:simple-sync-skills-module",
+      "ecosystem:sync-helper-skills-state"
+    ],
+    "D-011": [
+      "logs:startup-check-unreachable"
+    ],
+    "D-012": [
+      "ecosystem:dsh-datadirs-discovery"
+    ],
+    "D-013": [
+      "logs:credential-scan-blocks-upload"
+    ],
+    "D-014": [
+      "ecosystem:git-ssh-key-not-configurable"
+    ],
+    "D-015": [
+      "ecosystem:encrypted-credential-sync-simple-sync",
+      "ecosystem:encrypted-credential-sync-helper"
     ]
   },
   "dayStart": {
-    "date": "2026-12-14",
-    "windowStart": "2026-12-13T03:03+08:00"
+    "date": "2026-12-22",
+    "windowStart": "2026-12-21T03:04+08:00"
   },
-  "nextCandidateNumber": 9
+  "nextCandidateNumber": 16
 }
