@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 实施中（分支 `chore/demand-review`） |
+| 状态 | 已实现（PR #20，分支 `chore/demand-review`，待合并） |
 | 日期 | 2026-12-22 |
 | 需求 | 同目录 [PRD](./2026-12-22-prd-demand-review.md) |
 | 范围 | 新增每日 08:30 复核任务；新增 `discarded.md`、`reviews/`；修订挖掘任务 prompt 与两份需求挖掘笔记 |
@@ -176,3 +176,27 @@ rrule:  DTSTART;TZID=Asia/Shanghai:20261223T083000
 | AE-5 挖掘命中已废弃只更新证据 | 挖掘 prompt 修订；实施步骤 9 |
 | AE-6 脱敏 / 门禁 / 不进包 | 实施步骤 3、7 |
 | AE-7 调度生效、走 PR | 实施步骤 8、9；`schedule_list` 实测 |
+
+## 实施结果
+
+| 项 | 结果 |
+| --- | --- |
+| 复核定时任务 | `schedule-a528c575-d94e-45f4-aa76-dace686ce1fc`，每日 08:30，下一次 2026-12-23T08:30:00+08:00；`target: new`，cwd 主检出，preset `ptc`；prompt 与 §任务 prompt 一致 |
+| 挖掘任务 | `schedule-e8f99151-efba-475e-89ae-c731227b93c0` 的 prompt 已于 2026-12-22 更新：删掉周一复盘，加入 `discarded.md` 与字段分工约束 |
+| 新增产物 | `.agents/insights/demand/discarded.md`（D-006 一条）、`.agents/insights/demand/reviews/2026-12-22.md` |
+| 首次复核 | 13 条候选：P0 3（D-010、D-012、D-014）、P1 3（D-008、D-005、D-007）、P2 7；D-006 按 R2 移入 `discarded.md`；D-004 已交付不重评 |
+| 幂等 | 同输入重算报告 SHA-256 一致（`f6a7f953…bd597`）；没有追加第二条复核台账行 |
+| 复活 | 内存副本给 D-006 加 `simulation:new-source` 后，相对 `fingerprintsAtDiscard` 检出 1 条新指纹；旧指纹不触发 |
+| 分支 / PR | `chore/demand-review`，PR #20 |
+
+## 验收结论
+
+| 标准 | 结果 | 手段 |
+| --- | --- | --- |
+| AE-1 | 通过 | `schedule_list`：复核任务下一次 2026-12-23T08:30+08:00；挖掘 prompt 不再含周一复盘 |
+| AE-2 | 通过 | 试跑后 backlog 14 行（13 候选 + 已交付 D-004），四列齐；D-006 只在 `discarded.md`；报告已生成 |
+| AE-3 | 通过 | 同输入重算报告哈希一致；未再追加台账 |
+| AE-4 | 通过 | 内存副本加新指纹后触发复活条件；未写盘 |
+| AE-5 | 通过（待下次挖掘实测） | 挖掘 prompt 已写入只更新 `discarded.md` 证据、不移回 backlog 的约束；暂无次日真实运行 |
+| AE-6 | 通过 | `pnpm check`：lint、docs:check、387 tests 全绿；`pnpm pack --dry-run` 无 `.agents/`；产物脱敏检索 0 命中 |
+| AE-7 | 部分完成 | 复核任务已创建并生效；PR #20 待合入，合并后由用户确认 |
