@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-24T03:16+08:00",
+  "cursor": "2026-12-25T03:01+08:00",
   "lastSuccessAt": "2026-12-24T03:16+08:00",
-  "lastNpmWeeklyDownloads": 406,
-  "lastNpmWindow": "2026-12-16..2026-12-22",
+  "lastNpmWeeklyDownloads": 235,
+  "lastNpmWindow": "2026-12-17..2026-12-23",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -62,7 +62,9 @@
       19,
       20,
       21,
-      22
+      22,
+      23,
+      24
     ]
   },
   "candidates": {
@@ -123,7 +125,8 @@
       "ecosystem:dsh-datadirs-discovery"
     ],
     "D-013": [
-      "logs:credential-scan-blocks-upload"
+      "logs:credential-scan-blocks-upload",
+      "ecosystem:credential-scan-false-positive-huanyu-profile-config-sync-38"
     ],
     "D-014": [
       "ecosystem:git-ssh-key-not-configurable"
@@ -148,8 +151,8 @@
     ]
   },
   "dayStart": {
-    "date": "2026-12-24",
-    "windowStart": "2026-12-23T03:12+08:00"
+    "date": "2026-12-25",
+    "windowStart": "2026-12-24T03:16+08:00"
   },
   "nextCandidateNumber": 17,
   "review": {
