@@ -8,20 +8,20 @@
 
 | 编号 | 需求 | 首次发现 | 最近复现 | 证据 | 来源组 | 优先级 | 价值 | 成本 | 复核日 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| D-010 | `$DSH_HOME/skills` 新增技能目录不在同步参考清单，换机后已安装技能不会跟走 | 2026-12-17 | 2026-12-24 | 9（E：顶层差集；D：yjwffgsfm 默认扫描 `skills/**`、dsh-config-manager 外部 issue #220、Skystmyr/dsh-simple-sync 技能模块、PaulWangCN/dsh-sync-helper 默认同步技能、catmasks/dsh-settings-sync、lvrgb777/dsh-backup-sync、Jeson-f/dsh-config-vault、Nu11P0interExcepti0n/dsh-github-sync） | E、D | P0 | 4 | M | 2026-12-23 | 候选 |
-| D-012 | 插件数据路径靠手工填写，未读取插件 package.json 的 `dsh.dataDirs` 声明来自动发现 | 2026-12-17 | 2026-12-24 | 2（D：DS-Bot #4061、dsh-mnemon #846） | D | P0 | 4 | M | 2026-12-23 | 候选 |
-| D-014 | git 后端没有指定 SSH 私钥 / `GIT_SSH_COMMAND` 的入口，非默认私钥或内网裸仓库只能改系统 ssh 配置 | 2026-12-18 | 2026-12-19 | 1（D：外部同类插件 issue #8） | D | P0 | 4 | M | 2026-12-23 | 候选 |
-| D-008 | 插件数据只能按整目录同步：选中父目录（如代码根目录）时无法排除子目录与缓存，整棵子树会被打包 | 2026-12-09 | 2026-12-21 | 3（D：外部同类插件 #5、#6 + 同类项目 #179） | D | P1 | 4 | L | 2026-12-23 | 候选 |
-| D-005 | 与五条同名仓库并列，按名字搜索容易装错 | 2026-12-07 | 2026-12-24 | 5（D：同名条目） | D | P1 | 3 | S | 2026-12-23 | 候选 |
-| D-007 | Git 后端支持仓库内子目录前缀，便于多个工具共用一个私有仓库 | 2026-12-07 | 2026-12-24 | 1（D：外部 issue #131） | D | P1 | 3 | M | 2026-12-23 | 候选 |
-| D-009 | 共享 `~/.agents` 目录（skills、AGENTS.md）不在同步范围，dataPaths 目前只能位于 `$DSH_HOME` 内 | 2026-12-17 | 2026-12-23 | 5（D：dsh-config-manager PR #175 与外部 issue #220、yjwffgsfm/dsh-config-sync、lvrgb777/dsh-backup-sync、misszhang-enfu/dsh-config-migrate） | D | P1 | 3 | L | 2026-12-23 | 候选 |
-| D-015 | 模型供应商 API Key 等凭据存放在 `.credentials.yaml`，无法随配置跨机迁移、只能逐台重填；可选方向是默认关闭、口令加密的凭据包同步，而不是明文入库 | 2026-12-22 | 2026-12-24 | 11（D：Skystmyr/dsh-simple-sync、PaulWangCN/dsh-sync-helper、dsh-config-manager 外部 issue #226、Xraytion-Git/DshProfileSync-Open、Jeson-f/dsh-config-vault、nancao-mac/dsh-model-config-sync、GTX300011/synchub-dsh、alfredhuang211/dsh-configandplugin-sync、fan56/dsh-vault、vb2250158/dsh-environment-sync、Nu11P0interExcepti0n/dsh-github-sync） | D | P1 | 3 | L | 2026-12-23 | 候选 |
-| D-016 | 多设备同时修改全局 `AGENTS.md` 时没有内容级合并，只能整份选「用本机 / 用云端」；跨平台同步还会因平台专属分区导致拉取失败 | 2026-12-23 | 2026-12-24 | 3（D：huanyu-a/dsh-profile-config-sync 外部 issue #33、vb2250158/dsh-environment-sync、Nu11P0interExcepti0n/dsh-github-sync） | D | P1 | 3 | L | 2026-12-23 | 候选 |
-| D-001 | `$DSH_HOME/dsh-kube.json`（Kube 插件集群配置）不在同步白名单，也不在设置页参考清单 | 2026-12-07 | 2026-12-24 | 1（E：顶层差集） | E | P2 | 2 | S | 2026-12-23 | 候选 |
-| D-002 | 全局 `settings.yaml` 不在同步范围，应先评估可同步的非敏感键 | 2026-12-07 | 2026-12-24 | 3（E：顶层差集；D：vb2250158/dsh-environment-sync、fan56/dsh-vault） | E、D | P2 | 2 | M | 2026-12-23 | 候选 |
-| D-003 | 只能同步当前绑定的 profile，第二个 profile 不随同步走 | 2026-12-07 | 2026-12-24 | 2（E：`profiles/dsh-tui`；D：fan56/dsh-vault 覆盖各 profile 清单并恢复） | E、D | P2 | 2 | L | 2026-12-23 | 候选 |
-| D-011 | 远端不可达时启动检查只写 warn：无离线降级/退避，也无用户可见状态 | 2026-12-17 | 2026-12-17 | 1（F：本机启动日志 7 次） | F | P2 | 2 | M | 2026-12-23 | 候选 |
-| D-013 | 同步清单内的文件带凭据形态字段时（本机为 `dsh-ssh.json` 的主机凭据字段），上传被整轮拒绝；界面只报命中数量，不指出文件与行号，也没有按路径/字段豁免的入口 | 2026-12-18 | 2026-12-24 | 1（F：本机上传被拒 + 扫描复现 2 处） | F | P2 | 2 | M | 2026-12-23 | 候选 |
+| D-002 | 全局 `settings.yaml` 不在同步范围，应先评估可同步的非敏感键 | 2026-12-07 | 2026-12-24 | 3（E：顶层差集；D：vb2250158/dsh-environment-sync、fan56/dsh-vault） | E、D | P0 | 4 | M | 2026-12-24 | 候选 |
+| D-010 | `$DSH_HOME/skills` 新增技能目录不在同步参考清单，换机后已安装技能不会跟走 | 2026-12-17 | 2026-12-24 | 9（E：顶层差集；D：yjwffgsfm 默认扫描 `skills/**`、dsh-config-manager 外部 issue #220、Skystmyr/dsh-simple-sync 技能模块、PaulWangCN/dsh-sync-helper 默认同步技能、catmasks/dsh-settings-sync、lvrgb777/dsh-backup-sync、Jeson-f/dsh-config-vault、Nu11P0interExcepti0n/dsh-github-sync） | E、D | P0 | 4 | M | 2026-12-24 | 候选 |
+| D-012 | 插件数据路径靠手工填写，未读取插件 package.json 的 `dsh.dataDirs` 声明来自动发现 | 2026-12-17 | 2026-12-24 | 2（D：DS-Bot #4061、dsh-mnemon #846） | D | P0 | 4 | M | 2026-12-24 | 候选 |
+| D-014 | git 后端没有指定 SSH 私钥 / `GIT_SSH_COMMAND` 的入口，非默认私钥或内网裸仓库只能改系统 ssh 配置 | 2026-12-18 | 2026-12-19 | 1（D：外部同类插件 issue #8） | D | P0 | 4 | M | 2026-12-24 | 候选 |
+| D-003 | 只能同步当前绑定的 profile，第二个 profile 不随同步走 | 2026-12-07 | 2026-12-24 | 2（E：`profiles/dsh-tui`；D：fan56/dsh-vault 覆盖各 profile 清单并恢复） | E、D | P1 | 4 | L | 2026-12-24 | 候选 |
+| D-008 | 插件数据只能按整目录同步：选中父目录（如代码根目录）时无法排除子目录与缓存，整棵子树会被打包 | 2026-12-09 | 2026-12-21 | 3（D：外部同类插件 #5、#6 + 同类项目 #179） | D | P1 | 4 | L | 2026-12-24 | 候选 |
+| D-016 | 多设备同时修改全局 `AGENTS.md` 时没有内容级合并，只能整份选「用本机 / 用云端」；跨平台同步还会因平台专属分区导致拉取失败 | 2026-12-23 | 2026-12-24 | 3（D：huanyu-a/dsh-profile-config-sync 外部 issue #33、vb2250158/dsh-environment-sync、Nu11P0interExcepti0n/dsh-github-sync） | D | P1 | 4 | L | 2026-12-24 | 候选 |
+| D-005 | 与五条同名仓库并列，按名字搜索容易装错 | 2026-12-07 | 2026-12-24 | 5（D：同名条目） | D | P1 | 3 | S | 2026-12-24 | 候选 |
+| D-007 | Git 后端支持仓库内子目录前缀，便于多个工具共用一个私有仓库 | 2026-12-07 | 2026-12-24 | 1（D：外部 issue #131） | D | P1 | 3 | M | 2026-12-24 | 候选 |
+| D-009 | 共享 `~/.agents` 目录（skills、AGENTS.md）不在同步范围，dataPaths 目前只能位于 `$DSH_HOME` 内 | 2026-12-17 | 2026-12-23 | 5（D：dsh-config-manager PR #175 与外部 issue #220、yjwffgsfm/dsh-config-sync、lvrgb777/dsh-backup-sync、misszhang-enfu/dsh-config-migrate） | D | P1 | 3 | L | 2026-12-24 | 候选 |
+| D-015 | 模型供应商 API Key 等凭据存放在 `.credentials.yaml`，无法随配置跨机迁移、只能逐台重填；可选方向是默认关闭、口令加密的凭据包同步，而不是明文入库 | 2026-12-22 | 2026-12-24 | 11（D：Skystmyr/dsh-simple-sync、PaulWangCN/dsh-sync-helper、dsh-config-manager 外部 issue #226、Xraytion-Git/DshProfileSync-Open、Jeson-f/dsh-config-vault、nancao-mac/dsh-model-config-sync、GTX300011/synchub-dsh、alfredhuang211/dsh-configandplugin-sync、fan56/dsh-vault、vb2250158/dsh-environment-sync、Nu11P0interExcepti0n/dsh-github-sync） | D | P1 | 3 | L | 2026-12-24 | 候选 |
+| D-001 | `$DSH_HOME/dsh-kube.json`（Kube 插件集群配置）不在同步白名单，也不在设置页参考清单 | 2026-12-07 | 2026-12-24 | 1（E：顶层差集） | E | P2 | 2 | S | 2026-12-24 | 候选 |
+| D-011 | 远端不可达时启动检查只写 warn：无离线降级/退避，也无用户可见状态 | 2026-12-17 | 2026-12-17 | 1（F：本机启动日志 7 次） | F | P2 | 2 | M | 2026-12-24 | 候选 |
+| D-013 | 同步清单内的文件带凭据形态字段时（本机为 `dsh-ssh.json` 的主机凭据字段），上传被整轮拒绝；界面只报命中数量，不指出文件与行号，也没有按路径/字段豁免的入口 | 2026-12-18 | 2026-12-24 | 1（F：本机上传被拒 + 扫描复现 2 处） | F | P2 | 2 | M | 2026-12-24 | 候选 |
 | D-004 | 后端只有 git，缺 WebDAV / S3 / zip 导出等可选后端 | 2026-12-07 | 2026-12-18 | 10（D：同类插件检索） | D | — | — | — | — | 已交付 WebDAV 后端（v0.8.0，PR #16；任务板 `8971bfd9-38d2-4295-83f2-1de3ecd1b386`） |
 
 ## 备注
