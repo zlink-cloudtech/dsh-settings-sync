@@ -23,7 +23,9 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `client.js` | Client 半区：设置页 `settings.section`，只与本插件同源路由通信 |
 | `lib/engine.js` | 同步引擎：按环境分桶的状态与 worktree、快照、reconcile、镜像应用、备份/回滚、版本历史与回溯、漂移锚点、环境发现与加入 |
 | `lib/environments.js` | 环境模型（纯函数）：显示名校验、`env/<slug>` 分支生成、环境列表归一化与旧状态迁移、worktree 目录命名 |
-| `lib/compat.js` | 插件兼容性：按 `engines.dsh` / DSH peer / 平台限制判定快照是否能在本机运行 |
+| `lib/compat.js` | 插件兼容性：按 `engines.dsh` / DSH peer / 平台限制（`os`、`cpu`、`dsh.bundle.platforms`）/ 本地路径来源判定快照是否能在本机运行 |
+| `lib/compat-repair.js` | 兼容性修复（纯函数 + 只读 registry 查询）：每个被拒插件的替换 / 移除 / 豁免选项、可接受全部插件的 DSH 版本、对快照副本的本机改写、解析 DSH 安装拒绝信息 |
+| `lib/registry.js` | 只读 registry 查询：在 profile 目录里跑 `pnpm view`，限定精确版本、超时、并发与缓存，永不抛错 |
 | `lib/semver.js` | DSH 兼容性所需的 SemVer 范围解析与匹配（无运行时依赖） |
 | `lib/data.js` | 插件数据路径：清单校验、目录树摘要、复制与镜像恢复、浏览列表（不 import DSH 包） |
 | `lib/git.js` | git 子进程封装（非交互、超时、远端探测） |
@@ -31,6 +33,9 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | `lib/backends/git.js` | git 远端传输：抓取与推送分支、列举/删除远端分支、ahead-behind、最新提交；快照语义仍在引擎 |
 | `lib/backends/webdav.js` | WebDAV 传输：`PUT` / `GET` / `PROPFIND` / `MKCOL` / `DELETE`、`If-Match` 并发处理与失败分类（用 `node:http` / `node:https`，无运行时依赖） |
 | `lib/backends/webdav-tree.js` | WebDAV 纯函数：镜像遍历、`index.json` 构建、上传/下载计划、Multistatus 解析 |
+| `lib/zip.js` | 最小 zip 读写：CRC32、store / deflate、中央目录与 EOCD、只读指定条目（列目录用）、体积上限与条目名校验（不新增运行时依赖） |
+| `lib/archive.js` | 离线归档布局与校验：`archive.json` 标记、manifest / profile / 文件与数据路径摘要、命名空间 |
+| `lib/archive-store.js` | 归档目录（纯 fs，不碰 git）：命名规则、归档 id 校验、按标记与 manifest 列目录并缓存、同字节查重、本机目录浏览 |
 | `lib/merge.js` | 按文件语义的合并（patch 行、package.json、lockfile） |
 | `lib/diff.js` | 本机与目标配置之间的逐行差异与 patch 组装（纯函数，无 fs/git 依赖） |
 | `lib/secrets.js` | 提交前凭据扫描 |
@@ -60,6 +65,14 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 - 凭据只存本机 `$DSH_HOME/settings-sync/state.json`（`0600`），永不进入快照、manifest、远端、日志或错误文案；错误文案必须脱敏；带 userinfo 的地址一律拒绝并提示把账号填到独立字段。`webdavPassword` 不从 patch 行读取（`cordis.patch.yml` 在被同步白名单里），状态接口只回「是否已设置密码」，不回明文。
 - git 后端的行为与存量配置不变：`config.backend` 缺省、以及无法识别的值都按 `git`；仓库地址、分支、环境=分支、历史/回溯/回滚与 ahead-behind 全部照旧，升级不需要迁移。
 - 切换后端不改变快照语义：不自动上传，不删除另一个后端已同步的本机快照目录；本机有未上传改动时先确认。远端能力差异（无远端历史、无 ahead/behind、不支持自签证书）必须在界面降级说明，不能假装支持。
+- 离线归档与远端同步是两套互不干预的版本库：归档目录（`config.archiveDir`，缺省 `$DSH_HOME/settings-sync/archives`，每台设备一个、不随环境）里的每个 `.zip` 是一个版本；导出、加载、回溯与归档回滚都不读写同步工作树、分支、漂移锚点、远端回滚栈或远端版本历史，远端操作也不读写归档目录与归档回滚栈。导出直接从 profile 生成快照（不经上传合并、不提交、不 fetch/push），仍做凭据扫描；加载只校验并按命名规则 `<profile>_<环境>_<YYYYMMDD-HHmmss>_<设备>.zip` 复制进目录，不应用。两边共用快照核心：`snapshotPlan`（行级比对、漂移、兼容性、行内差异）、`applyRows`（先备份再写，回滚点记下写后指纹）、`summarizeTreeDiff`（差异摘要与上限）与 `rollback`。
+- 兼容性判定与 DSH 安装门禁同范围：每个直接依赖（`dependencies` / `devDependencies` / `optionalDependencies`）都参与，不论是否 bundle；记录为第 2 版，第 1 版缺的行在应用与回溯时用本机确切版本或 registry 补查，查不到为 `unknown`。registry 只在会改动包文件的应用及其预览里读，启动检查、状态轮询与版本列表不读。
+- 冲突应用的修复只改本机写入的那份副本，不改仓库快照（结果带 `localOnly: true`），改动按普通本机修改走上传；修复由 Host 按 `token`（快照、本机 `package.json`、DSH 版本）重算并校验，豁免在第一次写入前通过 DSH 的 `setProfileVersionExemption` 授予，从不默认选中；插件不能切换 DSH，「切换 DSH 兼容版本」只给版本与命令。
+- 应用后的 profile 安装失败时，引擎用这次应用自己的回滚点恢复配置并恢复漂移锚点，返回 `blocked: install-failed` 与解析出的被拒包；不得返回 `ok: true` 留下半套配置。
+- `discoverEnvironments` 的 git 行带 `ahead`（本机有、远端没有的提交 = 待上传）与 `behind`（远端有、本机没有的提交 = 待下载）；从未取过的环境 `ahead: 0`、`behind` 为远端提交总数，WebDAV 行不带这两个字段。比较用本次 discovery 取到的远端 tip（另一环境的镜像缺该对象时才 fetch）。
+- 版本历史的列表读本机快照库；该环境的本机快照库还没有任何提交且配置了远端时，`history` 先 `reconcile({ fetch: true })` 采用远端分支一次（失败只记 trace，列表为空），否则刚加入的环境会看到空列表。列表本身不再做其它远端读写。
+- 远端快照库与远端没有共同历史（换仓库地址、远端重建）时，`reconcile` 不能合并：远端分支带配置快照就原样采用（`reset --hard FETCH_HEAD`，旧本机提示保留在本地 `superseded/<分支>-<哈希>` 分支下），没有快照则不动；合并无法完成时 `pull` 返回 `blocked: merge-failed`，不得退化成“already up to date”。
+- 回滚分两个独立栈：远端栈按环境分桶（`environmentState[id].rollbackPoints`），归档栈是设备级的 `archiveRollbackPoints`；每个回滚点记下应用后的指纹 `after`，回滚前当前 profile 与它不符（lockfile 除外）就返回 `blocked: superseded` 并列出文件，只有 `confirm: true` 才继续。归档布局固定为 `archive.json` + `manifest.json` + `profiles/<profile>/…`；读取只接受本插件写出的 `.zip`（store / deflate、非加密、非 zip64、单卷），受单文件 256 MB / 解压合计 1 GB / 归档 512 MB 上限约束，并且不引入加密、签名或运行时依赖。
 - 设置页只走本插件自己的同源路由，不依赖其他 Client 包。
 - 不新增运行时依赖；devDependencies 只放 lint 工具（`eslint`、`@eslint/js`）与 UI 自动化框架（`@playwright/test`，只供 `test/ui/` 使用）；unit / integration / e2e 不引入测试框架依赖（`node:test` 已够用）。
 - 包管理器是 pnpm（版本见 `package.json` 的 `packageManager`）；脚本、文档与命令统一用 pnpm，不要用 npm/npx，也不要提交 npm 生成的 lockfile。
@@ -124,6 +137,7 @@ DSH（DeepSeek Harness）bundle：把一个 profile 的配置与用户挑选的�
 | --- | --- |
 | 行为、拒绝语义、合并规则、回滚/回溯 | `README.md` + `README-zh.md` + 相应测试 |
 | 同步后端（新增或改动后端、远端布局、凭据存储、能力降级） | 两份 README 的 §同步后端 + 本文件 §仓库结构 / §不变量 + 对应测试 |
+| 离线归档（归档目录、命名、导出/加载/回溯/归档回滚、归档布局与校验、体积上限） | 两份 README 的 §离线归档 + 本文件 §仓库结构 / §不变量 + `lib/zip.js` / `lib/archive.js` / `lib/archive-store.js` + 测试 |
 | 安装流程、设置页控件、用户可见标签 | 两份 README + `client.js` 文案 + `test/unit/client-contract.test.js` + `test/support/ui/pages/` 的定位器与命中的 `test/ui/` 用例 + 重拍命中的 `docs/screenshots/` 截图（§引用规范） |
 | 配置注入键（`repoUrl` / `backend` / `webdav*` 等） | `README.md` §Configuration + `index.js` / `client.js` + 测试 |
 | 命令、分层、fixture、用例与覆盖率基线 | `test/AGENTS.md` + `package.json` |

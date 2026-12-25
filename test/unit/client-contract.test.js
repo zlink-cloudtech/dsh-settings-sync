@@ -172,8 +172,10 @@ test('the page, the host, and the engine agree on the upload-interval keys', () 
 })
 
 test('the version list offers both filter dimensions and sends them to the host', () => {
-  const call = client.match(/post\(\s*'history',[\s\S]*?\n\s*\}\)/)?.[0]
-  assert.ok(call, 'the page asks the host for versions')
+  assert.match(client, /useVersionList\(\(params\) => post\('history', params\)\)/, 'the remote list asks the host for versions')
+  assert.match(client, /useVersionList\(\(params\) => post\('archiveHistory', params\)\)/, 'the archive list asks the host for archives')
+  const call = client.match(/await fetchRef\.current\(\{[\s\S]*?\n\s*\}\)/)?.[0]
+  assert.ok(call, 'one list call carries the filter')
   assert.match(call, /from:/, 'the day range start reaches the host')
   assert.match(call, /to:/, 'the day range end reaches the host')
   assert.match(call, /compatibility:/, 'the verdict filter reaches the host')
@@ -183,22 +185,22 @@ test('the version list offers both filter dimensions and sends them to the host'
 })
 
 test('the version list pages five rows and pages the filtered matches', () => {
-  const call = client.match(/post\(\s*'history',[\s\S]*?\n\s*\}\)/)?.[0]
-  assert.ok(call, 'the page asks the host for versions')
+  const call = client.match(/await fetchRef\.current\(\{[\s\S]*?\n\s*\}\)/)?.[0]
+  assert.ok(call, 'one list call carries the page')
   assert.match(client, /VERSION_PAGE_SIZE = 5/, 'a page holds five versions')
   assert.match(call, /page: targetPage/, 'the page number reaches the host')
   assert.match(call, /limit: VERSION_PAGE_SIZE/, 'the host is asked for exactly one page')
   assert.match(
     client,
-    /loadVersions\(filterApplied \?\? EMPTY_FILTER, page \+ 1\)/,
+    /list\.loadVersions\(list\.filterApplied \?\? EMPTY_FILTER, list\.page \+ 1\)/,
     'Next keeps the applied filter, so pages are slices of the filtered matches',
   )
   assert.match(
     client,
-    /loadVersions\(filterApplied \?\? EMPTY_FILTER, page - 1\)/,
+    /list\.loadVersions\(list\.filterApplied \?\? EMPTY_FILTER, list\.page - 1\)/,
     'Previous keeps the applied filter too',
   )
-  assert.match(client, /loadVersions\(filterDraft, 1\)/, 'applying a filter starts at its first page')
+  assert.match(client, /list\.loadVersions\(list\.filterDraft, 1\)/, 'applying a filter starts at its first page')
   assert.match(client, /t\('Previous page'\)/, 'the page offers a Previous control')
   assert.match(client, /t\('Next page'\)/, 'the page offers a Next control')
   assert.match(client, /result\.scanLimited === true/, 'a bounded verdict scan reaches the page')
@@ -667,13 +669,106 @@ test('the status card names the backend and its target, and drops the counters t
 
 test('the version card says its list is local when the backend keeps no remote history', () => {
   assert.match(client, /const remoteHistory = capabilities\.remoteHistory !== false/, 'the page reads the history capability')
-  assert.match(client, /remoteHistory\n\s+\? null/, 'the note appears only when remote history is missing')
+  assert.match(client, /note: remoteHistory \? null : t\(/, 'the note appears only when remote history is missing')
   assert.match(
     client,
     /t\('History comes from this device\\'s own sync records/,
     'the note says where the list comes from',
   )
   assert.match(client, /appears only after you check or download it/, 'the note says how another device version arrives')
+})
+
+test('one remote sync card holds the connection, the status and the version history', () => {
+  const titles = [...client.matchAll(/className: 'dsh-sync__group-title' \}, t\('([^']+)'\)/g)].map((match) => match[1])
+  assert.ok(titles.includes('Remote sync'), 'the merged card has its own title')
+  for (const retired of ['Repository', 'Status', 'Version history']) {
+    assert.ok(!titles.includes(retired), `the ${retired} card no longer stands on its own`)
+  }
+  assert.ok(!en.has('Repository') && !zh.has('Repository'), 'the retired Repository title is gone from both dictionaries')
+  assert.ok(!en.has('Status') && !zh.has('Status'), 'the retired Status title is gone from both dictionaries')
+})
+
+test('the version history is folded and is not read before it is opened', () => {
+  assert.match(client, /const \[open, setOpen\] = React\.useState\(false\)/, 'every list starts folded')
+  assert.match(
+    client,
+    /if \(remoteList\.open && configured && currentEnvironment\) void remoteList\.loadVersions\(remoteList\.filterDraft, 1\)/,
+    'nothing is read from the Host while the remote list is folded',
+  )
+  assert.match(
+    client,
+    /if \(archiveList\.open\) void archiveList\.loadVersions\(archiveList\.filterDraft, 1\)/,
+    'nothing is read from the archive folder while its list is folded',
+  )
+  assert.match(client, /list\.open \? t\('Hide version history'\) : t\('View version history'\)/, 'one button opens and folds each list')
+  assert.match(client, /'aria-expanded': list\.open/, 'the button announces its state')
+})
+
+test('the connection fields fold behind the sync target once a remote is configured', () => {
+  assert.match(client, /const \[connectionOpen, setConnectionOpen\] = React\.useState\(null\)/, 'the fold follows the configuration until toggled')
+  assert.match(
+    client,
+    /const showConnection = connectionOpen \?\? \(status !== null && !configured\)/,
+    'an unconfigured device opens with the fields, a configured one with them folded',
+  )
+  assert.match(client, /showConnection \? t\('Hide connection settings'\) : t\('Connection settings'\)/, 'one button opens and folds the fields')
+})
+
+test('the sync actions are icons named by their tooltip and accessible label', () => {
+  const helper = sliceBetween('const iconAction = (action) => {', '\n        }\n')
+  assert.match(helper, /'aria-label': action\.label/, 'the label is the accessible name, so the icon is announced by what it does')
+  assert.match(helper, /className: 'dsh-sync__tip-text', 'aria-hidden': 'true' \}/, 'the visible tooltip is not read twice')
+  assert.match(css, /\.dsh-sync__tip:hover \.dsh-sync__tip-text \{ display: flex; \}/, 'hovering an icon shows its name')
+  assert.match(css, /\.dsh-sync__tip:has\(> :focus-visible\) \.dsh-sync__tip-text/, 'keyboard focus shows it too')
+  const drawn = [
+    ['check', /icon: 'check',[\s\S]{0,200}t\('Check'\)/],
+    ['download', /icon: 'download',[\s\S]{0,200}t\('Download and apply'\)/],
+    ['rollback', /icon: 'rollback',[\s\S]{0,200}t\('Roll back'\)/],
+    ['settings', /icon: 'settings',[\s\S]{0,200}t\('Connection settings'\)/],
+    ['refresh', /icon: 'refresh',[\s\S]{0,200}t\('Refresh'\)/],
+    ['export', /icon: 'export',[\s\S]{0,200}t\('Export archive'\)/],
+    ['load', /icon: 'load',[\s\S]{0,200}t\('Load a zip'\)/],
+    ['archive rollback', /icon: 'rollback',[\s\S]{0,200}t\('Roll back the archive restore'\)/],
+    ['archive folder', /icon: 'browse',[\s\S]{0,200}t\('Choose the archive folder'\)/],
+    ['upload', /icon: 'upload',[\s\S]{0,300}format\(t\('Upload to \{name\}'\)/],
+  ]
+  for (const [icon, pattern] of drawn) assert.match(client, pattern, 'the ' + icon + ' action is drawn as an icon with its name')
+  assert.match(client, /icon: 'rollback',[\s\S]{0,200}hint: status\?\.rollback/, 'the rollback tooltip carries where the backup is kept')
+  for (const label of ['Check', 'Download and apply', 'Roll back', 'Connection settings']) {
+    assert.doesNotMatch(
+      client,
+      new RegExp("className: 'dsh-sync__button[^']*'[^\\n]*\\n[^\\n]*t\\('" + label + "'\\)"),
+      label + ' is no longer a text button',
+    )
+  }
+})
+
+test('the title links to the repository package.json names, in a new tab', async () => {
+  const manifest = JSON.parse(await readFile(path.join(repo, 'package.json'), 'utf8'))
+  const declared = String(manifest.repository?.url ?? manifest.repository ?? '')
+    .replace(/^git\+/, '')
+    .replace(/\.git$/, '')
+  const linked = client.match(/const REPOSITORY_URL = '([^']+)'/)?.[1]
+  assert.equal(linked, declared, 'the title link points at the repository the package declares')
+  const helper = sliceBetween('const repositoryLink = () => h(', '\n        )\n')
+  assert.match(helper, /href: REPOSITORY_URL/, 'the link uses the declared repository')
+  assert.match(helper, /target: '_blank'/, 'the repository opens beside the settings page')
+  assert.match(helper, /rel: 'noopener noreferrer'/, 'the opened page cannot reach back into DSH')
+  assert.match(helper, /'aria-label': t\('Open the GitHub repository'\)/, 'the icon has an accessible name')
+  assert.match(client, /h\('h2', \{ className: 'dsh-sync__page-title' \}, t\('Settings sync'\)\),\n\s+repositoryLink\(\),/, 'the link sits right after the title')
+})
+
+test('the remote sync title shows whether a remote is set up as an icon', () => {
+  const helper = sliceBetween('const stateMark = (state) => h(', '\n        )\n')
+  assert.match(helper, /role: 'img'/, 'the state glyph is announced as an image')
+  assert.match(helper, /'aria-label': state\.label/, 'its name says configured or not configured')
+  assert.match(helper, /state\.ok \? 'ok' : 'unset'/, 'a configured remote gets the check, an unconfigured one the empty ring')
+  assert.match(css, /\.dsh-sync__state--ok \{ color: var\(--dsw-alias-state-success-primary\); \}/, 'the check is drawn in the success colour')
+  assert.match(
+    client,
+    /status === null \? null : stateMark\(\{ ok: Boolean\(status\.remote\), label: status\.remote \? t\('Configured'\) : t\('Not configured'\) \}\)/,
+    'the remote sync title carries the state icon, and none before the first status answer',
+  )
 })
 
 test('the bundle description names both sync backends', () => {
@@ -695,4 +790,84 @@ test('a backend switch waits for the first status answer and reports itself as a
     /disabled: busy !== null \|\| status === null,/,
     'the backend selector and Save are disabled until the status is known',
   )
+})
+test('remote sync and the archive folder each keep their own list, diff, restore and rollback', () => {
+  assert.match(client, /\.\.\.versionPanel\(remoteList, 'remote', \{/, 'the remote card renders its own version list')
+  assert.match(client, /\.\.\.versionPanel\(archiveList, 'archive', \{/, 'the archive card renders its own version list')
+  assert.match(client, /await post\('archiveDiff', \{ id: version\.id \}\)/, 'an archive diff is asked of the archive folder')
+  assert.match(client, /await post\('versionDiff', \{ commit: version\.hash \}\)/, 'a remote diff is asked of the branch')
+  assert.match(client, /await post\('restoreArchive', \{ id: version\.id, dryRun: true, withPatch: true \}\)/, 'an archive restore is previewed first')
+  assert.match(client, /onClick: \(\) => rollback\('archive'\)/, 'the archive card rolls back its own stack')
+  assert.match(client, /onClick: \(\) => rollback\('remote'\)/, 'the remote card rolls back its own stack')
+  assert.match(client, /hint: status\?\.archive\?\.rollback/, 'the archive rollback tooltip names its own point')
+  assert.match(client, /notice\.rollbackConfirm/, 'a rollback stopped by a later change asks before it runs anyway')
+  assert.doesNotMatch(client, /importArchive/, 'the page no longer applies a zip straight from a path')
+})
+
+test('the archive folder is picked in a local browser, and loading a zip only copies it', () => {
+  assert.match(client, /await post\('browseFs', \{ path: start \?\? '', mode \}\)/, 'the picker lists one local folder at a time')
+  assert.match(client, /saveArchiveDir\(fsPicker\.path === status\?\.archive\?\.defaultDir \? '' : fsPicker\.path\)/, 'choosing the default folder clears the setting')
+  assert.match(client, /await post\('loadArchive', \{ path: file \}\)/, 'a picked zip is loaded into the folder')
+  assert.match(host, /archiveDir: params\.archiveDir/, 'the route forwards the folder to the engine')
+  assert.match(host, /browseLocal\(params\.path, \{ mode: params\.mode === 'zip' \? 'zip' : 'dir' \}\)/, 'the route lists folders, and zips only when asked')
+})
+
+test('a download the engine could not merge shows the reason instead of an up to date message', () => {
+  assert.match(client, /result\.blocked === 'dirty' \|\| result\.blocked === 'merge-failed'/, 'the download notice reports a failed merge as an error')
+  assert.match(client, /The repository could not be merged with this device\\'s snapshots: \{reason\}': '无法把仓库内容与本机的同步快照合并：\{reason\}'/, 'the Chinese table carries the reason')
+  assert.match(client, /The repository could not be merged with this device\\'s snapshots: \{reason\}': 'The repository could not be merged with this device\\'s snapshots: \{reason\}'/, 'the English table carries the reason')
+})
+
+test('a discovered environment shows the versions to upload and download after its name', () => {
+  assert.match(client, /entry\.ahead === undefined && entry\.behind === undefined/, 'rows without a commit comparison carry no badge')
+  assert.match(client, /'↑' \+ ahead/, 'the upload count is drawn with an up arrow')
+  assert.match(client, /'↓' \+ behind/, 'the download count is drawn with a down arrow')
+  assert.match(
+    client,
+    /\{ahead\} version\(s\) to upload, \{behind\} version\(s\) to download': '待上传 \{ahead\} 个版本 · 待下载 \{behind\} 个版本'/,
+    'both languages name what the two numbers mean',
+  )
+  assert.match(client, /'aria-label': deltaLabel, title: deltaLabel/, 'the badge is named for hover and for a screen reader')
+  assert.match(client, /'↑ versions to upload · ↓ versions to download': '↑ 待上传的版本数 · ↓ 待下载的版本数'/, 'a legend explains the arrows')
+  assert.match(css, /\.dsh-sync__delta \{[^}]*font-variant-numeric: tabular-nums;/, 'the numbers align in a column')
+})
+
+test('the discovery refresh, the pending diff and the plugin-data browse sit above their lists', () => {
+  const summaryStart = client.indexOf("className: 'dsh-sync__summary'")
+  const summaryEnd = client.indexOf("configureHint())", summaryStart)
+  assert.ok(summaryStart > 0 && summaryEnd > summaryStart)
+  const summary = client.slice(summaryStart, summaryEnd)
+  assert.match(summary, /icon: 'refresh'/, 'the refresh action shares the disclosure summary line instead of a row of its own')
+  assert.match(summary, /t\('Find environments'\)/)
+  assert.match(summary, /event\.preventDefault\(\)/, 'pressing it does not fold the disclosure it sits in')
+
+  const pendingStart = client.indexOf('configured && pending.length > 0')
+  const pendingBlock = client.slice(pendingStart, client.indexOf("t('Uploads and downloads apply to", pendingStart))
+  assert.ok(pendingBlock.indexOf("t('View diff')") < pendingBlock.indexOf('pending.map('), 'view diff sits above the pending list')
+
+  const dataStart = client.indexOf("h('h3', { className: 'dsh-sync__group-title' }, t('Plugin data'))")
+  const dataBlock = client.slice(dataStart, client.indexOf('diffOpen\n', dataStart) > 0 ? client.indexOf('diffOpen\n', dataStart) : dataStart + 12000)
+  assert.ok(dataBlock.indexOf("t('Browse…')") < dataBlock.indexOf('(status?.dataPaths ?? []).map'), 'browse sits above the data-path list')
+})
+
+test('a plugin conflict opens a repair dialog that recommends a compatible DSH and never preselects an exemption', () => {
+  assert.match(client, /'Switch DSH to a compatible version': '切换 DSH 兼容版本'/, 'both languages name the recommended runtime switch')
+  assert.match(client, /'Recommended': '推荐'/)
+  const defaults = client.slice(client.indexOf('const repairDefaults'), client.indexOf('const repairComplete'))
+  assert.doesNotMatch(defaults, /exempt/, 'an exemption is never chosen for the person')
+  assert.match(client, /repairExempts\(repairOpen\.repair, repairOpen\.selections\) && repairOpen\.riskAccepted !== true/, 'an exemption needs its own risk acknowledgement before Apply')
+  assert.match(client, /!repairComplete\(repairOpen\.repair, repairOpen\.selections\)/, 'Apply waits until every refused plugin has a choice')
+  assert.match(client, /post\('pull', \{ confirm: true, repair \}\)/, 'the chosen repair is sent only with an explicit confirmation')
+  assert.match(client, /result\.blocked === 'repair-stale'/, 'stale options are refreshed instead of applied')
+  assert.match(client, /result\.blocked === 'install-failed'/, 'a failed install explains that the previous configuration came back')
+})
+
+test('an icon tooltip is kept inside the scrolling settings panel instead of being cut off', () => {
+  assert.match(client, /const placeTip = \(anchor\) =>/, 'a placement step measures the tooltip before it opens')
+  assert.match(client, /overflowY \+ ' ' \+ style\.overflowX/, 'it measures against the nearest clipping ancestor')
+  assert.match(client, /onPointerEnter: \(event\) => placeTip\(event\.currentTarget\)/, 'it runs when the pointer arrives')
+  assert.match(client, /onFocus: \(event\) => placeTip\(event\.currentTarget\)/, 'and when keyboard focus arrives')
+  assert.equal((client.match(/\.\.\.tipEvents/g) ?? []).length, 3, 'every tooltip anchor uses it')
+  assert.match(css, /--dsh-tip-shift/, 'the sideways shift is a CSS variable')
+  assert.match(css, /\[data-tip-flip='true'\] \.dsh-sync__tip-text \{ top: auto; bottom: calc\(100% \+ 6px\); \}/, 'a tooltip without room below opens above')
 })

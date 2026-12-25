@@ -3,7 +3,6 @@ import { test } from 'node:test'
 
 import {
   describePlugin,
-  evaluateLocal,
   evaluateRecorded,
   matchesPlatform,
 } from '../../lib/compat.js'
@@ -142,52 +141,35 @@ test('without a recorded section or a runtime version the verdict is unknown, ne
   assert.equal(evaluateRecorded({ schemaVersion: 99, plugins: [] }, RUNTIME).status, 'unknown', 'a future schema is not guessed')
   assert.equal(evaluateRecorded({ plugins: [] }, { ...RUNTIME, version: undefined }).status, 'unknown')
 })
+test('a version-one record remains readable alongside version-two requirements', () => {
+  const legacy = evaluateRecorded({ schemaVersion: 1, plugins: [plugin()] }, RUNTIME)
+  assert.equal(legacy.status, 'ok')
+  const direct = plugin({ dependency: 'some-library', referenced: false, enginesDsh: '>=0.3.0' })
+  const collected = evaluateRecorded({ schemaVersion: 2, plugins: [direct] }, RUNTIME, {}, { details: true })
+  assert.equal(collected.status, 'conflict')
+  assert.deepEqual(collected.requirements, [direct])
+})
 
-test('a legacy snapshot is evaluated from local manifests only at the pinned version', async () => {
-  const manifests = {
-    'dsh-old': { name: 'dsh-old', version: '1.0.0', engines: { dsh: '>=0.3.0' } },
-    'dsh-new': { name: 'dsh-new', version: '2.0.0', engines: { dsh: '^0.2.2' } },
-  }
-  const packageJson = {
-    dependencies: { 'dsh-old': '1.0.0', 'dsh-new': '2.0.0' },
-    dsh: { profile: { bundles: ['dsh-old', 'dsh-new'] } },
-  }
-  const read = async (name) => manifests[name]
-  const conflict = await evaluateLocal(packageJson, { 'dsh-old': '1.0.0', 'dsh-new': '2.0.0' }, read, RUNTIME)
+test('WSL admits a WSL-only bundle while ordinary Linux and Windows do not', () => {
+  const row = describePlugin({ name: 'demo', version: '1.0.0', dsh: { bundle: { platforms: ['wsl'] } } })
+  const recorded = { schemaVersion: 2, plugins: [row] }
+  assert.equal(evaluateRecorded(recorded, { ...RUNTIME, wsl: true }).status, 'ok')
+  const conflict = evaluateRecorded(recorded, RUNTIME)
   assert.equal(conflict.status, 'conflict')
-  assert.deepEqual(conflict.reasons.map((reason) => reason.plugin), ['dsh-old'])
-
-  const unknown = await evaluateLocal(packageJson, { 'dsh-old': '0.9.0', 'dsh-new': '2.0.0' }, read, RUNTIME)
-  assert.equal(unknown.status, 'unknown', 'a local manifest at another version cannot describe the pinned one')
-  assert.deepEqual(unknown.unresolved, ['dsh-old'])
+  assert.equal(conflict.reasons[0].requirement, 'dsh.bundle.platforms')
+  assert.equal(evaluateRecorded(recorded, { ...RUNTIME, platform: 'win32', wsl: true }).status, 'conflict')
+  assert.equal(evaluateRecorded({ plugins: [{ ...row, platforms: ['linux'] }] }, { ...RUNTIME, wsl: true }).status, 'ok')
 })
 
-test('a legacy snapshot with no dependencies is compatible', async () => {
-  const result = await evaluateLocal({ dependencies: {}, dsh: { profile: { bundles: [] } } }, {}, async () => undefined, RUNTIME)
-  assert.equal(result.status, 'ok')
+test('a malformed bundle platform declaration is refused before evaluation', () => {
+  const row = describePlugin({ name: 'demo', version: '1.0.0', dsh: { bundle: { platforms: ['macos'] } } })
+  assert.match(row.malformed, /dsh\.bundle\.platforms/)
+  assert.equal(evaluateRecorded({ plugins: [row] }, { ...RUNTIME, platform: 'darwin' }).reasons[0].kind, 'malformed')
 })
 
-test('a legacy patch-row dependency with DSH requirements is checked while a plain library is skipped', async () => {
-  const manifests = {
-    helper: { name: 'helper', version: '1.0.0', engines: { dsh: '>=0.3.0' } },
-    library: { name: 'library', version: '2.0.0' },
-  }
-  const result = await evaluateLocal(
-    { dependencies: { helper: '1.0.0', library: '2.0.0' }, dsh: { profile: { bundles: [] } } },
-    {},
-    async (name) => manifests[name],
-    RUNTIME,
-    {},
-    new Set(['helper']),
-  )
-  assert.equal(result.status, 'conflict')
-  assert.deepEqual(result.reasons.map((reason) => reason.plugin), ['helper'])
-
-  const unchecked = await evaluateLocal(
-    { dependencies: { helper: '1.0.0', library: '2.0.0' }, dsh: { profile: { bundles: [] } } },
-    {},
-    async (name) => manifests[name],
-    RUNTIME,
-  )
-  assert.equal(unchecked.status, 'ok', 'a dependency no bundle or patch row reaches is not part of the plugin surface')
+test('only an exemption for the manifest identity can admit a dependency alias', () => {
+  const row = plugin({ dependency: 'local-name', enginesDsh: '>=0.3.0' })
+  const record = { plugins: [row] }
+  assert.equal(evaluateRecorded(record, RUNTIME, { 'local-name@1.0.0': [RUNTIME.version] }).status, 'conflict')
+  assert.equal(evaluateRecorded(record, RUNTIME, { 'dsh-demo@1.0.0': [RUNTIME.version] }).status, 'ok')
 })

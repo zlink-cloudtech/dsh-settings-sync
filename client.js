@@ -13,11 +13,16 @@ window.__ModuleLoader__.load({
 
     const NAMESPACE = 'settings-sync'
     const API = '/settings-sync/api'
+    /**
+     * This plugin's source repository. The page links to it from the title; a
+     * contract test keeps it equal to the `repository` field of package.json.
+     */
+    const REPOSITORY_URL = 'https://github.com/zlink-cloudtech/dsh-settings-sync'
 
     const EN = {
       'Settings sync': 'Settings sync',
+      'Open the GitHub repository': 'Open the GitHub repository',
       'Back up and restore this profile through a git repository or a WebDAV server.': 'Back up and restore this profile through a git repository or a WebDAV server.',
-      'Repository': 'Repository',
       'Remote URL': 'Remote URL',
       'Branch': 'Branch',
       'Sync backend': 'Sync backend',
@@ -51,7 +56,6 @@ window.__ModuleLoader__.load({
       'Check': 'Check',
       'Upload': 'Upload',
       'Download and apply': 'Download and apply',
-      'Status': 'Status',
       'Not configured': 'Not configured',
       'Configured': 'Configured',
       'Branch head': 'Branch head',
@@ -81,7 +85,6 @@ window.__ModuleLoader__.load({
       'will upload': 'will upload',
       'will write': 'will write',
       'will delete': 'will delete',
-      'Rollback point: {at}': 'Rollback point: {at}',
       '{count} will be deleted': '{count} will be deleted',
       'Roll back': 'Roll back',
       'Rolling back…': 'Rolling back…',
@@ -101,6 +104,7 @@ window.__ModuleLoader__.load({
       'Refused to upload: {count} credential-shaped value(s) found.': 'Refused to upload: {count} credential-shaped value(s) found.',
       'The merge left conflicts in: {files}': 'The merge left conflicts in: {files}',
       'The sync worktree has uncommitted changes; run an upload first.': 'The sync worktree has uncommitted changes; run an upload first.',
+      'The repository could not be merged with this device\'s snapshots: {reason}': 'The repository could not be merged with this device\'s snapshots: {reason}',
       'Restart required': 'Restart required',
       'Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.':
         'Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.',
@@ -229,6 +233,38 @@ window.__ModuleLoader__.load({
       '{count} file(s) would change': '{count} file(s) would change',
       'Nothing would change.': 'Nothing would change.',
       'Download anyway': 'Download anyway',
+      'Repair plugin compatibility': 'Repair plugin compatibility',
+      'Recommended': 'Recommended',
+      'Switch DSH to a compatible version': 'Switch DSH to a compatible version',
+      'DSH {version} accepts every plugin in this configuration. Switch DSH yourself; this page changes nothing until you do.': 'DSH {version} accepts every plugin in this configuration. Switch DSH yourself; this page changes nothing until you do.',
+      'Run this command to switch, then download again:': 'Run this command to switch, then download again:',
+      'Use the updater of the DSH desktop app to install version {version}, then download again.': 'Use the updater of the DSH desktop app to install version {version}, then download again.',
+      'Copy command': 'Copy command',
+      'Switch DSH myself': 'Switch DSH myself',
+      'Change the plugins on this device': 'Change the plugins on this device',
+      'Choose an action': 'Choose an action',
+      'Keep it and exempt this DSH version (risky)': 'Keep it and exempt this DSH version (risky)',
+      'An exemption makes DSH load a plugin that does not declare support for this version. It can crash DSH or lose data.': 'An exemption makes DSH load a plugin that does not declare support for this version. It can crash DSH or lose data.',
+      'I accept the risk of the exemption': 'I accept the risk of the exemption',
+      'Every plugin needs an action before the changes can be applied.': 'Every plugin needs an action before the changes can be applied.',
+      '{plugin} requires {requirements}; this DSH is {version}.': '{plugin} requires {requirements}; this DSH is {version}.',
+      'Or change the plugins on this device': 'Or change the plugins on this device',
+      'These changes only edit the copy applied to this device; the repository snapshot stays as it is.': 'These changes only edit the copy applied to this device; the repository snapshot stays as it is.',
+      'Replace with {version}': 'Replace with {version}',
+      'Remove this plugin': 'Remove this plugin',
+      'No compatible version was found for this plugin.': 'No compatible version was found for this plugin.',
+      'No automatic repair is available. Upgrade DSH, or update or remove these plugins on the device that uploaded the configuration. To apply it unchanged, cancel and use the force option, accepting the risk.': 'No automatic repair is available. Upgrade DSH, or update or remove these plugins on the device that uploaded the configuration. To apply it unchanged, cancel and use the force option, accepting the risk.',
+      'Apply selected changes': 'Apply selected changes',
+      'Applying…': 'Applying…',
+      'The repair options changed since they were shown. Review them again.': 'The repair options changed since they were shown. Review them again.',
+      'The repair options changed. Start the download or restore again to see the current ones.': 'The repair options changed. Start the download or restore again to see the current ones.',
+      'The repaired configuration could not be installed.': 'The repaired configuration could not be installed.',
+      'This device was rolled back to its previous configuration.': 'The previous configuration of this device was restored.',
+      'The previous configuration was not restored automatically.': 'The previous configuration was not restored automatically.',
+      'The installer still found incompatible plugins:': 'The installer still found incompatible plugins:',
+      'Install log': 'Install log',
+      'Restore with repairs…': 'Restore with repairs…',
+      'Review repairs…': 'Review repairs…',
       'Report a problem': 'Report a problem',
       'Open an issue for this plugin on GitHub, with a few technical details filled in for you.': 'Open an issue for this plugin on GitHub, with a few technical details filled in for you.',
       'Report a problem…': 'Report a problem…',
@@ -287,6 +323,8 @@ window.__ModuleLoader__.load({
       'Names are free text (Chinese is fine) and unique on this device; when an environment is created you either name its branch or let one be derived, and that branch belongs to that environment only.': 'Names are free text (Chinese is fine) and unique on this device; when an environment is created you either name its branch or let one be derived, and that branch belongs to that environment only.',
       'Environments on the remote': 'Environments on the remote',
       'Find environments': 'Find environments',
+      '{ahead} version(s) to upload, {behind} version(s) to download': '{ahead} version(s) to upload, {behind} version(s) to download',
+      '↑ versions to upload · ↓ versions to download': '↑ versions to upload · ↓ versions to download',
       'Looking for environments…': 'Looking for environments…',
       'Join': 'Join',
       'Join {name}': 'Join {name}',
@@ -309,6 +347,19 @@ window.__ModuleLoader__.load({
       'Select an environment first.': 'Select an environment first.',
       'Uploads and downloads apply to {name} ({branch}).': 'Uploads and downloads apply to {name} ({branch}).',
       'Upload to {name}': 'Upload to {name}',
+      'Portable archive': 'Portable archive',
+      'Remote sync': 'Remote sync',
+      'Connection settings': 'Connection settings',
+      'Hide connection settings': 'Hide connection settings',
+      'View version history': 'View version history',
+      'Hide version history': 'Hide version history',
+      'Every upload is a version.': 'Every upload is a version.',
+      'Export archive': 'Export archive',
+      'Exporting…': 'Exporting…',
+      'The archive belongs to another profile.': 'The archive belongs to another profile.',
+      'The archive carries credential-shaped values: {count}.': 'The archive carries credential-shaped values: {count}.',
+      'The archive path must name an existing .zip file.': 'The archive path must name an existing .zip file.',
+      'The archive is damaged or was not written by this plugin.': 'The archive is damaged or was not written by this plugin.',
       'Switch to {name}?': 'Switch to {name}?',
       'Uploads and downloads would then act on it. You can also pick it later in the environment menu above.': 'Uploads and downloads would then act on it. You can also pick it later in the environment menu above.',
       'Switch to it': 'Switch to it',
@@ -324,12 +375,47 @@ window.__ModuleLoader__.load({
       'Renamed the environment to {name}.': 'Renamed the environment to {name}.',
       'Joined {name}. Switch to it in the environment menu above.': 'Joined {name}. Switch to it in the environment menu above.',
       'No environment is selected; create or choose one first.': 'No environment is selected; create or choose one first.',
+      'Default environment': 'Default environment',
+      'This device\'s configuration already has the same content as this archive.': 'This device\'s configuration already has the same content as this archive.',
+      'Nothing to roll back yet. Restore an archive first.': 'Nothing to roll back yet. Restore an archive first.',
+      'These files changed after that apply: {files}': 'These files changed after that apply: {files}',
+      'The archive is larger than this plugin can read; sync it through git or WebDAV instead.': 'The archive is larger than this plugin can read; sync it through git or WebDAV instead.',
+      'This device has no configuration files to export.': 'This device has no configuration files to export.',
+      'That archive is no longer in the archive folder.': 'That archive is no longer in the archive folder.',
+      'Exported {count} file(s) as {name}.': 'Exported {count} file(s) as {name}.',
+      'The archive folder already holds this archive as {name}.': 'The archive folder already holds this archive as {name}.',
+      '{name} is already in the archive folder.': '{name} is already in the archive folder.',
+      'Loaded the archive as {name}. Restore it from the list to apply it.': 'Loaded the archive as {name}. Restore it from the list to apply it.',
+      'The archive folder is back to the default.': 'The archive folder is back to the default.',
+      'The archive folder is now {path}.': 'The archive folder is now {path}.',
+      'Changes in this archive': 'Changes in this archive',
+      'compared with {name}': 'compared with {name}',
+      'Restored the configuration from the archive {name}.': 'Restored the configuration from the archive {name}.',
+      'Rolling back now undoes those later changes too.': 'Rolling back now undoes those later changes too.',
+      'Roll back anyway': 'Roll back anyway',
+      'A backup taken before the restore is kept at {path}.': 'A backup taken before the restore is kept at {path}.',
+      'Each .zip in the archive folder is one version of this device\'s configuration. It is kept apart from remote sync: exporting, loading and restoring never touch the repository or its history.': 'Each .zip in the archive folder is one version of this device\'s configuration. It is kept apart from remote sync: exporting, loading and restoring never touch the repository or its history.',
+      'Archive folder': 'Archive folder',
+      'Choose the archive folder': 'Choose the archive folder',
+      'Load a zip': 'Load a zip',
+      'Copies a .zip into the archive folder; nothing is applied.': 'Copies a .zip into the archive folder; nothing is applied.',
+      'Roll back the archive restore': 'Roll back the archive restore',
+      'Undoes the archive restore from {at}.': 'Undoes the archive restore from {at}.',
+      'Every export or loaded zip is a version.': 'Every export or loaded zip is a version.',
+      'Restoring an archive writes it to this device; the current configuration is backed up first and the archive rollback undoes it.': 'Restoring an archive writes it to this device; the current configuration is backed up first and the archive rollback undoes it.',
+      'Not listed: {foreign} archive(s) of another profile, {corrupt} unreadable file(s).': 'Not listed: {foreign} archive(s) of another profile, {corrupt} unreadable file(s).',
+      'Choose a zip to load': 'Choose a zip to load',
+      'Up one level': 'Up one level',
+      'Default folder': 'Default folder',
+      'Show hidden items': 'Show hidden items',
+      'Use this folder': 'Use this folder',
+      'Pick a .zip exported by this plugin; it is checked, then copied into the archive folder.': 'Pick a .zip exported by this plugin; it is checked, then copied into the archive folder.',
     }
 
     const ZH = {
       'Settings sync': '配置同步',
+      'Open the GitHub repository': '打开 GitHub 仓库',
       'Back up and restore this profile through a git repository or a WebDAV server.': '通过 git 仓库或 WebDAV 服务器备份与恢复当前 profile 的配置。',
-      'Repository': '仓库',
       'Remote URL': '远端地址',
       'Branch': '分支',
       'Sync backend': '同步后端',
@@ -362,7 +448,6 @@ window.__ModuleLoader__.load({
       'Check': '检查',
       'Upload': '上传',
       'Download and apply': '下载并应用',
-      'Status': '状态',
       'Not configured': '未配置',
       'Configured': '已配置',
       'Branch head': '分支最新提交',
@@ -392,7 +477,6 @@ window.__ModuleLoader__.load({
       'will upload': '将上传',
       'will write': '将写入',
       'will delete': '将删除',
-      'Rollback point: {at}': '回滚点：{at}',
       '{count} will be deleted': '{count} 个将被删除',
       'Roll back': '回滚',
       'Rolling back…': '正在回滚…',
@@ -412,6 +496,7 @@ window.__ModuleLoader__.load({
       'Refused to upload: {count} credential-shaped value(s) found.': '已拒绝上传：发现 {count} 处疑似凭据内容。',
       'The merge left conflicts in: {files}': '合并存在冲突：{files}',
       'The sync worktree has uncommitted changes; run an upload first.': '同步工作树有未提交改动，请先上传。',
+      'The repository could not be merged with this device\'s snapshots: {reason}': '无法把仓库内容与本机的同步快照合并：{reason}',
       'Restart required': '需要重启',
       'Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.':
         '请重新执行 `dsh {profile}`（或重启桌面应用）以加载下载的配置。',
@@ -540,6 +625,38 @@ window.__ModuleLoader__.load({
       '{count} file(s) would change': '{count} 个文件将会改变',
       'Nothing would change.': '没有需要改变的内容。',
       'Download anyway': '仍然下载',
+      'Repair plugin compatibility': '修复插件兼容性',
+      'Recommended': '推荐',
+      'Switch DSH to a compatible version': '切换 DSH 兼容版本',
+      'DSH {version} accepts every plugin in this configuration. Switch DSH yourself; this page changes nothing until you do.': 'DSH {version} 兼容该配置中的全部插件。请自行切换 DSH；在此之前本页不会改动任何内容。',
+      'Run this command to switch, then download again:': '运行以下命令切换后再重新下载：',
+      'Use the updater of the DSH desktop app to install version {version}, then download again.': '请用 DSH 桌面应用的更新功能安装 {version} 版本，然后重新下载。',
+      'Copy command': '复制命令',
+      'Switch DSH myself': '我自行切换 DSH',
+      'Change the plugins on this device': '调整本机的插件',
+      'Choose an action': '请选择操作',
+      'Keep it and exempt this DSH version (risky)': '保留并豁免当前 DSH 版本（有风险）',
+      'An exemption makes DSH load a plugin that does not declare support for this version. It can crash DSH or lose data.': '豁免会让 DSH 加载未声明支持当前版本的插件，可能导致 DSH 崩溃或数据丢失。',
+      'I accept the risk of the exemption': '我接受豁免的风险',
+      'Every plugin needs an action before the changes can be applied.': '每个插件都需要选择操作后才能应用改动。',
+      '{plugin} requires {requirements}; this DSH is {version}.': '{plugin} 要求 {requirements}；当前 DSH 为 {version}。',
+      'Or change the plugins on this device': '或者调整本机的插件',
+      'These changes only edit the copy applied to this device; the repository snapshot stays as it is.': '这些改动只作用于应用到本机的副本，仓库中的快照保持不变。',
+      'Replace with {version}': '替换为 {version}',
+      'Remove this plugin': '移除此插件',
+      'No compatible version was found for this plugin.': '没有找到该插件的兼容版本。',
+      'No automatic repair is available. Upgrade DSH, or update or remove these plugins on the device that uploaded the configuration. To apply it unchanged, cancel and use the force option, accepting the risk.': '没有可自动执行的修复。请升级 DSH，或在上传该配置的设备上更新或移除这些插件。若要原样应用，请取消并使用强制选项，自行承担风险。',
+      'Apply selected changes': '应用所选改动',
+      'Applying…': '正在应用…',
+      'The repair options changed since they were shown. Review them again.': '修复选项在展示后已发生变化，请重新确认。',
+      'The repair options changed. Start the download or restore again to see the current ones.': '修复选项已变化，请重新发起下载或回溯以查看最新选项。',
+      'The repaired configuration could not be installed.': '修复后的配置安装失败。',
+      'This device was rolled back to its previous configuration.': '已恢复本机之前的配置。',
+      'The previous configuration was not restored automatically.': '未能自动恢复之前的配置。',
+      'The installer still found incompatible plugins:': '安装器仍发现不兼容的插件：',
+      'Install log': '安装日志',
+      'Restore with repairs…': '回溯并修复…',
+      'Review repairs…': '查看修复方案…',
       'Report a problem': '反馈问题',
       'Open an issue for this plugin on GitHub, with a few technical details filled in for you.': '在 GitHub 上为本插件提交 issue，并为你预填好一些技术细节。',
       'Report a problem…': '反馈问题…',
@@ -598,6 +715,8 @@ window.__ModuleLoader__.load({
       'Names are free text (Chinese is fine) and unique on this device; when an environment is created you either name its branch or let one be derived, and that branch belongs to that environment only.': '名称可写中文、在本机唯一；创建时可以自己填分支名，也可以让插件按名称生成，一条分支只属于一个环境。',
       'Environments on the remote': '远端可加入的环境',
       'Find environments': '查找环境',
+      '{ahead} version(s) to upload, {behind} version(s) to download': '待上传 {ahead} 个版本 · 待下载 {behind} 个版本',
+      '↑ versions to upload · ↓ versions to download': '↑ 待上传的版本数 · ↓ 待下载的版本数',
       'Looking for environments…': '正在查找环境…',
       'Join': '加入',
       'Join {name}': '加入 {name}',
@@ -619,7 +738,20 @@ window.__ModuleLoader__.load({
       'Also delete the remote branch': '同时删除远端分支',
       'Select an environment first.': '请先选择一个环境。',
       'Uploads and downloads apply to {name} ({branch}).': '上传与下载只作用于 {name}（{branch}）。',
-      'Upload to {name}': '上传到 {name}',
+     'Upload to {name}': '上传到 {name}',
+      'Portable archive': '离线归档',
+      'Remote sync': '远端同步',
+      'Connection settings': '连接设置',
+      'Hide connection settings': '收起连接设置',
+      'View version history': '查看版本历史',
+      'Hide version history': '收起版本历史',
+      'Every upload is a version.': '每次上传都是一个版本。',
+      'Export archive': '导出归档',
+      'Exporting…': '正在导出…',
+      'The archive belongs to another profile.': '这个归档属于另一个 profile。',
+      'The archive carries credential-shaped values: {count}.': '归档里有 {count} 处形似凭据的内容。',
+      'The archive path must name an existing .zip file.': '归档路径必须是已存在的 .zip 文件。',
+      'The archive is damaged or was not written by this plugin.': '归档已损坏，或不是本插件导出的文件。',
       'Switch to {name}?': '切换到 {name}？',
       'Uploads and downloads would then act on it. You can also pick it later in the environment menu above.': '切换后上传与下载会作用于它；也可以稍后在上面的环境菜单里选中它。',
       'Switch to it': '切换过去',
@@ -635,6 +767,41 @@ window.__ModuleLoader__.load({
       'Renamed the environment to {name}.': '环境已重命名为 {name}。',
       'Joined {name}. Switch to it in the environment menu above.': '已加入 {name}，可在上面的环境菜单里切换过去。',
       'No environment is selected; create or choose one first.': '尚未选择环境，请先创建或选择。',
+      'Default environment': '默认环境',
+      'This device\'s configuration already has the same content as this archive.': '本机当前配置与这个归档内容相同，无需回溯。',
+      'Nothing to roll back yet. Restore an archive first.': '还没有可回滚的内容，请先回溯一个归档。',
+      'These files changed after that apply: {files}': '这些文件在那次应用之后又被改过：{files}',
+      'The archive is larger than this plugin can read; sync it through git or WebDAV instead.': '归档超过本插件可读取的大小；请改用 git 或 WebDAV 同步。',
+      'This device has no configuration files to export.': '本机没有可导出的配置文件。',
+      'That archive is no longer in the archive folder.': '归档目录里已经没有这个归档。',
+      'Exported {count} file(s) as {name}.': '已导出 {count} 个文件，保存为 {name}。',
+      'The archive folder already holds this archive as {name}.': '归档目录里已有同样内容的归档：{name}。',
+      '{name} is already in the archive folder.': '{name} 已经在归档目录里。',
+      'Loaded the archive as {name}. Restore it from the list to apply it.': '已加载为 {name}。要应用它，请在版本历史里回溯。',
+      'The archive folder is back to the default.': '归档目录已恢复为默认位置。',
+      'The archive folder is now {path}.': '归档目录已设为 {path}。',
+      'Changes in this archive': '这个归档的改动',
+      'compared with {name}': '对比 {name}',
+      'Restored the configuration from the archive {name}.': '已从归档 {name} 回溯配置。',
+      'Rolling back now undoes those later changes too.': '现在回滚会连同这些后来的改动一起撤销。',
+      'Roll back anyway': '仍然回滚',
+      'A backup taken before the restore is kept at {path}.': '回溯前的备份保存在 {path}。',
+      'Each .zip in the archive folder is one version of this device\'s configuration. It is kept apart from remote sync: exporting, loading and restoring never touch the repository or its history.': '归档目录里的每个 .zip 是本机配置的一个版本。它与远端同步互不影响：导出、加载和回溯都不会碰仓库及其版本历史。',
+      'Archive folder': '归档目录',
+      'Choose the archive folder': '选择归档目录',
+      'Load a zip': '加载 zip',
+      'Copies a .zip into the archive folder; nothing is applied.': '把 .zip 复制进归档目录，不会应用。',
+      'Roll back the archive restore': '回滚归档回溯',
+      'Undoes the archive restore from {at}.': '撤销 {at} 的归档回溯。',
+      'Every export or loaded zip is a version.': '每次导出或加载的 zip 都是一个版本。',
+      'Restoring an archive writes it to this device; the current configuration is backed up first and the archive rollback undoes it.': '回溯归档会把它写到本机；写入前先备份当前配置，可用归档回滚撤销。',
+      'Not listed: {foreign} archive(s) of another profile, {corrupt} unreadable file(s).': '未列出：{foreign} 个属于其他 profile 的归档，{corrupt} 个无法读取的文件。',
+      'Choose a zip to load': '选择要加载的 zip',
+      'Up one level': '上一级',
+      'Default folder': '默认目录',
+      'Show hidden items': '显示隐藏项',
+      'Use this folder': '使用这个目录',
+      'Pick a .zip exported by this plugin; it is checked, then copied into the archive folder.': '选择本插件导出的 .zip；校验通过后复制进归档目录。',
     }
 
     const CSS = `
@@ -644,6 +811,11 @@ window.__ModuleLoader__.load({
 .dsh-sync__page { display: flex; flex-direction: column; gap: 8px; }
 .dsh-sync__page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dsh-sync__page-title { margin: 0; font-size: 18px; line-height: 28px; font-weight: 500; }
+.dsh-sync__title-row { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+/* The repository link is a quiet companion to the title: secondary until
+   hovered, and never underlined like body text. */
+.dsh-sync__icon-button--link { color: var(--dsw-alias-label-secondary); text-decoration: none; }
+@media (hover: hover) { .dsh-sync__icon-button--link:hover { color: var(--dsw-alias-label-primary); } }
 .dsh-sync__page-hint { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
 .dsh-sync__group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 10px; min-width: 0; }
 .dsh-sync__group-title { margin: 0; font-size: 13px; line-height: 22px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
@@ -718,9 +890,43 @@ window.__ModuleLoader__.load({
 .dsh-sync__mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; }
 .dsh-sync__mark--ok { color: var(--dsw-alias-state-success-primary); }
 .dsh-sync__mark--blocked { color: var(--dsw-alias-state-error-primary); cursor: help; }
+/* A section's state as one glyph beside its title: green check when set up,
+   a muted dashed ring while it still needs a connection. */
+.dsh-sync__state { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; color: var(--dsw-alias-label-secondary); }
+.dsh-sync__state--ok { color: var(--dsw-alias-state-success-primary); }
+/* Framed icon actions sit beside inputs and text buttons, so they share their
+   36px height, radius and fill; the primary one carries the primary fill. */
+.dsh-sync__icon-button--boxed { width: 36px; height: 36px; border-radius: var(--dsw-radius-md, 8px); border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); }
+.dsh-sync__icon-button--boxed[aria-expanded='true'] { border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-bg-layer-2)); }
+.dsh-sync__icon-button--primary { border-color: transparent; background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base)); }
+@media (hover: hover) { .dsh-sync__icon-button--primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); } }
+.dsh-sync__icon-button--primary:active:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); }
+/* The tooltip names an icon action. It waits a moment so a pointer passing
+   over a row does not flash every label, and it opens over a disabled button
+   too: the anchor still sees the hover even though the button ignores it. */
+.dsh-sync__tip { position: relative; flex: none; display: inline-flex; }
+.dsh-sync__tip-text { position: absolute; top: calc(100% + 6px); left: 50%; z-index: 40; display: none; flex-direction: column; gap: 2px; box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 64px)); padding: 6px 8px; border-radius: var(--dsw-radius-sm, 8px); background: var(--dsw-alias-tooltip-bg); color: var(--dsw-alias-tooltip-label); font-size: 12px; font-weight: 400; line-height: 18px; text-align: left; white-space: normal; pointer-events: none; transform: translateX(calc(-50% + var(--dsh-tip-shift, 0px))); animation: dsh-sync-tip-in 120ms ease 300ms both; }
+.dsh-sync__tip--end .dsh-sync__tip-text { left: auto; right: 0; transform: translateX(var(--dsh-tip-shift, 0px)); }
+/* Set by placeTip when the space below is clipped: open above the anchor. */
+.dsh-sync__tip[data-tip-flip='true'] .dsh-sync__tip-text { top: auto; bottom: calc(100% + 6px); }
+@media (hover: hover) { .dsh-sync__tip:hover .dsh-sync__tip-text { display: flex; } }
+.dsh-sync__tip:has(> :focus-visible) .dsh-sync__tip-text { display: flex; animation-delay: 0ms; }
+.dsh-sync__tip-hint { opacity: 0.8; overflow-wrap: anywhere; }
+@keyframes dsh-sync-tip-in { from { opacity: 0; } to { opacity: 1; } }
+/* Separates the actions that sync from the one that undoes a download. */
+.dsh-sync__divider { flex: none; align-self: stretch; width: 0.5px; margin: 6px 4px; background: var(--dsw-alias-border-l2); }
+.dsh-sync__spin { animation: dsh-sync-spin 0.9s linear infinite; }
+@keyframes dsh-sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dsh-sync__tip-text, .dsh-sync__spin { animation: none; } }
 .dsh-sync__path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .dsh-sync__confirm { border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-sm, 8px); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .dsh-sync__details { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.dsh-sync__details > .dsh-sync__summary { display: flex; align-items: center; gap: 6px; list-style: none; }
+.dsh-sync__summary::-webkit-details-marker { display: none; }
+.dsh-sync__summary::before { content: '▸'; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); transition: transform 0.15s ease; }
+.dsh-sync__details[open] > .dsh-sync__summary::before { transform: rotate(90deg); }
+.dsh-sync__summary-text { flex: 1 1 auto; min-width: 0; }
+.dsh-sync__delta { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dsh-sync__details pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .dsh-sync__overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; background: var(--dsw-alias-bg-mask, color-mix(in srgb, var(--dsw-alias-label-primary) 40%, transparent)); }
 .dsh-sync__dialog { width: min(560px, 94vw); max-height: 72vh; overflow: auto; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -862,6 +1068,215 @@ window.__ModuleLoader__.load({
             h('path', { key: 'slash', d: 'M4.2 4.2l7.6 7.6', ...stroke }),
           ])
         }
+
+        /**
+         * Glyphs for the page's direct actions, drawn on a 24-unit grid in the
+         * shapes people already read without a label: clouds with arrows for
+         * upload and download, a magnifier for checking, a curved arrow for undo.
+         */
+        const ACTION_PATHS = Object.freeze({
+          check: ['M16.2 16.2l4.3 4.3', { circle: [10.8, 10.8, 6.3] }],
+          upload: ['M7 18.5H6.5A4 4 0 0 1 5.9 10.54A6 6 0 0 1 17.6 9.1A4.7 4.7 0 0 1 17.5 18.5H17', 'M12 20.5v-8.5', 'M8.8 15.2L12 12l3.2 3.2'],
+          download: ['M7 18.5H6.5A4 4 0 0 1 5.9 10.54A6 6 0 0 1 17.6 9.1A4.7 4.7 0 0 1 17.5 18.5H17', 'M12 12v8.5', 'M8.8 17.3L12 20.5l3.2-3.2'],
+          rollback: ['M9 14L4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
+          settings: ['M4 6h9', 'M17 6h3', 'M4 12h3', 'M11 12h9', 'M4 18h11', 'M19 18h1', { circle: [15, 6, 2] }, { circle: [9, 12, 2] }, { circle: [17, 18, 2] }],
+          rename: ['M15.5 4.5l4 4L8 20H4v-4z', 'M13.5 6.5l4 4'],
+          create: ['M12 5v14', 'M5 12h14'],
+          refresh: ['M20 12a8 8 0 1 1-2.34-5.66', 'M20 4v5h-5'],
+          diff: ['M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z', 'M14 3v4h4', 'M12 9.5v5', 'M9.5 12h5', 'M9.5 17h5'],
+          restore: ['M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5', 'M3.5 4v4.5H8', 'M12 7.5V12l3 2'],
+          previous: ['M15 18l-6-6 6-6'],
+          next: ['M9 6l6 6-6 6'],
+          export: ['M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4', 'M12 15V4', 'M7.5 8.5L12 4l4.5 4.5'],
+          preview: ['M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z', { circle: [12, 12, 2.8] }],
+          load: ['M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z', 'M12 16.5v-6', 'M9.3 13.2L12 10.5l2.7 2.7'],
+          browse: ['M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z'],
+          filter: ['M4 5h16l-6 7.5V19l-4-2v-4.5z'],
+          clear: ['M4 5h16l-6 7.5V19l-4-2v-4.5z', 'M17 15l4 4', 'M21 15l-4 4'],
+          busy: ['M12 3a9 9 0 1 0 9 9'],
+          ok: ['M8 12.3l2.7 2.7L16.2 9.5', { circle: [12, 12, 8.5] }],
+          unset: ['M12 3.5a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 1 0-17', 'M8.5 12h7'],
+        })
+
+        /** One action glyph; the busy glyph turns while its action runs. */
+        const actionIcon = (kind, size) => {
+          const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
+          const parts = (ACTION_PATHS[kind] ?? ACTION_PATHS.create).map((part, index) => (
+            typeof part === 'string'
+              ? h('path', { key: 'p' + index, d: part, ...stroke })
+              : h('circle', { key: 'c' + index, cx: part.circle[0], cy: part.circle[1], r: part.circle[2], ...stroke })
+          ))
+          return h(
+            'svg',
+            {
+              viewBox: '0 0 24 24',
+              width: size,
+              height: size,
+              'aria-hidden': 'true',
+              focusable: 'false',
+              className: kind === 'busy' ? 'dsh-sync__spin' : undefined,
+            },
+            parts,
+          )
+        }
+
+        /**
+         * Keep one tooltip inside the area that clips it.
+         *
+         * The settings panel scrolls, so a tooltip that hangs below a button at
+         * the bottom edge, or past its left or right side, is cut off. Before it
+         * shows, this measures the nearest clipping ancestor (or the window):
+         * the tooltip opens above the anchor when there is no room below, and
+         * slides sideways by the overflow. The values live on the anchor as a
+         * data attribute and a CSS variable, so CSS still decides when it shows.
+         *
+         * @param {HTMLElement} anchor
+         */
+        const placeTip = (anchor) => {
+          const tip = anchor?.querySelector?.(':scope > .dsh-sync__tip-text')
+          if (!tip) return
+          anchor.removeAttribute('data-tip-flip')
+          anchor.style.removeProperty('--dsh-tip-shift')
+          const view = anchor.ownerDocument?.defaultView
+          if (!view) return
+          let bounds = { top: 0, left: 0, right: view.innerWidth, bottom: view.innerHeight }
+          for (let node = anchor.parentElement; node; node = node.parentElement) {
+            const style = view.getComputedStyle(node)
+            if (/(auto|scroll|hidden|clip)/.test(style.overflowY + ' ' + style.overflowX)) {
+              const box = node.getBoundingClientRect()
+              bounds = {
+                top: Math.max(bounds.top, box.top),
+                left: Math.max(bounds.left, box.left),
+                right: Math.min(bounds.right, box.right),
+                bottom: Math.min(bounds.bottom, box.bottom),
+              }
+              break
+            }
+          }
+          // Measure the tooltip while it is laid out but not painted.
+          const previous = tip.style.cssText
+          tip.style.display = 'flex'
+          tip.style.visibility = 'hidden'
+          tip.style.animation = 'none'
+          const own = anchor.getBoundingClientRect()
+          const box = tip.getBoundingClientRect()
+          tip.style.cssText = previous
+          const margin = 8
+          if (box.bottom > bounds.bottom - margin && own.top - box.height - 6 >= bounds.top + margin) {
+            anchor.setAttribute('data-tip-flip', 'true')
+          }
+          let shift = 0
+          if (box.right > bounds.right - margin) shift = bounds.right - margin - box.right
+          if (box.left + shift < bounds.left + margin) shift = bounds.left + margin - box.left
+          if (shift !== 0) anchor.style.setProperty('--dsh-tip-shift', Math.round(shift) + 'px')
+        }
+
+        /** Re-place a tooltip each time it is about to open, by pointer or by keyboard. */
+        const tipEvents = {
+          onPointerEnter: (event) => placeTip(event.currentTarget),
+          onFocus: (event) => placeTip(event.currentTarget),
+        }
+
+        /**
+         * An action drawn as an icon, named in a tooltip.
+         *
+         * The label is the button's accessible name, so a screen reader and the UI
+         * tests read the same words the tooltip shows. The tooltip opens on hover
+         * and on keyboard focus, and also over a disabled button, which is when a
+         * person most wants to know what the control would do. `plain` is the
+         * unframed glyph used inside list rows; the default is framed like a
+         * secondary button.
+         *
+         * @param {{ icon?: string, glyph?: any, label: string, hint?: string, onClick: () => void,
+         *   disabled?: boolean, busy?: boolean, tone?: 'primary', plain?: boolean, danger?: boolean,
+         *   align?: 'end', expanded?: boolean }} action
+         */
+        const iconAction = (action) => {
+          const classes = ['dsh-sync__icon-button']
+          if (action.plain !== true) classes.push('dsh-sync__icon-button--boxed')
+          if (action.tone === 'primary') classes.push('dsh-sync__icon-button--primary')
+          if (action.danger === true) classes.push('dsh-sync__icon-button--danger')
+          const size = action.plain === true ? 16 : 18
+          return h(
+            'span',
+            { className: action.align === 'end' ? 'dsh-sync__tip dsh-sync__tip--end' : 'dsh-sync__tip', ...tipEvents },
+            h(
+              'button',
+              {
+                className: classes.join(' '),
+                type: 'button',
+                'aria-label': action.label,
+                'aria-description': action.hint,
+                'aria-busy': action.busy === true ? 'true' : undefined,
+                'aria-expanded': action.expanded,
+                disabled: action.disabled === true,
+                onClick: action.onClick,
+              },
+              action.busy === true ? actionIcon('busy', size) : (action.glyph ?? actionIcon(action.icon, size)),
+            ),
+            h(
+              'span',
+              { className: 'dsh-sync__tip-text', 'aria-hidden': 'true' },
+              action.label,
+              action.hint ? h('span', { className: 'dsh-sync__tip-hint' }, action.hint) : null,
+            ),
+          )
+        }
+
+        /**
+         * A state shown as a glyph, named in the same tooltip the icon actions use.
+         * It is an image rather than a control, so the name is its accessible label.
+         *
+         * @param {{ ok: boolean, label: string }} state
+         */
+        const stateMark = (state) => h(
+          'span',
+          { className: 'dsh-sync__tip dsh-sync__tip--end', ...tipEvents },
+          h(
+            'span',
+            {
+              className: state.ok ? 'dsh-sync__state dsh-sync__state--ok' : 'dsh-sync__state',
+              role: 'img',
+              'aria-label': state.label,
+            },
+            actionIcon(state.ok ? 'ok' : 'unset', 18),
+          ),
+          h('span', { className: 'dsh-sync__tip-text', 'aria-hidden': 'true' }, state.label),
+        )
+
+        /**
+         * The GitHub mark (Octicons `mark-github`), filled so it reads as the
+         * brand everyone recognises rather than another outlined glyph.
+         */
+        const githubMark = () => h(
+          'svg',
+          { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' },
+          h('path', {
+            fill: 'currentColor',
+            d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z',
+          }),
+        )
+
+        /**
+         * A link to this plugin's repository beside the page title. It opens a new
+         * tab, without handing the opener to the page it loads.
+         */
+        const repositoryLink = () => h(
+          'span',
+          { className: 'dsh-sync__tip', ...tipEvents },
+          h(
+            'a',
+            {
+              className: 'dsh-sync__icon-button dsh-sync__icon-button--link',
+              href: REPOSITORY_URL,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              'aria-label': t('Open the GitHub repository'),
+            },
+            githubMark(),
+          ),
+          h('span', { className: 'dsh-sync__tip-text', 'aria-hidden': 'true' }, t('Open the GitHub repository')),
+        )
 
         /** Verdicts the version filter offers, in the order the list shows them. */
         const VERSION_STATUSES = Object.freeze(['ok', 'conflict', 'unknown'])
@@ -1073,6 +1488,73 @@ window.__ModuleLoader__.load({
           )
         }
 
+        /**
+         * Whether a compatibility repair offers anything this page can carry
+         * out. A DSH version switch is only guidance: the person switches DSH
+         * themselves, so it never counts as an executable repair.
+         */
+        const repairExecutable = (repair) =>
+          (repair?.packages ?? []).some((entry) => (entry?.choices ?? []).length > 0)
+
+        /** One selectable repair choice, encoded as the value of its option. */
+        const repairChoiceValue = (choice) =>
+          choice?.action === 'replace'
+            ? `replace:${choice.version ?? ''}`
+            : choice?.action === 'remove' || choice?.action === 'exempt' ? choice.action : ''
+
+        /**
+         * The choice each package starts on: a compatible replacement when
+         * there is one, else removal, else nothing. An exemption accepts a
+         * risk, so it is never picked for the person.
+         */
+        const repairDefaults = (repair) =>
+          Object.fromEntries((repair?.packages ?? []).map((entry) => {
+            const choices = entry?.choices ?? []
+            const pick = choices.find((choice) => choice?.action === 'replace') ?? choices.find((choice) => choice?.action === 'remove')
+            return [entry.name, pick ? repairChoiceValue(pick) : '']
+          }))
+
+        /** Whether every package has a choice, so the repair can run as a whole. */
+        const repairComplete = (repair, selections) =>
+          (repair?.packages ?? []).length > 0
+          && (repair.packages ?? []).every((entry) => (selections?.[entry.name] ?? '') !== '')
+
+        /** Whether any picked choice is a DSH exact-version exemption. */
+        const repairExempts = (repair, selections) =>
+          (repair?.packages ?? []).some((entry) => selections?.[entry.name] === 'exempt')
+
+        /** The choices the person picked, in the shape the Host expects. */
+        const repairChoices = (repair, selections) =>
+          (repair?.packages ?? []).flatMap((entry) => {
+            const value = selections?.[entry.name] ?? ''
+            if (value === 'remove' || value === 'exempt') return [{ name: entry.name, action: value }]
+            if (value.startsWith('replace:')) return [{ name: entry.name, action: 'replace', version: value.slice('replace:'.length) }]
+            return []
+          })
+
+        /** One installer finding, whatever shape the Host reported it in. */
+        const incompatibleLine = (entry) => {
+          if (typeof entry === 'string') return entry
+          if (entry?.runtimeVersion !== undefined && (entry?.name || entry?.plugin)) {
+            const requirements = Array.isArray(entry.requirements)
+              ? entry.requirements.map((row) => (typeof row === 'string' ? row : [row?.requirement ?? row?.name, row?.range].filter(Boolean).join(' '))).join(', ')
+              : typeof entry.requirements === 'string'
+                ? entry.requirements
+                : entry.requirements && typeof entry.requirements === 'object'
+                  ? Object.entries(entry.requirements).map(([key, value]) => `${key} ${value}`).join(', ')
+                  : ''
+            return format(t('{plugin} requires {requirements}; this DSH is {version}.'), {
+              plugin: [entry.name ?? entry.plugin, entry.version].filter(Boolean).join('@'),
+              requirements,
+              version: entry.runtimeVersion,
+            })
+          }
+          if (entry?.kind === 'version' || entry?.kind === 'platform') return compatibilityReasonLine(entry)
+          if (entry?.detail) return `${entry.plugin ?? entry.name ?? ''}: ${entry.detail}`
+          if (entry?.name || entry?.plugin) return [entry.name ?? entry.plugin, entry.version].filter(Boolean).join('@')
+          return JSON.stringify(entry)
+        }
+
         /** Dropdown options on the issue form, in the exact English spelling the form declares. */
         const REPORT_TYPES = Object.freeze(['Bug', 'Feature request', 'Question'])
 
@@ -1276,6 +1758,97 @@ window.__ModuleLoader__.load({
           return payload.data
         }
 
+        /**
+         * One version list: its filter, page and loading state, and the call
+         * that fills it. Remote sync and the archive folder each hold one, so
+         * they page and filter the same way and never share a row.
+         *
+         * @param {(params: Record<string, unknown>) => Promise<Record<string, any>>} fetchPage
+         */
+        function useVersionList(fetchPage) {
+          const [open, setOpen] = React.useState(false)
+          const [versions, setVersions] = React.useState(null)
+          const [error, setError] = React.useState(null)
+          const [loading, setLoading] = React.useState(false)
+          const [filterDraft, setFilterDraft] = React.useState(EMPTY_FILTER)
+          const [filterApplied, setFilterApplied] = React.useState(null)
+          const [page, setPage] = React.useState(1)
+          const [more, setMore] = React.useState(false)
+          const [scanned, setScanned] = React.useState(0)
+          const [scanLimited, setScanLimited] = React.useState(false)
+          const [skipped, setSkipped] = React.useState(null)
+          const fetchRef = React.useRef(fetchPage)
+          fetchRef.current = fetchPage
+          const loadVersions = React.useCallback(async (filter, requestedPage) => {
+            // A reversed range is answered here instead of by the engine: the
+            // engine would refuse it over the wire for the same reason.
+            if (filter.from !== '' && filter.to !== '' && filter.from > filter.to) {
+              setError(t('The start day is after the end day.'))
+              setVersions((current) => current ?? [])
+              return
+            }
+            const targetPage = Number.isSafeInteger(requestedPage) && requestedPage >= 1 ? requestedPage : 1
+            setLoading(true)
+            try {
+              const result = await fetchRef.current({
+                from: filter.from,
+                to: filter.to,
+                compatibility: filter.compatibility,
+                page: targetPage,
+                limit: VERSION_PAGE_SIZE,
+              })
+              if (result.ok === false) {
+                // A refused filter is a result, not a transport error: keep the
+                // list the reader is looking at and show why nothing moved.
+                setError(String(result.message ?? ''))
+                setVersions((current) => current ?? [])
+                return
+              }
+              setVersions(result.versions ?? [])
+              setFilterApplied(isEmptyFilter(filter) ? null : { from: filter.from, to: filter.to, compatibility: filter.compatibility })
+              const answeredPage = Number(result.page)
+              setPage(Number.isSafeInteger(answeredPage) && answeredPage >= 1 ? answeredPage : targetPage)
+              setMore(result.more === true)
+              setScanned(Number(result.scanned ?? 0))
+              setScanLimited(result.scanLimited === true)
+              setSkipped(result.skipped ?? null)
+              setError(null)
+            } catch (failure) {
+              setError(failure.message)
+            } finally {
+              setLoading(false)
+            }
+          }, [])
+          return {
+            open, setOpen, versions, error, loading, filterDraft, setFilterDraft,
+            filterApplied, setFilterApplied, page, more, scanned, scanLimited, skipped, loadVersions,
+          }
+        }
+
+        /** The filter one list is actually showing, in the reader's words. */
+        const filterText = (filterApplied) => {
+          if (filterApplied === null) return null
+          const days =
+            filterApplied.from !== '' && filterApplied.to !== ''
+              ? format(t('Versions from {from} to {to}'), { from: filterApplied.from, to: filterApplied.to })
+              : filterApplied.from !== ''
+                ? format(t('Versions since {from}'), { from: filterApplied.from })
+                : filterApplied.to !== ''
+                  ? format(t('Versions up to {to}'), { to: filterApplied.to })
+                  : null
+          const verdicts =
+            filterApplied.compatibility.length === 0
+              ? null
+              : t('Plugin compatibility') + ': ' + filterApplied.compatibility.map(compatibilityLabel).join(', ')
+          return [days, verdicts].filter(Boolean).join(' · ')
+        }
+
+        /** Which environment and device one archive came from, for its row. */
+        const environmentArchiveLabel = (version) => {
+          const name = version.environment?.name || version.environment?.branch || version.branch || t('Default environment')
+          return version.device ? name + ' · ' + version.device : name
+        }
+
         function SyncSection() {
           const [status, setStatus] = React.useState(null)
           const [draft, setDraft] = React.useState(null)
@@ -1285,17 +1858,17 @@ window.__ModuleLoader__.load({
           const [refreshKey, setRefreshKey] = React.useState(0)
           const [picker, setPicker] = React.useState(null)
           const [pendingAdd, setPendingAdd] = React.useState(null)
-          const [versions, setVersions] = React.useState(null)
-          const [versionsError, setVersionsError] = React.useState(null)
-          const [loadingVersions, setLoadingVersions] = React.useState(false)
-          const [filterDraft, setFilterDraft] = React.useState(EMPTY_FILTER)
-          const [filterApplied, setFilterApplied] = React.useState(null)
-          const [page, setPage] = React.useState(1)
-          const [versionsMore, setVersionsMore] = React.useState(false)
-          const [versionsScanned, setVersionsScanned] = React.useState(0)
-          const [versionsScanLimited, setVersionsScanLimited] = React.useState(false)
+          /** Remote versions: the commits of the current environment's branch. */
+          const remoteList = useVersionList((params) => post('history', params))
+          /** Archive versions: the .zip files of the archive folder. */
+          const archiveList = useVersionList((params) => post('archiveHistory', params))
+          /** The local folder or zip picker of the archive card, or null. */
+          const [fsPicker, setFsPicker] = React.useState(null)
           const [restoreCandidate, setRestoreCandidate] = React.useState(null)
           const [restoreAck, setRestoreAck] = React.useState(false)
+          // The compatibility repair dialog: what the Host offered, what the
+          // person picked, and the diagnostics of a failed attempt.
+          const [repairOpen, setRepairOpen] = React.useState(null)
           const [diffOpen, setDiffOpen] = React.useState(null)
           const [feedback, setFeedback] = React.useState(null)
           const [feedbackDiagnostics, setFeedbackDiagnostics] = React.useState(null)
@@ -1314,6 +1887,8 @@ window.__ModuleLoader__.load({
           const [switchCandidate, setSwitchCandidate] = React.useState(null)
           /** The backend the reader picked before confirming it, or null. */
           const [backendCandidate, setBackendCandidate] = React.useState(null)
+          /** Whether the connection fields are shown; null follows whether a remote is configured. */
+          const [connectionOpen, setConnectionOpen] = React.useState(null)
           const [renameOpen, setRenameOpen] = React.useState(false)
           const [renameName, setRenameName] = React.useState('')
           const [deleteCandidate, setDeleteCandidate] = React.useState(null)
@@ -1359,57 +1934,18 @@ window.__ModuleLoader__.load({
             }
           }, [])
 
-          const loadVersions = React.useCallback(async (filter, requestedPage) => {
-            // A reversed range is answered here instead of by the engine: the
-            // engine would refuse it over the wire for the same reason.
-            if (filter.from !== '' && filter.to !== '' && filter.from > filter.to) {
-              setVersionsError(t('The start day is after the end day.'))
-              setVersions((current) => current ?? [])
-              return
-            }
-            const targetPage = Number.isSafeInteger(requestedPage) && requestedPage >= 1 ? requestedPage : 1
-            setLoadingVersions(true)
-            try {
-              const result = await post('history', {
-                from: filter.from,
-                to: filter.to,
-                compatibility: filter.compatibility,
-                page: targetPage,
-                limit: VERSION_PAGE_SIZE,
-              })
-              if (result.ok === false) {
-                // A refused filter is a result, not a transport error: keep the
-                // list the reader is looking at and show why nothing moved.
-                setVersionsError(String(result.message ?? ''))
-                setVersions((current) => current ?? [])
-                return
-              }
-              setVersions(result.versions ?? [])
-              setFilterApplied(isEmptyFilter(filter) ? null : { from: filter.from, to: filter.to, compatibility: filter.compatibility })
-              const answeredPage = Number(result.page)
-              setPage(Number.isSafeInteger(answeredPage) && answeredPage >= 1 ? answeredPage : targetPage)
-              setVersionsMore(result.more === true)
-              setVersionsScanned(Number(result.scanned ?? 0))
-              setVersionsScanLimited(result.scanLimited === true)
-              setVersionsError(null)
-            } catch (failure) {
-              setVersionsError(failure.message)
-            } finally {
-              setLoadingVersions(false)
-            }
-          }, [])
-
           React.useEffect(() => {
             void load()
           }, [load, refreshKey])
 
-          const act = async (key, run) => {
+          /** Run one action; its notice is shown in the card that started it. */
+          const act = async (key, run, card = 'remote') => {
             setBusy(key)
             setError(null)
             setNotice(null)
             try {
               const result = await run()
-              setNotice(result)
+              setNotice(result === undefined || result === null ? result : { card, ...result })
               setRefreshKey((key) => key + 1)
             } catch (failure) {
               setError(failure.message)
@@ -1490,15 +2026,87 @@ window.__ModuleLoader__.load({
                 : t('The repository holds no configuration snapshot yet. Upload from one device first.')
             }
             if (result.blocked === 'dirty') return t('The sync worktree has uncommitted changes; run an upload first.')
+            if (result.blocked === 'merge-failed') {
+              const reason = (result.conflicts ?? []).length > 0
+                ? (result.conflicts ?? []).join(', ')
+                : String(result.notes?.at(-1) ?? result.message ?? '')
+              return format(t('The repository could not be merged with this device\'s snapshots: {reason}'), { reason })
+            }
             return undefined
           }
 
-          const download = (confirm, acceptCompatibility) =>
-            act('download', async () => {
-              const result = await post('pull', {
-                confirm: confirm === true,
-                ...(acceptCompatibility === true ? { acceptCompatibility: true } : {}),
-              })
+          /**
+           * Open the repair dialog for a compatibility refusal that carries
+           * repair options. `stale` marks options the Host refreshed because
+           * the ones on screen no longer applied.
+           */
+          const openRepair = (target, result, stale = false) => {
+            setRepairOpen({
+              ...target,
+              compatibility: result.compatibility ?? target.compatibility,
+              repair: result.repair,
+              selections: repairDefaults(result.repair),
+              riskAccepted: false,
+              copied: false,
+              stale,
+              failure: null,
+              drift: result.drift ?? target.drift ?? [],
+            })
+          }
+
+          /** Copy the suggested DSH switch command; the field stays selectable when the clipboard is unavailable. */
+          const copyRuntimeCommand = async (command) => {
+            try {
+              if (!navigator.clipboard?.writeText) return
+              await navigator.clipboard.writeText(command)
+              setRepairOpen((current) => current && ({ ...current, copied: true }))
+            } catch {
+              // The command is still shown in full and can be selected by hand.
+            }
+          }
+
+          /** The diagnostics of an install that failed after a repaired apply. */
+          const installFailure = (result) => ({
+            log: String(result.install?.log ?? result.log ?? ''),
+            incompatible: result.install?.incompatible ?? result.incompatible ?? [],
+            conflicts: result.conflicts ?? [],
+            rolledBack: result.rolledBack ?? result.install?.rolledBack,
+          })
+
+          /** Why a repaired apply failed to install: rollback state, findings, and the log. */
+          const renderInstallFailure = (failure) =>
+            h(
+              'div',
+              { className: 'dsh-sync__hint dsh-sync__error', style: { marginTop: 6 } },
+              failure.message ? h('div', null, failure.message) : null,
+              failure.rolledBack === true
+                ? h('div', { className: 'dsh-sync__ok' }, t('This device was rolled back to its previous configuration.'))
+                : failure.rolledBack === false
+                  ? h('div', null, t('The previous configuration was not restored automatically.'))
+                  : null,
+              (failure.incompatible ?? []).length > 0
+                ? h('div', null, t('The installer still found incompatible plugins:'), h('pre', null, failure.incompatible.map(incompatibleLine).join('\n')))
+                : null,
+              (failure.conflicts ?? []).length > 0
+                ? h('details', { className: 'dsh-sync__details' }, h('summary', null, t('Conflicts')), h('pre', null, failure.conflicts.join('\n')))
+                : null,
+              failure.log
+                ? h('details', { className: 'dsh-sync__details' }, h('summary', null, t('Install log')), h('pre', null, String(failure.log).slice(-4000)))
+                : null,
+            )
+
+          /** The notice for one answer of `pull` that applies the repository state. */
+          const downloadOutcome = (result) => {
+              if (result.blocked === 'install-failed') {
+                return {
+                  tone: 'error',
+                  message: t('The repaired configuration could not be installed.'),
+                  installFailure: installFailure(result),
+                }
+              }
+              if (result.blocked === 'repair-stale') {
+                return { tone: 'warn', message: t('The repair options changed. Start the download or restore again to see the current ones.') }
+              }
               if (result.blocked === 'compatibility') {
                 return {
                   tone: 'warn',
@@ -1506,6 +2114,7 @@ window.__ModuleLoader__.load({
                     version: result.compatibility?.runtimeVersion ?? '',
                   }),
                   compatibility: result.compatibility,
+                  repair: result.repair,
                   confirmation: {
                     reason: 'compatibility',
                     willWrite: result.willWrite ?? [],
@@ -1536,8 +2145,8 @@ window.__ModuleLoader__.load({
               if (result.blocked === 'no-snapshot') {
                 return { tone: 'warn', message: blockedText(result) }
               }
-              if (result.blocked === 'dirty') {
-                return { tone: 'error', message: blockedText(result) }
+              if (result.blocked === 'dirty' || result.blocked === 'merge-failed') {
+                return { tone: 'error', message: blockedText(result), conflicts: result.conflicts }
               }
               if (!result.ok) return { tone: 'error', message: String(result.message ?? '') }
               if (!result.applied?.length && !result.removed?.length) {
@@ -1553,13 +2162,43 @@ window.__ModuleLoader__.load({
                 install: result.install,
                 restartRequired: result.restartRequired,
               }
+          }
+
+          const download = (confirm, acceptCompatibility) =>
+            act('download', async () => {
+              const result = await post('pull', {
+                confirm: confirm === true,
+                ...(acceptCompatibility === true ? { acceptCompatibility: true } : {}),
+              })
+              if (result.blocked === 'compatibility' && result.repair) openRepair({ source: 'download' }, result)
+              return downloadOutcome(result)
             })
 
-          const rollback = () =>
-            act('rollback', async () => {
-              const result = await post('rollback', {})
+          /**
+           * Undo the newest apply of one store: remote sync or the archive folder.
+           *
+           * Both stores write the same profile, so a rollback whose files changed
+           * since (the other store applied something, or a person edited them)
+           * stops and names them; the confirmation in its notice runs it anyway.
+           */
+          const rollback = (stack, confirm) =>
+            act(stack === 'archive' ? 'archive-rollback' : 'rollback', async () => {
+              const consent = confirm === true ? { confirm: true } : {}
+              const result = stack === 'archive' ? await post('archiveRollback', consent) : await post('rollback', consent)
               if (result.blocked === 'nothing-to-roll-back') {
-                return { tone: 'warn', message: t('Nothing to roll back yet. Apply a download first.') }
+                return {
+                  tone: 'warn',
+                  message: stack === 'archive'
+                    ? t('Nothing to roll back yet. Restore an archive first.')
+                    : t('Nothing to roll back yet. Apply a download first.'),
+                }
+              }
+              if (result.blocked === 'superseded') {
+                return {
+                  tone: 'warn',
+                  message: format(t('These files changed after that apply: {files}'), { files: (result.changed ?? []).join(', ') }),
+                  rollbackConfirm: { stack },
+                }
               }
               if (result.blocked === 'backup-missing') {
                 return {
@@ -1579,17 +2218,86 @@ window.__ModuleLoader__.load({
                 install: result.install,
                 restartRequired: result.restartRequired,
               }
-            })
+            }, stack === 'archive' ? 'archive' : 'remote')
+
+          /** The reader-facing explanation of a refused archive operation. */
+          const archiveRefusal = (result) => {
+            const known = {
+              'archive-path': t('The archive path must name an existing .zip file.'),
+              'archive-corrupt': t('The archive is damaged or was not written by this plugin.'),
+              'foreign-profile': t('The archive belongs to another profile.'),
+              'archive-too-large': t('The archive is larger than this plugin can read; sync it through git or WebDAV instead.'),
+              'no-snapshot': t('This device has no configuration files to export.'),
+              'unknown-archive': t('That archive is no longer in the archive folder.'),
+              secrets: format(t('The archive carries credential-shaped values: {count}.'), { count: result.findings?.length ?? 0 }),
+            }
+            return {
+              tone: result.blocked === 'secrets' ? 'error' : 'warn',
+              message: known[result.blocked] ?? String(result.message ?? ''),
+              findings: result.findings,
+            }
+          }
+
+          /** Write this device's configuration into one zip in the archive folder. */
+          const exportArchive = () =>
+            act('export-archive', async () => {
+              const result = await post('exportArchive', {})
+              if (!result.ok) return archiveRefusal(result)
+              archiveList.setOpen(true)
+              return {
+                tone: 'ok',
+                message: format(t('Exported {count} file(s) as {name}.'), { count: result.files ?? 0, name: result.id }),
+              }
+            }, 'archive')
+
+          /** Copy one picked zip into the archive folder; nothing is applied. */
+          const loadArchive = (file) =>
+            act('load-archive', async () => {
+              setFsPicker(null)
+              const result = await post('loadArchive', { path: file })
+              if (!result.ok) return archiveRefusal(result)
+              archiveList.setOpen(true)
+              return {
+                tone: 'ok',
+                message: result.duplicate === true
+                  ? format(t('The archive folder already holds this archive as {name}.'), { name: result.id })
+                  : result.loaded === false
+                    ? format(t('{name} is already in the archive folder.'), { name: result.id })
+                    : format(t('Loaded the archive as {name}. Restore it from the list to apply it.'), { name: result.id }),
+              }
+            }, 'archive')
+
+          /** Save the folder the archive card exports to and lists. */
+          const saveArchiveDir = (dir) =>
+            act('archive-dir', async () => {
+              setFsPicker(null)
+              await post('saveConfig', { ...configPatch(draft ?? status?.config ?? {}), archiveDir: dir })
+              return { tone: 'ok', message: dir === '' ? t('The archive folder is back to the default.') : format(t('The archive folder is now {path}.'), { path: dir }) }
+            }, 'archive')
+
+          /** Open the local picker: `dir` chooses the archive folder, `zip` a file to load. */
+          const openFsPicker = async (mode, start) => {
+            setFsPicker({ mode, path: start ?? '', entries: [], loading: true, error: null, showHidden: fsPicker?.showHidden === true })
+            try {
+              const result = await post('browseFs', { path: start ?? '', mode })
+              setFsPicker((current) => ({ ...result.listing, mode, loading: false, error: null, showHidden: current?.showHidden === true }))
+            } catch (failure) {
+              setFsPicker((current) => ({ ...(current ?? { mode, path: start ?? '', entries: [] }), loading: false, error: failure.message }))
+            }
+          }
 
           /**
            * Show what one version changed. Read-only: nothing on this device is
            * written, and a refusal arrives as an error line inside the dialog.
+           * A remote version is compared with its parent commit, an archive with
+           * the archive listed before it.
            */
-          const showDiff = async (version) => {
+          const showDiff = async (version, source = 'remote') => {
+            const subtitleOf = (shown) => formatTime(shown?.at) + ' · ' + String(shown?.short ?? '')
             const base = {
               kind: 'version',
-              title: t('Changes in this version'),
-              subtitle: formatTime(version?.at) + ' · ' + String(version?.short ?? ''),
+              title: source === 'archive' ? t('Changes in this archive') : t('Changes in this version'),
+              subtitle: subtitleOf(version),
               empty: t('No changes in this version.'),
               counted: t('{count} file(s) changed'),
               loading: true,
@@ -1601,12 +2309,16 @@ window.__ModuleLoader__.load({
             }
             setDiffOpen(base)
             try {
-              const result = await post('versionDiff', { commit: version.hash })
+              const result = source === 'archive'
+                ? await post('archiveDiff', { id: version.id })
+                : await post('versionDiff', { commit: version.hash })
               const shown = result.version ?? version
               setDiffOpen({
                 ...base,
-                subtitle: formatTime(shown?.at) + ' · ' + String(shown?.short ?? ''),
+                subtitle: subtitleOf(shown)
+                  + (source === 'archive' && result.base ? ' · ' + format(t('compared with {name}'), { name: result.base.short }) : ''),
                 loading: false,
+                error: result.ok === false ? archiveRefusal(result).message : null,
                 files: result.files ?? [],
                 patch: result.patch ?? '',
                 truncated: result.truncated === true,
@@ -1652,16 +2364,25 @@ window.__ModuleLoader__.load({
             }
           }
 
-          const previewRestore = async (version) => {
+
+          /** Ask the Host what restoring one version would change; writes nothing. */
+          const previewRestore = async (version, source = 'remote') => {
             setBusy('restore-preview')
             setError(null)
             setNotice(null)
             setRestoreAck(false)
             try {
-              const result = await post('restoreVersion', { commit: version.hash, dryRun: true, withPatch: true })
-              // The preview already opens a worktree at that version, so the diff
-              // rides along instead of costing a second one.
+              const result = source === 'archive'
+                ? await post('restoreArchive', { id: version.id, dryRun: true, withPatch: true })
+                : await post('restoreVersion', { commit: version.hash, dryRun: true, withPatch: true })
+              if (result.ok === false) {
+                setNotice({ card: source, ...archiveRefusal(result) })
+                return
+              }
+              // The preview already stages that version, so the diff rides along
+              // instead of costing a second read.
               setRestoreCandidate({
+                source,
                 version: result.version ?? version,
                 pending: result.pending ?? [],
                 willWrite: result.willWrite ?? [],
@@ -1669,6 +2390,7 @@ window.__ModuleLoader__.load({
                 drift: result.drift ?? [],
                 notes: result.notes ?? [],
                 compatibility: result.compatibility,
+                repair: result.repair,
                 changes: result.changes,
               })
             } catch (failure) {
@@ -1678,18 +2400,34 @@ window.__ModuleLoader__.load({
             }
           }
 
-          const restoreVersion = () =>
-            act('restore', async () => {
-              const candidate = restoreCandidate
+          const restoreVersion = () => {
+            const candidate = restoreCandidate
+            const source = candidate?.source === 'archive' ? 'archive' : 'remote'
+            return act('restore', async () => {
               if (!candidate) return { tone: 'error', message: t('That version is no longer available.') }
               const conflict = candidate.compatibility?.status === 'conflict'
-              const result = await post('restoreVersion', {
-                commit: candidate.version.hash,
-                confirm: true,
-                ...(conflict ? { acceptCompatibility: true } : {}),
-              })
+              const consent = { confirm: true, ...(conflict ? { acceptCompatibility: true } : {}) }
+              const result = source === 'archive'
+                ? await post('restoreArchive', { id: candidate.version.id, ...consent })
+                : await post('restoreVersion', { commit: candidate.version.hash, ...consent })
               setRestoreCandidate(null)
               setRestoreAck(false)
+              return restoreOutcome(candidate, source, result)
+            }, source)
+          }
+
+          /** The notice for one answer of a restore that writes this device. */
+          const restoreOutcome = (candidate, source, result) => {
+              if (result.blocked === 'install-failed') {
+                return {
+                  tone: 'error',
+                  message: t('The repaired configuration could not be installed.'),
+                  installFailure: installFailure(result),
+                }
+              }
+              if (result.blocked === 'repair-stale') {
+                return { tone: 'warn', message: t('The repair options changed. Start the download or restore again to see the current ones.') }
+              }
               if (result.blocked === 'compatibility') {
                 setRestoreCandidate({ ...candidate, compatibility: result.compatibility ?? candidate.compatibility })
                 return {
@@ -1708,14 +2446,17 @@ window.__ModuleLoader__.load({
               if (result.blocked === 'no-snapshot') {
                 return { tone: 'warn', message: t('That version carries no configuration snapshot.') }
               }
+              if (source === 'archive' && result.blocked) return archiveRefusal(result)
               if (!result.ok) return { tone: 'error', message: String(result.message ?? '') }
               if (!(result.applied ?? []).length && !(result.removed ?? []).length) {
-                return { tone: 'ok', message: t('This device already matches that version.') }
+                return { tone: 'ok', message: source === 'archive' ? t('This device\'s configuration already has the same content as this archive.') : t('This device already matches that version.') }
               }
               return {
                 tone: 'ok',
                 mode: 'restore',
-                message: format(t('Restored the configuration from {at}.'), { at: formatTime(result.version?.at) }),
+                message: source === 'archive'
+                  ? format(t('Restored the configuration from the archive {name}.'), { name: candidate.version.id })
+                  : format(t('Restored the configuration from {at}.'), { at: formatTime(result.version?.at) }),
                 restored: (result.applied ?? []).map((entry) => entry.file),
                 removed: result.removed ?? [],
                 backupDir: result.backupDir,
@@ -1723,7 +2464,99 @@ window.__ModuleLoader__.load({
                 restartRequired: result.restartRequired,
                 notes: result.notes,
               }
-            })
+          }
+
+          /**
+           * Ask the Host for repair options of a conflicting restore. The call
+           * sends neither `confirm` nor `acceptCompatibility`, so it stops at
+           * the compatibility check (or, when that passes, at the restore
+           * confirmation) and never writes; its refusal carries the options.
+           */
+          const reviewRestoreRepair = async () => {
+            const candidate = restoreCandidate
+            if (!candidate) return
+            if (candidate.repair) {
+              openRepair({ source: candidate.source === 'archive' ? 'archive' : 'restore', candidate }, candidate)
+              return
+            }
+            setBusy('restore')
+            setError(null)
+            try {
+              const result = candidate.source === 'archive'
+                ? await post('restoreArchive', { id: candidate.version.id })
+                : await post('restoreVersion', { commit: candidate.version.hash })
+              if (result.blocked === 'confirm') {
+                // Nothing conflicts any more: keep the dialog so the ordinary
+                // Restore button carries on with the refreshed verdict.
+                setRestoreCandidate({ ...candidate, compatibility: result.compatibility ?? candidate.compatibility, repair: undefined })
+                return
+              }
+              if (result.blocked === 'compatibility') {
+                setRestoreCandidate({ ...candidate, compatibility: result.compatibility ?? candidate.compatibility, repair: result.repair })
+                openRepair({ source: candidate.source === 'archive' ? 'archive' : 'restore', candidate }, { ...candidate, ...result })
+                return
+              }
+              // The conflict no longer stops the restore (the version or this
+              // DSH changed); show whatever happened instead of a dialog.
+              setRestoreCandidate(null)
+              setRestoreAck(false)
+              setNotice({ card: candidate.source === 'archive' ? 'archive' : 'remote', ...restoreOutcome(candidate, candidate.source === 'archive' ? 'archive' : 'remote', result) })
+              setRefreshKey((key) => key + 1)
+            } catch (failure) {
+              setError(failure.message)
+            } finally {
+              setBusy(null)
+            }
+          }
+
+          /**
+           * Carry out the repair choices the person picked, on the same call
+           * that was refused. Only this click sends `confirm: true` with the
+           * repair; a stale answer reopens the dialog with the fresh options.
+           */
+          const applyRepair = async () => {
+            const open = repairOpen
+            if (!open?.repair) return
+            if (!repairComplete(open.repair, open.selections)) return
+            if (repairExempts(open.repair, open.selections) && open.riskAccepted !== true) return
+            const choices = repairChoices(open.repair, open.selections)
+            const repair = { token: open.repair.token, choices }
+            const source = open.source
+            const card = source === 'archive' ? 'archive' : 'remote'
+            setBusy('repair')
+            setError(null)
+            try {
+              const result = source === 'download'
+                ? await post('pull', { confirm: true, repair })
+                : source === 'archive'
+                  ? await post('restoreArchive', { id: open.candidate.version.id, confirm: true, repair })
+                  : await post('restoreVersion', { commit: open.candidate.version.hash, confirm: true, repair })
+              if (result.blocked === 'repair-stale' && result.repair) {
+                openRepair(open, result, true)
+                return
+              }
+              if (result.blocked === 'compatibility' && result.repair) {
+                openRepair(open, result, true)
+                return
+              }
+              if (result.blocked === 'install-failed') {
+                setRepairOpen({ ...open, failure: installFailure(result) })
+                setRefreshKey((key) => key + 1)
+                return
+              }
+              setRepairOpen(null)
+              if (source !== 'download') {
+                setRestoreCandidate(null)
+                setRestoreAck(false)
+              }
+              setNotice({ card, ...(source === 'download' ? downloadOutcome(result) : restoreOutcome(open.candidate, card, result)) })
+              setRefreshKey((key) => key + 1)
+            } catch (failure) {
+              setRepairOpen({ ...open, failure: { message: failure.message, log: '', incompatible: [], conflicts: [] } })
+            } finally {
+              setBusy(null)
+            }
+          }
 
           const loadListing = async (rel) => {
             setPicker((current) => ({ path: rel ?? '', crumbs: current?.crumbs ?? [], entries: [], loading: true, error: null }))
@@ -2129,6 +2962,9 @@ window.__ModuleLoader__.load({
           const configured = (backend === 'webdav'
             ? String(config.webdavUrl ?? '')
             : String(config.repoUrl ?? '')).trim().length > 0
+          // A device with nothing configured needs the fields; one that already syncs
+          // does not. Before the first status answer nothing is known, so they stay folded.
+          const showConnection = connectionOpen ?? (status !== null && !configured)
           // The backend names its target; the address the person configured is
           // only the fallback for a Host that does not report one yet.
           const targetText = String(status?.remoteTarget ?? '').trim()
@@ -2143,24 +2979,6 @@ window.__ModuleLoader__.load({
           // a pending deletion on a synced device. It is the opposite: nothing has
           // been uploaded yet, so the files wait to be seeded.
           const seedPending = status?.remote === true && status?.hasSnapshot === false
-          // The filter the list is actually showing, in the reader's words.
-          const appliedFilterText = (() => {
-            if (filterApplied === null) return null
-            const days =
-              filterApplied.from !== '' && filterApplied.to !== ''
-                ? format(t('Versions from {from} to {to}'), { from: filterApplied.from, to: filterApplied.to })
-                : filterApplied.from !== ''
-                  ? format(t('Versions since {from}'), { from: filterApplied.from })
-                  : filterApplied.to !== ''
-                    ? format(t('Versions up to {to}'), { to: filterApplied.to })
-                    : null
-            const verdicts =
-              filterApplied.compatibility.length === 0
-                ? null
-                : t('Plugin compatibility') + ': ' + filterApplied.compatibility.map(compatibilityLabel).join(', ')
-            return [days, verdicts].filter(Boolean).join(' · ')
-          })()
-
           /** The sentence one configured-looking target is missing for this backend. */
           const configureHint = () =>
             backend === 'webdav' ? t('Configure a WebDAV address first.') : t('Configure a remote URL first.')
@@ -2308,8 +3126,14 @@ window.__ModuleLoader__.load({
           )
 
           React.useEffect(() => {
-            if (configured && currentEnvironment) void loadVersions(filterDraft, 1)
-          }, [configured, currentEnvironment?.id, refreshKey, loadVersions])
+            if (remoteList.open && configured && currentEnvironment) void remoteList.loadVersions(remoteList.filterDraft, 1)
+          }, [remoteList.open, configured, currentEnvironment?.id, refreshKey, remoteList.loadVersions])
+
+          // The archive list reads only the archive folder, so it needs neither a
+          // remote nor an environment; it reloads after every action and folder change.
+          React.useEffect(() => {
+            if (archiveList.open) void archiveList.loadVersions(archiveList.filterDraft, 1)
+          }, [archiveList.open, refreshKey, status?.archive?.dir, archiveList.loadVersions])
 
           // A configured device looks for existing remote environments once, so a
           // second device sees "Work" without being told a branch name. The manual
@@ -2335,6 +3159,406 @@ window.__ModuleLoader__.load({
             return () => { cancelled = true }
           }, [configured])
 
+          /**
+           * The result of the last action, shown in the card that started it, with
+           * whatever consent that result still asks for.
+           */
+          const noticeView = () => (
+            notice
+              ? h(
+                'div',
+                { className: `dsh-sync__hint dsh-sync__${notice.tone === 'ok' ? 'ok' : notice.tone === 'warn' ? 'warn' : 'error'}` },
+                h('div', null, notice.message),
+                notice.confirmation
+                  ? h(
+                      'div',
+                      { className: 'dsh-sync__confirm' },
+                      notice.confirmation.willWrite.length > 0
+                        ? h('div', { className: 'dsh-sync__hint' }, format(t('The download will write: {files}'), { files: notice.confirmation.willWrite.join(', ') }))
+                        : null,
+                      notice.confirmation.willDelete.length > 0
+                        ? h('div', { className: 'dsh-sync__hint' }, format(t('The download will delete: {files}'), { files: notice.confirmation.willDelete.join(', ') }))
+                        : null,
+                      notice.confirmation.reason === 'compatibility' ? compatibilityDetails(notice.compatibility) : null,
+                      notice.confirmation.reason === 'compatibility' && !repairExecutable(notice.repair) && !notice.repair?.runtime?.version
+                        ? h(
+                            'div',
+                            { className: 'dsh-sync__hint dsh-sync__warn' },
+                            t('No automatic repair is available. Upgrade DSH, or update or remove these plugins on the device that uploaded the configuration. To apply it unchanged, cancel and use the force option, accepting the risk.'),
+                          )
+                        : null,
+                      (notice.confirmation.drift ?? []).length > 0
+                        ? h(
+                            'div',
+                            { className: 'dsh-sync__hint dsh-sync__warn' },
+                            format(t('This device has unsynced edits to: {files}'), {
+                              files: notice.confirmation.drift.map((row) => row.file).join(', '),
+                            }),
+                          )
+                        : null,
+                      (notice.confirmation.ownConfig?.patchRows ?? 0) > 0
+                        ? h('div', { className: 'dsh-sync__hint' }, format(t('{count} patch row(s) in cordis.patch.yml'), { count: notice.confirmation.ownConfig.patchRows }))
+                        : null,
+                      (notice.confirmation.ownConfig?.extraDependencies?.length ?? 0) > 0
+                        ? h('div', { className: 'dsh-sync__hint' }, format(t('Plugins this device has and the repository does not: {files}'), { files: notice.confirmation.ownConfig.extraDependencies.join(', ') }))
+                        : null,
+                      h(
+                        'div',
+                        { className: 'dsh-sync__row', style: { marginTop: 4 } },
+                        h(
+                          'button',
+                          {
+                            className: 'dsh-sync__button dsh-sync__button--primary',
+                            type: 'button',
+                            disabled: busy !== null,
+                            onClick: () => (
+                              notice.confirmation.reason === 'compatibility' ? download(true, true) : download(true)
+                            ),
+                          },
+                          notice.confirmation.reason === 'compatibility' ? t('Download anyway') : t('Overwrite and apply'),
+                        ),
+                        notice.confirmation.reason === 'compatibility' && notice.repair
+                          ? h(
+                              'button',
+                              {
+                                className: 'dsh-sync__button dsh-sync__button--secondary',
+                                type: 'button',
+                                disabled: busy !== null,
+                                onClick: () => openRepair({ source: 'download', drift: notice.confirmation.drift }, notice),
+                              },
+                              t('Review repairs…'),
+                            )
+                          : null,
+                        h(
+                          'button',
+                          { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => setNotice(null) },
+                          t('Cancel'),
+                        ),
+                      ),
+                    )
+                  : null,
+                notice.rollbackConfirm
+                  ? h(
+                      'div',
+                      { className: 'dsh-sync__confirm' },
+                      h('div', { className: 'dsh-sync__hint' }, t('Rolling back now undoes those later changes too.')),
+                      h(
+                        'div',
+                        { className: 'dsh-sync__row', style: { marginTop: 4 } },
+                        h(
+                          'button',
+                          {
+                            className: 'dsh-sync__button dsh-sync__button--primary',
+                            type: 'button',
+                            disabled: busy !== null,
+                            onClick: () => rollback(notice.rollbackConfirm.stack, true),
+                          },
+                          t('Roll back anyway'),
+                        ),
+                        h(
+                          'button',
+                          { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => setNotice(null) },
+                          t('Cancel'),
+                        ),
+                      ),
+                    )
+                  : null,
+                notice.compatibility
+                  && !notice.confirmation
+                  && ((notice.compatibility.reasons ?? []).length > 0 || (notice.compatibility.unresolved ?? []).length > 0)
+                  ? h('div', { className: 'dsh-sync__confirm' }, compatibilityDetails(notice.compatibility))
+                  : null,
+                notice.restartRequired
+                  ? h(
+                      'div',
+                      { className: 'dsh-sync__hint', style: { marginTop: 8 } },
+                      h('strong', null, `${t('Restart required')}: `),
+                      format(t('Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.'), {
+                        profile: status?.profile ?? 'web',
+                      }),
+                    )
+                  : null,
+                notice.backupDir
+                  ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(notice.card === 'archive' ? t('A backup taken before the restore is kept at {path}.') : t('A backup taken before the download is kept at {path}.'), { path: notice.backupDir }))
+                  : null,
+                notice.removed?.length
+                  ? h(
+                      'div',
+                      { className: 'dsh-sync__hint', style: { marginTop: 6 } },
+                      notice.mode === 'restore'
+                        ? format(t('This version does not carry these files, so they were removed: {files}'), {
+                            files: notice.removed.join(', '),
+                          })
+                        : format(
+                            notice.removed.length === 1
+                              ? t('The download deleted this file, which the repository does not carry: {files}')
+                              : t('The download removed these files, which the repository does not carry: {files}'),
+                            { files: notice.removed.join(', ') },
+                          ),
+                    )
+                  : null,
+                notice.restored?.length
+                  ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('Restored: {files}'), { files: notice.restored.join(', ') }))
+                  : null,
+                notice.removedAgain?.length
+                  ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('Deleted again: {files}'), { files: notice.removedAgain.join(', ') }))
+                  : null,
+                notice.installFailure ? renderInstallFailure(notice.installFailure) : null,
+                notice.install
+                  ? h(
+                      'div',
+                      { className: `dsh-sync__hint ${notice.install.ok ? 'dsh-sync__ok' : 'dsh-sync__error'}`, style: { marginTop: 6 } },
+                      notice.install.ok
+                        ? t('Packages installed.')
+                        : format(t('The package install failed: {log}'), { log: String(notice.install.log ?? '').slice(-400) }),
+                      (notice.install.incompatible ?? []).length > 0
+                        ? h('div', null, t('The installer still found incompatible plugins:'), h('pre', null, notice.install.incompatible.map(incompatibleLine).join('\n')))
+                        : null,
+                    )
+                  : null,
+                notice.remaining > 0
+                  ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('{count} earlier rollback point(s) remain available.'), { count: notice.remaining }))
+                  : null,
+                notice.notes?.length
+                  ? h('details', { className: 'dsh-sync__details', style: { marginTop: 8 } }, h('summary', null, t('Notes')), h('pre', null, notice.notes.join('\n')))
+                  : null,
+                notice.conflicts?.length
+                  ? h('details', { className: 'dsh-sync__details', style: { marginTop: 8 } }, h('summary', null, t('Conflicts')), h('pre', null, notice.conflicts.join('\n')))
+                  : null,
+                notice.findings?.length
+                  ? h(
+                      'details',
+                      { className: 'dsh-sync__details', style: { marginTop: 8 } },
+                      h('summary', null, t('Findings')),
+                      h('pre', null, notice.findings.map((finding) => `${finding.path}:${finding.line} ${finding.kind} ${finding.preview}`).join('\n')),
+                    )
+                  : null,
+              )
+              : null
+          )
+
+          /**
+           * One folded version list: the toggle, the filters, the rows and the pager.
+           * Remote sync and the archive folder render the same panel over their own
+           * list, so both page, filter, diff and restore the same way.
+           *
+           * @param {ReturnType<typeof useVersionList>} list
+           * @param {'remote' | 'archive'} source
+           * @param {{ ready: boolean, readyHint?: string, readyWarn?: boolean, foldHint: string, intro: string,
+           *   note?: string | null, rowLabel: (version: any) => string, rowDetail?: (version: any) => any }} options
+           */
+          const versionPanel = (list, source, options) => [
+          // The version list is a lookup, not a status: it stays folded, and
+          // nothing is read from the Host until the reader opens it.
+          h(
+            'div',
+            { className: 'dsh-sync__row dsh-sync__row--between' },
+            h(
+              'span',
+              { className: 'dsh-sync__hint' },
+              options.foldHint,
+            ),
+            h(
+              'button',
+              {
+                className: 'dsh-sync__button dsh-sync__button--secondary',
+                type: 'button',
+                'aria-expanded': list.open,
+                onClick: () => list.setOpen(!list.open),
+              },
+              list.open ? t('Hide version history') : t('View version history'),
+            ),
+          ),
+          list.open
+            ? h(
+                'div',
+                { className: 'dsh-sync__stack' },
+                h(
+                  'div',
+                  { className: 'dsh-sync__row dsh-sync__row--between' },
+                  h(
+                    'p',
+                    { className: 'dsh-sync__hint' },
+                    options.intro,
+                  ),
+                  iconAction({
+                    icon: 'refresh',
+                    label: list.loading ? t('Loading versions…') : t('Refresh'),
+                    busy: list.loading,
+                    align: 'end',
+                    disabled: busy !== null || !options.ready,
+                    onClick: () => { void list.loadVersions(list.filterApplied ?? EMPTY_FILTER, list.page) },
+                  }),
+                ),
+                options.note ? h('p', { className: 'dsh-sync__hint' }, options.note) : null,
+                h(
+                  'div',
+                  { className: 'dsh-sync__row' },
+                  h(
+                    'label',
+                    { className: 'dsh-sync__field dsh-sync__field--day' },
+                    h('span', { className: 'dsh-sync__label' }, t('From day')),
+                    h('input', {
+                      className: 'dsh-sync__input',
+                      type: 'date',
+                      value: list.filterDraft.from,
+                      max: list.filterDraft.to === '' ? undefined : list.filterDraft.to,
+                      disabled: !options.ready || list.loading,
+                      onChange: (event) => list.setFilterDraft({ ...list.filterDraft, from: event.target.value }),
+                    }),
+                  ),
+                  h(
+                    'label',
+                    { className: 'dsh-sync__field dsh-sync__field--day' },
+                    h('span', { className: 'dsh-sync__label' }, t('To day')),
+                    h('input', {
+                      className: 'dsh-sync__input',
+                      type: 'date',
+                      value: list.filterDraft.to,
+                      min: list.filterDraft.from === '' ? undefined : list.filterDraft.from,
+                      disabled: !options.ready || list.loading,
+                      onChange: (event) => list.setFilterDraft({ ...list.filterDraft, to: event.target.value }),
+                    }),
+                  ),
+                  h(
+                    'div',
+                    { className: 'dsh-sync__row' },
+                    h('span', { className: 'dsh-sync__label' }, t('Plugin compatibility')),
+                    VERSION_STATUSES.map((status) =>
+                      h(
+                        'label',
+                        { className: 'dsh-sync__switch', key: status },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: list.filterDraft.compatibility.includes(status),
+                          disabled: !options.ready || list.loading,
+                          onChange: (event) => list.setFilterDraft({
+                            ...list.filterDraft,
+                            compatibility: event.target.checked
+                              ? [...list.filterDraft.compatibility, status]
+                              : list.filterDraft.compatibility.filter((entry) => entry !== status),
+                          }),
+                        }),
+                        compatibilityLabel(status),
+                      ),
+                    ),
+                  ),
+                  iconAction({
+                    icon: 'filter',
+                    label: t('Filter'),
+                    disabled: busy !== null || !options.ready || list.loading,
+                    onClick: () => { void list.loadVersions(list.filterDraft, 1) },
+                  }),
+                  iconAction({
+                    icon: 'clear',
+                    label: t('All versions'),
+                    align: 'end',
+                    disabled: busy !== null || !options.ready || list.loading || isEmptyFilter(list.filterDraft),
+                    onClick: () => {
+                      list.setFilterDraft(EMPTY_FILTER)
+                      void list.loadVersions(EMPTY_FILTER, 1)
+                    },
+                  }),
+                ),
+                list.error ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, list.error) : null,
+                filterText(list.filterApplied) ? h('p', { className: 'dsh-sync__hint' }, filterText(list.filterApplied)) : null,
+                list.scanLimited && list.filterApplied !== null && list.filterApplied.compatibility.length > 0
+                  ? h(
+                      'p',
+                      { className: 'dsh-sync__hint dsh-sync__warn' },
+                      format(t('Only the newest {count} versions were examined; older ones may match.'), { count: list.scanned }),
+                    )
+                  : null,
+                !options.ready
+                  ? h('p', { className: 'dsh-sync__hint' + (options.readyWarn ? ' dsh-sync__warn' : '') }, options.readyHint)
+                  : list.versions === null || list.loading
+                    ? h('p', { className: 'dsh-sync__hint' }, t('Loading versions…'))
+                    : (list.versions ?? []).length === 0
+                      ? h(
+                          'p',
+                          { className: 'dsh-sync__hint' },
+                          list.page > 1
+                            ? t('No versions on this page.')
+                            : list.filterApplied
+                              ? t('No versions match this filter.')
+                              : t('No versions yet.'),
+                        )
+                      : h(
+                          'ul',
+                          { className: 'dsh-sync__list' },
+                          list.versions.map((version) => {
+                            const compatibility = version.compatibility
+                            return h(
+                              'li',
+                              { className: 'dsh-sync__item', key: version.id ?? version.hash },
+                              h(
+                                'div',
+                                { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                                h(
+                                  'div',
+                                  null,
+                                  h('span', { className: 'dsh-sync__path' }, options.rowLabel(version)),
+                                  h(
+                                    'span',
+                                    { className: compatibilityClass(compatibility?.status), style: { marginLeft: 8 } },
+                                    compatibilityLabel(compatibility?.status),
+                                  ),
+                                ),
+                                options.rowDetail ? options.rowDetail(version) : null,
+                                compatibility && compatibility.status !== 'ok'
+                                  ? compatibilityDetails(compatibility)
+                                  : null,
+                              ),
+                              h(
+                                'div',
+                                { className: 'dsh-sync__item-actions' },
+                                iconAction({
+                                  icon: 'diff',
+                                  label: t('View diff'),
+                                  plain: true,
+                                  disabled: busy !== null,
+                                  onClick: () => { void showDiff(version, source) },
+                                }),
+                                iconAction({
+                                  icon: 'restore',
+                                  label: busy === 'restore-preview' ? t('Loading…') : t('Restore'),
+                                  plain: true,
+                                  align: 'end',
+                                  disabled: busy !== null,
+                                  onClick: () => { void previewRestore(version, source) },
+                                }),
+                              ),
+                            )
+                          }),
+                        ),
+                list.page > 1 || (list.more && (list.versions ?? []).length > 0)
+                  ? h(
+                      'div',
+                      { className: 'dsh-sync__row dsh-sync__row--between', style: { marginTop: 8 } },
+                      iconAction({
+                        icon: 'previous',
+                        label: t('Previous page'),
+                        disabled: busy !== null || list.loading || list.page <= 1,
+                        onClick: () => { void list.loadVersions(list.filterApplied ?? EMPTY_FILTER, list.page - 1) },
+                      }),
+                      h(
+                        'span',
+                        { className: 'dsh-sync__hint' },
+                        format(t('Page {page} · {count} per page'), { page: list.page, count: VERSION_PAGE_SIZE }),
+                      ),
+                      iconAction({
+                        icon: 'next',
+                        label: t('Next page'),
+                        align: 'end',
+                        disabled: busy !== null || list.loading || !list.more,
+                        onClick: () => { void list.loadVersions(list.filterApplied ?? EMPTY_FILTER, list.page + 1) },
+                      }),
+                    )
+                  : null,
+              )
+            : null,
+          ]
+
           return h(
             'div',
             { className: 'dsh-sync' },
@@ -2345,7 +3569,12 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'dsh-sync__page-head' },
-                h('h2', { className: 'dsh-sync__page-title' }, t('Settings sync')),
+                h(
+                  'div',
+                  { className: 'dsh-sync__title-row' },
+                  h('h2', { className: 'dsh-sync__page-title' }, t('Settings sync')),
+                  repositoryLink(),
+                ),
                 h(
                   'button',
                   { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: openFeedback },
@@ -2435,20 +3664,22 @@ window.__ModuleLoader__.load({
               h(
                 'details',
                 { className: 'dsh-sync__details' },
-                h('summary', null, t('Environments on the remote')),
                 h(
-                  'div',
-                  { className: 'dsh-sync__row', style: { marginTop: 6 } },
-                  h(
-                    'button',
-                    {
-                      className: 'dsh-sync__button dsh-sync__button--secondary',
-                      type: 'button',
-                      disabled: busy !== null || !configured,
-                      onClick: () => { void findEnvironments() },
+                  'summary',
+                  { className: 'dsh-sync__summary' },
+                  h('span', { className: 'dsh-sync__summary-text' }, t('Environments on the remote')),
+                  iconAction({
+                    icon: 'refresh',
+                    label: discovered?.loading === true ? t('Looking for environments…') : t('Find environments'),
+                    busy: discovered?.loading === true,
+                    disabled: busy !== null || !configured,
+                    plain: true,
+                    onClick: (event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      void findEnvironments()
                     },
-                    discovered?.loading === true ? t('Looking for environments…') : t('Find environments'),
-                  ),
+                  }),
                 ),
                 !configured ? h('p', { className: 'dsh-sync__hint' }, configureHint()) : null,
                 discovered?.error ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, discovered.error) : null,
@@ -2468,6 +3699,13 @@ window.__ModuleLoader__.load({
                           ? format(t('This device already has an environment named {name}; rename it before joining.'), { name: entry.name })
                           : null
                         const failure = joinError?.branch === entry.branch ? joinError.message : null
+                        const ahead = Number(entry.ahead ?? 0)
+                        const behind = Number(entry.behind ?? 0)
+                        // The engine sends these only where a commit comparison
+                        // exists (the git backend); WebDAV rows carry neither.
+                        const deltaLabel = entry.ahead === undefined && entry.behind === undefined
+                          ? null
+                          : format(t('{ahead} version(s) to upload, {behind} version(s) to download'), { ahead, behind })
                         return h(
                           'li',
                           { className: 'dsh-sync__item dsh-sync__item--stacked', key: entry.branch },
@@ -2479,6 +3717,14 @@ window.__ModuleLoader__.load({
                               null,
                               h('span', { className: 'dsh-sync__path' }, environmentLabel(entry)),
                               h('span', { className: 'dsh-sync__hint', style: { marginLeft: 8 } }, entry.branch),
+                              deltaLabel !== null && (ahead > 0 || behind > 0)
+                                ? h(
+                                    'span',
+                                    { className: 'dsh-sync__delta', role: 'img', 'aria-label': deltaLabel, title: deltaLabel },
+                                    ahead > 0 ? h('span', null, '↑' + ahead) : null,
+                                    behind > 0 ? h('span', null, '↓' + behind) : null,
+                                  )
+                                : null,
                             ),
                             h(
                               'span',
@@ -2538,6 +3784,13 @@ window.__ModuleLoader__.load({
                       }),
                     )
                   : null,
+                (discovered?.environments ?? []).some((entry) => Number(entry.ahead ?? 0) + Number(entry.behind ?? 0) > 0)
+                  ? h(
+                      'p',
+                      { className: 'dsh-sync__hint', style: { marginTop: 6 } },
+                      t('↑ versions to upload · ↓ versions to download'),
+                    )
+                  : null,
                 h(
                   'p',
                   { className: 'dsh-sync__hint', style: { marginTop: 6 } },
@@ -2550,30 +3803,23 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'dsh-sync__row' },
                 currentEnvironment
-                  ? h(
-                      'button',
-                      {
-                        className: 'dsh-sync__button dsh-sync__button--secondary',
-                        type: 'button',
-                        disabled: busy !== null,
-                        onClick: () => {
-                          setRenameName(String(currentEnvironment.name ?? ''))
-                          setRenameOpen((open) => !open)
-                        },
+                  ? iconAction({
+                      icon: 'rename',
+                      label: t('Rename environment'),
+                      expanded: renameOpen,
+                      disabled: busy !== null,
+                      onClick: () => {
+                        setRenameName(String(currentEnvironment.name ?? ''))
+                        setRenameOpen((open) => !open)
                       },
-                      t('Rename environment'),
-                    )
+                    })
                   : null,
-                h(
-                  'button',
-                  {
-                    className: 'dsh-sync__button dsh-sync__button--secondary',
-                    type: 'button',
-                    disabled: busy !== null,
-                    onClick: openCreate,
-                  },
-                  t('Create environment'),
-                ),
+                iconAction({
+                  icon: 'create',
+                  label: t('Create environment'),
+                  disabled: busy !== null,
+                  onClick: openCreate,
+                }),
               ),
               renameOpen && currentEnvironment
                 ? h(
@@ -2611,211 +3857,136 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'dsh-sync__group-head' },
-              h('h3', { className: 'dsh-sync__group-title' }, t('Repository')),
+              h('h3', { className: 'dsh-sync__group-title' }, t('Remote sync')),
+              // Nothing until the first status answer, so a configured remote never
+              // flashes as unconfigured while the page loads.
+              status === null ? null : stateMark({ ok: Boolean(status.remote), label: status.remote ? t('Configured') : t('Not configured') }),
             ),
             h(
               'section',
               { className: 'dsh-sync__card' },
+              // Where snapshots go, with the connection fields folded behind it:
+              // they are set once, and the status below is what a person reads.
               h(
                 'div',
-                { className: 'dsh-sync__row' },
+                { className: 'dsh-sync__row dsh-sync__row--between' },
+                h('span', { className: 'dsh-sync__label' }, t('Sync target')),
                 h(
-                  'label',
-                  { className: 'dsh-sync__field' },
-                  h('span', { className: 'dsh-sync__label' }, t('Sync backend')),
+                  'span',
+                  { className: 'dsh-sync__row' },
+                  h('span', { className: 'dsh-sync__chip' }, backendLabel(backend)),
                   h(
-                    'select',
-                    {
-                      className: 'dsh-sync__select',
-                      value: backend,
-                      disabled: busy !== null || status === null,
-                      onChange: (event) => chooseBackend(event.target.value),
-                    },
-                    h('option', { value: 'git' }, t('Git repository')),
-                    h('option', { value: 'webdav' }, t('WebDAV')),
+                    'span',
+                    { className: 'dsh-sync__path', style: { overflowWrap: 'anywhere' } },
+                    targetText === '' ? t('Not configured') : targetText,
                   ),
+                  iconAction({
+                    icon: 'settings',
+                    label: showConnection ? t('Hide connection settings') : t('Connection settings'),
+                    expanded: showConnection,
+                    align: 'end',
+                    onClick: () => setConnectionOpen(!showConnection),
+                  }),
                 ),
               ),
-              backend === 'webdav' ? webdavFields() : gitField(),
-              h(
-                'div',
-                { className: 'dsh-sync__row' },
-                h(
-                  'label',
-                  { className: 'dsh-sync__switch' },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: config.autoPush === true,
-                    onChange: (event) => setDraft({ ...config, autoPush: event.target.checked }),
-                  }),
-                  t('Automatic upload'),
-                ),
-                h(
-                  'label',
-                  { className: 'dsh-sync__switch' },
-                  h('input', {
-                    type: 'checkbox',
-                    checked: config.autoPull !== false,
-                    onChange: (event) => setDraft({ ...config, autoPull: event.target.checked }),
-                  }),
-                  t('Check on startup'),
-                ),
-                h(
-                  'label',
-                  { className: 'dsh-sync__switch' },
-                  t('Upload interval'),
-                  h('input', {
-                    className: 'dsh-sync__input',
-                    style: { width: 64 },
-                    type: 'number',
-                    min: 1,
-                    step: 1,
-                    value: config.uploadIntervalValue ?? 1,
-                    // An empty field while typing stays empty; the engine clamps
-                    // whatever reaches it to the supported range on save.
-                    onChange: (event) =>
-                      setDraft({
-                        ...config,
-                        uploadIntervalValue:
-                          event.target.value === '' ? '' : Math.trunc(Number(event.target.value)),
-                      }),
-                  }),
-                  h(
-                    'select',
-                    {
-                      className: 'dsh-sync__select',
-                      value: config.uploadIntervalUnit ?? 'hour',
-                      onChange: (event) => setDraft({ ...config, uploadIntervalUnit: event.target.value }),
-                    },
-                    h('option', { value: 'hour' }, t('hours')),
-                    h('option', { value: 'day' }, t('days')),
-                  ),
-                ),
-                h(
-                  'button',
-                  {
-                    className: 'dsh-sync__button dsh-sync__button--secondary',
-                    type: 'button',
-                    disabled: busy !== null || status === null,
-                    onClick: saveConfig,
-                  },
-                  t('Save'),
-                ),
-              ),
-              h('p', { className: 'dsh-sync__hint' }, t('A change on this device is uploaded once the interval has passed.')),
-            ),
-            h(
-              'div',
-              { className: 'dsh-sync__group-head' },
-              h('h3', { className: 'dsh-sync__group-title' }, t('Plugin data')),
-            ),
-            h(
-              'section',
-              { className: 'dsh-sync__card' },
-              h('p', { className: 'dsh-sync__hint' }, t('Files and folders under the Harness home that plugins keep their own settings in.')),
-              (status?.dataPaths ?? []).length === 0
-                ? h('p', { className: 'dsh-sync__hint' }, t('No data paths yet.'))
-                : h(
-                    'ul',
-                    { className: 'dsh-sync__list' },
-                    (status?.dataPaths ?? []).map((row) =>
+              showConnection
+                ? h(
+                    'div',
+                    { className: 'dsh-sync__stack' },
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
                       h(
-                        'li',
-                        { className: 'dsh-sync__item', key: row.key },
+                        'label',
+                        { className: 'dsh-sync__field' },
+                        h('span', { className: 'dsh-sync__label' }, t('Sync backend')),
                         h(
-                          'span',
-                          null,
-                          h('span', { className: 'dsh-sync__path' }, row.key),
-                          h(
-                            'span',
-                            { className: 'dsh-sync__chip', style: { marginLeft: 8 } },
-                            row.exists === false
-                              ? t('local-only')
-                              : row.kind === 'directory'
-                                ? format(t('{size} in {count} file(s)'), { size: formatBytes(row.bytes ?? 0), count: row.files ?? 0 })
-                                : formatBytes(row.bytes ?? 0),
-                          ),
-                        ),
-                        h(
-                          'button',
-                          { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => removePath(row.key) },
-                          t('Remove'),
+                          'select',
+                          {
+                            className: 'dsh-sync__select',
+                            value: backend,
+                            disabled: busy !== null || status === null,
+                            onChange: (event) => chooseBackend(event.target.value),
+                          },
+                          h('option', { value: 'git' }, t('Git repository')),
+                          h('option', { value: 'webdav' }, t('WebDAV')),
                         ),
                       ),
                     ),
-                  ),
-              h(
-                'div',
-                { className: 'dsh-sync__row' },
-                h(
-                  'button',
-                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: openPicker },
-                  t('Browse…'),
-                ),
-              ),
-              (status?.knownData ?? []).filter((row) => !(status?.config?.dataPaths ?? []).includes(row.path)).length > 0
-                ? h(
-                    'details',
-                    { className: 'dsh-sync__details' },
-                    h('summary', null, t('Reference list')),
+                    backend === 'webdav' ? webdavFields() : gitField(),
                     h(
-                      'ul',
-                      { className: 'dsh-sync__list', style: { marginTop: 8 } },
-                      (status?.knownData ?? [])
-                        .filter((row) => !(status?.config?.dataPaths ?? []).includes(row.path))
-                        .map((row) =>
-                          h(
-                            'li',
-                            { className: 'dsh-sync__item', key: row.path },
-                            h(
-                              'span',
-                              { className: 'dsh-sync__path' },
-                              `${t(KNOWN_LABEL[row.id] ?? row.path)} · ${row.path}${row.exists === false ? '' : ` · ${formatBytes(row.bytes ?? 0)}`}`,
-                            ),
-                            h(
-                              'button',
-                              { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => { void choosePath(row.path) } },
-                              t('Add'),
-                            ),
-                          ),
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h(
+                        'label',
+                        { className: 'dsh-sync__switch' },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: config.autoPush === true,
+                          onChange: (event) => setDraft({ ...config, autoPush: event.target.checked }),
+                        }),
+                        t('Automatic upload'),
+                      ),
+                      h(
+                        'label',
+                        { className: 'dsh-sync__switch' },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: config.autoPull !== false,
+                          onChange: (event) => setDraft({ ...config, autoPull: event.target.checked }),
+                        }),
+                        t('Check on startup'),
+                      ),
+                      h(
+                        'label',
+                        { className: 'dsh-sync__switch' },
+                        t('Upload interval'),
+                        h('input', {
+                          className: 'dsh-sync__input',
+                          style: { width: 64 },
+                          type: 'number',
+                          min: 1,
+                          step: 1,
+                          value: config.uploadIntervalValue ?? 1,
+                          // An empty field while typing stays empty; the engine clamps
+                          // whatever reaches it to the supported range on save.
+                          onChange: (event) =>
+                            setDraft({
+                              ...config,
+                              uploadIntervalValue:
+                                event.target.value === '' ? '' : Math.trunc(Number(event.target.value)),
+                            }),
+                        }),
+                        h(
+                          'select',
+                          {
+                            className: 'dsh-sync__select',
+                            value: config.uploadIntervalUnit ?? 'hour',
+                            onChange: (event) => setDraft({ ...config, uploadIntervalUnit: event.target.value }),
+                          },
+                          h('option', { value: 'hour' }, t('hours')),
+                          h('option', { value: 'day' }, t('days')),
                         ),
+                      ),
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--secondary',
+                          type: 'button',
+                          disabled: busy !== null || status === null,
+                          onClick: saveConfig,
+                        },
+                        t('Save'),
+                      ),
                     ),
+                    h('p', { className: 'dsh-sync__hint' }, t('A change on this device is uploaded once the interval has passed.')),
                   )
                 : null,
-            ),
-            h(
-              'div',
-              { className: 'dsh-sync__group-head' },
-              h('h3', { className: 'dsh-sync__group-title' }, t('Status')),
-              h(
-                'span',
-                { className: 'dsh-sync__chip' },
-                status?.remote ? t('Configured') : t('Not configured'),
-              ),
-            ),
-            h(
-              'section',
-              { className: 'dsh-sync__card' },
               status === null
                 ? h('p', { className: 'dsh-sync__hint' }, busy === null && error ? t('The settings API is unavailable. Reload the page after the Host finishes starting.') : t('Loading…'))
                 : h(
                     'div',
                     { className: 'dsh-sync__stack' },
-                    h(
-                      'div',
-                      { className: 'dsh-sync__row dsh-sync__row--between' },
-                      h('span', { className: 'dsh-sync__label' }, t('Sync target')),
-                      h(
-                        'span',
-                        { className: 'dsh-sync__row' },
-                        h('span', { className: 'dsh-sync__chip' }, backendLabel(backend)),
-                        h(
-                          'span',
-                          { className: 'dsh-sync__path', style: { overflowWrap: 'anywhere' } },
-                          targetText === '' ? t('Not configured') : targetText,
-                        ),
-                      ),
-                    ),
                     h(
                       'div',
                       { className: 'dsh-sync__row dsh-sync__row--between' },
@@ -2896,6 +4067,20 @@ window.__ModuleLoader__.load({
                       ? h(
                           'div',
                           { style: { marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 } },
+                          // Above the list: the diff is reachable without scrolling
+                          // past every pending file, and still before the download.
+                          seedPending
+                            ? null
+                            : h(
+                                'div',
+                                { className: 'dsh-sync__row' },
+                                iconAction({
+                                  icon: 'diff',
+                                  label: t('View diff'),
+                                  disabled: busy !== null,
+                                  onClick: () => { void showPendingDiff() },
+                                }),
+                              ),
                           h(
                             'ul',
                             { className: 'dsh-sync__list' },
@@ -2908,24 +4093,6 @@ window.__ModuleLoader__.load({
                               ),
                             ),
                           ),
-                          // The download is immediate unless it refuses, so the diff
-                          // has to be reachable before the button is pressed.
-                          seedPending
-                            ? null
-                            : h(
-                                'div',
-                                { className: 'dsh-sync__row' },
-                                h(
-                                  'button',
-                                  {
-                                    className: 'dsh-sync__button dsh-sync__button--secondary',
-                                    type: 'button',
-                                    disabled: busy !== null,
-                                    onClick: () => { void showPendingDiff() },
-                                  },
-                                  t('View diff'),
-                                ),
-                              ),
                         )
                       : null,
                   ),
@@ -2936,400 +4103,221 @@ window.__ModuleLoader__.load({
                   ? format(t('Uploads and downloads apply to {name} ({branch}).'), { name: environmentLabel(currentEnvironment), branch: currentEnvironment.branch })
                   : t('Create an environment to start syncing.'),
               ),
+              // The sync actions are icons with their name in a tooltip: the line above
+              // already names the target, so the buttons need not repeat it in words.
               h(
                 'div',
                 { className: 'dsh-sync__row' },
-                h(
-                  'button',
-                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null || !configured || !currentEnvironment, onClick: check },
-                  busy === 'check' ? t('Checking…') : t('Check'),
-                ),
-                h(
-                  'button',
-                  { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null || !configured || !currentEnvironment, onClick: upload },
-                  busy === 'upload'
+                iconAction({
+                  icon: 'check',
+                  label: busy === 'check' ? t('Checking…') : t('Check'),
+                  busy: busy === 'check',
+                  disabled: busy !== null || !configured || !currentEnvironment,
+                  onClick: check,
+                }),
+                iconAction({
+                  icon: 'upload',
+                  label: busy === 'upload'
                     ? t('Uploading…')
                     : currentEnvironment
                       ? format(t('Upload to {name}'), { name: environmentLabel(currentEnvironment) })
                       : t('Upload'),
-                ),
-                h(
-                  'button',
-                  { className: 'dsh-sync__button dsh-sync__button--primary', type: 'button', disabled: busy !== null || !configured || !currentEnvironment, onClick: () => download(false) },
-                  busy === 'download' ? t('Downloading…') : t('Download and apply'),
-                ),
-              ),
-              h(
-                'div',
-                { className: 'dsh-sync__row' },
-                h(
-                  'button',
-                  {
-                    className: 'dsh-sync__button dsh-sync__button--secondary',
-                    type: 'button',
-                    disabled: busy !== null || status?.rollback === undefined,
-                    title: status?.rollback ? format(t('Rollback point: {at}'), { at: formatTime(status.rollback.createdAt) }) : t('No rollback point'),
-                    onClick: rollback,
-                  },
-                  busy === 'rollback' ? t('Rolling back…') : t('Roll back'),
-                ),
-                h(
-                  'span',
-                  { className: 'dsh-sync__hint' },
-                  status?.rollback
+                  busy: busy === 'upload',
+                  disabled: busy !== null || !configured || !currentEnvironment,
+                  onClick: upload,
+                }),
+                iconAction({
+                  icon: 'download',
+                  tone: 'primary',
+                  label: busy === 'download' ? t('Downloading…') : t('Download and apply'),
+                  busy: busy === 'download',
+                  disabled: busy !== null || !configured || !currentEnvironment,
+                  onClick: () => download(false),
+                }),
+                h('span', { className: 'dsh-sync__divider', 'aria-hidden': 'true' }),
+                iconAction({
+                  icon: 'rollback',
+                  label: busy === 'rollback' ? t('Rolling back…') : t('Roll back'),
+                  hint: status?.rollback
                     ? format(t('A backup taken before the download is kept at {path}.'), { path: status.rollback.dir })
                     : t('No rollback point'),
-                ),
-                status?.synced === false && status?.ownConfig?.hasOwn === true
-                  ? h('span', { className: 'dsh-sync__hint dsh-sync__warn' }, t('This device has its own configuration; the first download asks before replacing it.'))
-                  : null,
+                  busy: busy === 'rollback',
+                  disabled: busy !== null || status?.rollback === undefined,
+                  onClick: () => rollback('remote'),
+                }),
               ),
-              notice
-                ? h(
-                    'div',
-                    { className: `dsh-sync__hint dsh-sync__${notice.tone === 'ok' ? 'ok' : notice.tone === 'warn' ? 'warn' : 'error'}` },
-                    h('div', null, notice.message),
-                    notice.confirmation
-                      ? h(
-                          'div',
-                          { className: 'dsh-sync__confirm' },
-                          notice.confirmation.willWrite.length > 0
-                            ? h('div', { className: 'dsh-sync__hint' }, format(t('The download will write: {files}'), { files: notice.confirmation.willWrite.join(', ') }))
-                            : null,
-                          notice.confirmation.willDelete.length > 0
-                            ? h('div', { className: 'dsh-sync__hint' }, format(t('The download will delete: {files}'), { files: notice.confirmation.willDelete.join(', ') }))
-                            : null,
-                          notice.confirmation.reason === 'compatibility' ? compatibilityDetails(notice.compatibility) : null,
-                          (notice.confirmation.drift ?? []).length > 0
-                            ? h(
-                                'div',
-                                { className: 'dsh-sync__hint dsh-sync__warn' },
-                                format(t('This device has unsynced edits to: {files}'), {
-                                  files: notice.confirmation.drift.map((row) => row.file).join(', '),
-                                }),
-                              )
-                            : null,
-                          (notice.confirmation.ownConfig?.patchRows ?? 0) > 0
-                            ? h('div', { className: 'dsh-sync__hint' }, format(t('{count} patch row(s) in cordis.patch.yml'), { count: notice.confirmation.ownConfig.patchRows }))
-                            : null,
-                          (notice.confirmation.ownConfig?.extraDependencies?.length ?? 0) > 0
-                            ? h('div', { className: 'dsh-sync__hint' }, format(t('Plugins this device has and the repository does not: {files}'), { files: notice.confirmation.ownConfig.extraDependencies.join(', ') }))
-                            : null,
-                          h(
-                            'div',
-                            { className: 'dsh-sync__row', style: { marginTop: 4 } },
-                            h(
-                              'button',
-                              {
-                                className: 'dsh-sync__button dsh-sync__button--primary',
-                                type: 'button',
-                                disabled: busy !== null,
-                                onClick: () => (
-                                  notice.confirmation.reason === 'compatibility' ? download(true, true) : download(true)
-                                ),
-                              },
-                              notice.confirmation.reason === 'compatibility' ? t('Download anyway') : t('Overwrite and apply'),
-                            ),
-                            h(
-                              'button',
-                              { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', disabled: busy !== null, onClick: () => setNotice(null) },
-                              t('Cancel'),
-                            ),
-                          ),
-                        )
-                      : null,
-                    notice.compatibility
-                      && !notice.confirmation
-                      && ((notice.compatibility.reasons ?? []).length > 0 || (notice.compatibility.unresolved ?? []).length > 0)
-                      ? h('div', { className: 'dsh-sync__confirm' }, compatibilityDetails(notice.compatibility))
-                      : null,
-                    notice.restartRequired
-                      ? h(
-                          'div',
-                          { className: 'dsh-sync__hint', style: { marginTop: 8 } },
-                          h('strong', null, `${t('Restart required')}: `),
-                          format(t('Run `dsh {profile}` again (or restart the desktop app) to load the downloaded configuration.'), {
-                            profile: status?.profile ?? 'web',
-                          }),
-                        )
-                      : null,
-                    notice.backupDir
-                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('A backup taken before the download is kept at {path}.'), { path: notice.backupDir }))
-                      : null,
-                    notice.removed?.length
-                      ? h(
-                          'div',
-                          { className: 'dsh-sync__hint', style: { marginTop: 6 } },
-                          notice.mode === 'restore'
-                            ? format(t('This version does not carry these files, so they were removed: {files}'), {
-                                files: notice.removed.join(', '),
-                              })
-                            : format(
-                                notice.removed.length === 1
-                                  ? t('The download deleted this file, which the repository does not carry: {files}')
-                                  : t('The download removed these files, which the repository does not carry: {files}'),
-                                { files: notice.removed.join(', ') },
-                              ),
-                        )
-                      : null,
-                    notice.restored?.length
-                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('Restored: {files}'), { files: notice.restored.join(', ') }))
-                      : null,
-                    notice.removedAgain?.length
-                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('Deleted again: {files}'), { files: notice.removedAgain.join(', ') }))
-                      : null,
-                    notice.install
-                      ? h(
-                          'div',
-                          { className: `dsh-sync__hint ${notice.install.ok ? 'dsh-sync__ok' : 'dsh-sync__error'}`, style: { marginTop: 6 } },
-                          notice.install.ok
-                            ? t('Packages installed.')
-                            : format(t('The package install failed: {log}'), { log: String(notice.install.log ?? '').slice(-400) }),
-                        )
-                      : null,
-                    notice.remaining > 0
-                      ? h('div', { className: 'dsh-sync__hint', style: { marginTop: 6 } }, format(t('{count} earlier rollback point(s) remain available.'), { count: notice.remaining }))
-                      : null,
-                    notice.notes?.length
-                      ? h('details', { className: 'dsh-sync__details', style: { marginTop: 8 } }, h('summary', null, t('Notes')), h('pre', null, notice.notes.join('\n')))
-                      : null,
-                    notice.conflicts?.length
-                      ? h('details', { className: 'dsh-sync__details', style: { marginTop: 8 } }, h('summary', null, t('Conflicts')), h('pre', null, notice.conflicts.join('\n')))
-                      : null,
-                    notice.findings?.length
-                      ? h(
-                          'details',
-                          { className: 'dsh-sync__details', style: { marginTop: 8 } },
-                          h('summary', null, t('Findings')),
-                          h('pre', null, notice.findings.map((finding) => `${finding.path}:${finding.line} ${finding.kind} ${finding.preview}`).join('\n')),
-                        )
-                      : null,
-                  )
+              status?.synced === false && status?.ownConfig?.hasOwn === true
+                ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('This device has its own configuration; the first download asks before replacing it.'))
                 : null,
-              error ? h('div', { className: 'dsh-sync__hint dsh-sync__error' }, error) : null,
+              notice?.card !== 'archive' ? noticeView() : null,
+              error && notice?.card !== 'archive' ? h('div', { className: 'dsh-sync__hint dsh-sync__error' }, error) : null,
+              // The version list is a lookup, not a status: it stays folded, and
+              // nothing is read from the Host until the reader opens it.
+              ...versionPanel(remoteList, 'remote', {
+                ready: configured && Boolean(currentEnvironment),
+                readyHint: !configured ? configureHint() : t('Select an environment first.'),
+                readyWarn: configured,
+                foldHint: currentEnvironment
+                  ? format(t('Versions of {name} ({branch}).'), { name: environmentLabel(currentEnvironment), branch: currentEnvironment.branch })
+                  : t('Every upload is a version.'),
+                intro: t('Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.'),
+                note: remoteHistory ? null : t('History comes from this device\'s own sync records; a version another device uploaded appears only after you check or download it.'),
+                rowLabel: (version) => formatTime(version.at) + ' · ' + version.short,
+              }),
             ),
             h(
               'div',
               { className: 'dsh-sync__group-head' },
-              h('h3', { className: 'dsh-sync__group-title' }, t('Version history')),
+              h('h3', { className: 'dsh-sync__group-title' }, t('Portable archive')),
             ),
             h(
               'section',
               { className: 'dsh-sync__card' },
+              h('p', { className: 'dsh-sync__hint' }, t('Each .zip in the archive folder is one version of this device\'s configuration. It is kept apart from remote sync: exporting, loading and restoring never touch the repository or its history.')),
+              h('span', { className: 'dsh-sync__label' }, t('Archive folder')),
+              // The path takes the row and wraps inside it, so the picker icon stays
+              // on the same line however long the folder is.
               h(
                 'div',
-                { className: 'dsh-sync__row dsh-sync__row--between' },
-                h(
-                  'p',
-                  { className: 'dsh-sync__hint' },
-                  t('Every upload is a version. Restoring one writes its configuration to this device; the current configuration is backed up first.'),
-                ),
-                h(
-                  'button',
-                  {
-                    className: 'dsh-sync__button dsh-sync__button--secondary',
-                    type: 'button',
-                    disabled: busy !== null || !configured,
-                    onClick: () => { void loadVersions(filterApplied ?? EMPTY_FILTER, page) },
-                  },
-                  loadingVersions ? t('Loading versions…') : t('Refresh'),
-                ),
+                { className: 'dsh-sync__row', style: { flexWrap: 'nowrap', alignItems: 'center' } },
+                h('span', { className: 'dsh-sync__path', title: status?.archive?.dir ?? '', style: { flex: 1, minWidth: 0, overflowWrap: 'anywhere' } }, status?.archive?.dir ?? '…'),
+                iconAction({
+                  icon: 'browse',
+                  label: t('Choose the archive folder'),
+                  align: 'end',
+                  disabled: busy !== null || status === null,
+                  onClick: () => { void openFsPicker('dir', status?.archive?.dir) },
+                }),
               ),
-              remoteHistory
-                ? null
-                : h(
-                    'p',
-                    { className: 'dsh-sync__hint' },
-                    t('History comes from this device\'s own sync records; a version another device uploaded appears only after you check or download it.'),
-                  ),
-              currentEnvironment
-                ? h(
-                    'p',
-                    { className: 'dsh-sync__hint' },
-                    format(t('Versions of {name} ({branch}).'), { name: environmentLabel(currentEnvironment), branch: currentEnvironment.branch }),
-                  )
-                : null,
               h(
                 'div',
                 { className: 'dsh-sync__row' },
-                h(
-                  'label',
-                  { className: 'dsh-sync__field dsh-sync__field--day' },
-                  h('span', { className: 'dsh-sync__label' }, t('From day')),
-                  h('input', {
-                    className: 'dsh-sync__input',
-                    type: 'date',
-                    value: filterDraft.from,
-                    max: filterDraft.to === '' ? undefined : filterDraft.to,
-                    disabled: !configured || loadingVersions,
-                    onChange: (event) => setFilterDraft({ ...filterDraft, from: event.target.value }),
-                  }),
-                ),
-                h(
-                  'label',
-                  { className: 'dsh-sync__field dsh-sync__field--day' },
-                  h('span', { className: 'dsh-sync__label' }, t('To day')),
-                  h('input', {
-                    className: 'dsh-sync__input',
-                    type: 'date',
-                    value: filterDraft.to,
-                    min: filterDraft.from === '' ? undefined : filterDraft.from,
-                    disabled: !configured || loadingVersions,
-                    onChange: (event) => setFilterDraft({ ...filterDraft, to: event.target.value }),
-                  }),
-                ),
-                h(
-                  'div',
-                  { className: 'dsh-sync__row' },
-                  h('span', { className: 'dsh-sync__label' }, t('Plugin compatibility')),
-                  VERSION_STATUSES.map((status) =>
-                    h(
-                      'label',
-                      { className: 'dsh-sync__switch', key: status },
-                      h('input', {
-                        type: 'checkbox',
-                        checked: filterDraft.compatibility.includes(status),
-                        disabled: !configured || loadingVersions,
-                        onChange: (event) => setFilterDraft({
-                          ...filterDraft,
-                          compatibility: event.target.checked
-                            ? [...filterDraft.compatibility, status]
-                            : filterDraft.compatibility.filter((entry) => entry !== status),
-                        }),
-                      }),
-                      compatibilityLabel(status),
-                    ),
-                  ),
-                ),
-                h(
-                  'button',
-                  {
-                    className: 'dsh-sync__button dsh-sync__button--secondary',
-                    type: 'button',
-                    disabled: busy !== null || !configured || loadingVersions,
-                    onClick: () => { void loadVersions(filterDraft, 1) },
-                  },
-                  t('Filter'),
-                ),
-                h(
-                  'button',
-                  {
-                    className: 'dsh-sync__button dsh-sync__button--secondary',
-                    type: 'button',
-                    disabled: busy !== null || !configured || loadingVersions || isEmptyFilter(filterDraft),
-                    onClick: () => {
-                      setFilterDraft(EMPTY_FILTER)
-                      void loadVersions(EMPTY_FILTER, 1)
-                    },
-                  },
-                  t('All versions'),
-                ),
+                iconAction({
+                  icon: 'export',
+                  label: busy === 'export-archive' ? t('Exporting…') : t('Export archive'),
+                  busy: busy === 'export-archive',
+                  disabled: busy !== null || !currentEnvironment,
+                  onClick: exportArchive,
+                }),
+                iconAction({
+                  icon: 'load',
+                  label: busy === 'load-archive' ? t('Loading…') : t('Load a zip'),
+                  hint: t('Copies a .zip into the archive folder; nothing is applied.'),
+                  busy: busy === 'load-archive',
+                  disabled: busy !== null || status === null,
+                  onClick: () => { void openFsPicker('zip', '') },
+                }),
+                h('span', { className: 'dsh-sync__divider', 'aria-hidden': 'true' }),
+                iconAction({
+                  icon: 'rollback',
+                  label: busy === 'archive-rollback' ? t('Rolling back…') : t('Roll back the archive restore'),
+                  hint: status?.archive?.rollback
+                    ? format(t('Undoes the archive restore from {at}.'), { at: formatTime(status.archive.rollback.createdAt) })
+                    : t('No rollback point'),
+                  busy: busy === 'archive-rollback',
+                  align: 'end',
+                  disabled: busy !== null || status?.archive?.rollback === undefined,
+                  onClick: () => rollback('archive'),
+                }),
               ),
-              versionsError ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, versionsError) : null,
-              appliedFilterText ? h('p', { className: 'dsh-sync__hint' }, appliedFilterText) : null,
-              versionsScanLimited && filterApplied !== null && filterApplied.compatibility.length > 0
-                ? h(
-                    'p',
-                    { className: 'dsh-sync__hint dsh-sync__warn' },
-                    format(t('Only the newest {count} versions were examined; older ones may match.'), { count: versionsScanned }),
-                  )
-                : null,
-              !configured
-                ? h('p', { className: 'dsh-sync__hint' }, configureHint())
-                : !currentEnvironment
-                  ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('Select an environment first.'))
-                : versions === null || loadingVersions
-                  ? h('p', { className: 'dsh-sync__hint' }, t('Loading versions…'))
-                  : (versions ?? []).length === 0
-                    ? h(
-                        'p',
-                        { className: 'dsh-sync__hint' },
-                        page > 1
-                          ? t('No versions on this page.')
-                          : filterApplied
-                            ? t('No versions match this filter.')
-                            : t('No versions yet.'),
-                      )
-                    : h(
-                        'ul',
-                        { className: 'dsh-sync__list' },
-                        versions.map((version) => {
-                          const compatibility = version.compatibility
-                          return h(
-                            'li',
-                            { className: 'dsh-sync__item', key: version.hash },
-                            h(
-                              'div',
-                              { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-                              h(
-                                'div',
-                                null,
-                                h('span', { className: 'dsh-sync__path' }, formatTime(version.at) + ' · ' + version.short),
-                                h(
-                                  'span',
-                                  { className: compatibilityClass(compatibility?.status), style: { marginLeft: 8 } },
-                                  compatibilityLabel(compatibility?.status),
-                                ),
-                              ),
-                              compatibility && compatibility.status !== 'ok'
-                                ? compatibilityDetails(compatibility)
-                                : null,
-                            ),
-                            h(
-                              'div',
-                              { className: 'dsh-sync__row' },
-                              h(
-                                'button',
-                                {
-                                  className: 'dsh-sync__button dsh-sync__button--secondary',
-                                  type: 'button',
-                                  disabled: busy !== null,
-                                  onClick: () => { void showDiff(version) },
-                                },
-                                t('View diff'),
-                              ),
-                              h(
-                                'button',
-                                {
-                                  className: 'dsh-sync__button dsh-sync__button--secondary',
-                                  type: 'button',
-                                  disabled: busy !== null,
-                                  onClick: () => { void previewRestore(version) },
-                                },
-                                busy === 'restore-preview' ? t('Loading…') : t('Restore'),
-                              ),
-                            ),
-                          )
+              notice?.card === 'archive' ? noticeView() : null,
+              error && notice?.card === 'archive' ? h('div', { className: 'dsh-sync__hint dsh-sync__error' }, error) : null,
+              ...versionPanel(archiveList, 'archive', {
+                ready: true,
+                foldHint: t('Every export or loaded zip is a version.'),
+                intro: t('Restoring an archive writes it to this device; the current configuration is backed up first and the archive rollback undoes it.'),
+                note: archiveList.skipped && (archiveList.skipped.foreign > 0 || archiveList.skipped.corrupt > 0)
+                  ? format(t('Not listed: {foreign} archive(s) of another profile, {corrupt} unreadable file(s).'), archiveList.skipped)
+                  : null,
+                rowLabel: (version) => formatTime(version.at) + ' · ' + environmentArchiveLabel(version),
+                rowDetail: (version) => h('span', { className: 'dsh-sync__hint', title: version.id }, version.id),
+              }),
+            ),
+            h(
+              'div',
+              { className: 'dsh-sync__group-head' },
+              h('h3', { className: 'dsh-sync__group-title' }, t('Plugin data')),
+            ),
+            h(
+              'section',
+              { className: 'dsh-sync__card' },
+              // The browse action sits with the hint, above the list: a long
+              // data-path list must never push it out of sight.
+              h(
+                'div',
+                { className: 'dsh-sync__row dsh-sync__row--between' },
+                h('p', { className: 'dsh-sync__hint' }, t('Files and folders under the Harness home that plugins keep their own settings in.')),
+                iconAction({
+                  icon: 'browse',
+                  label: t('Browse…'),
+                  disabled: busy !== null,
+                  onClick: openPicker,
+                }),
+              ),
+              (status?.dataPaths ?? []).length === 0
+                ? h('p', { className: 'dsh-sync__hint' }, t('No data paths yet.'))
+                : h(
+                    'ul',
+                    { className: 'dsh-sync__list' },
+                    (status?.dataPaths ?? []).map((row) =>
+                      h(
+                        'li',
+                        { className: 'dsh-sync__item', key: row.key },
+                        h(
+                          'span',
+                          null,
+                          h('span', { className: 'dsh-sync__path' }, row.key),
+                          h(
+                            'span',
+                            { className: 'dsh-sync__chip', style: { marginLeft: 8 } },
+                            row.exists === false
+                              ? t('local-only')
+                              : row.kind === 'directory'
+                                ? format(t('{size} in {count} file(s)'), { size: formatBytes(row.bytes ?? 0), count: row.files ?? 0 })
+                                : formatBytes(row.bytes ?? 0),
+                          ),
+                        ),
+                        iconAction({
+                          glyph: rowIcon('delete'),
+                          label: t('Remove'),
+                          plain: true,
+                          danger: true,
+                          align: 'end',
+                          disabled: busy !== null,
+                          onClick: () => removePath(row.key),
                         }),
                       ),
-              page > 1 || (versionsMore && (versions ?? []).length > 0)
+                    ),
+                  ),
+              (status?.knownData ?? []).filter((row) => !(status?.config?.dataPaths ?? []).includes(row.path)).length > 0
                 ? h(
-                    'div',
-                    { className: 'dsh-sync__row dsh-sync__row--between', style: { marginTop: 8 } },
+                    'details',
+                    { className: 'dsh-sync__details' },
+                    h('summary', null, t('Reference list')),
                     h(
-                      'button',
-                      {
-                        className: 'dsh-sync__button dsh-sync__button--secondary',
-                        type: 'button',
-                        disabled: busy !== null || loadingVersions || page <= 1,
-                        onClick: () => { void loadVersions(filterApplied ?? EMPTY_FILTER, page - 1) },
-                      },
-                      t('Previous page'),
-                    ),
-                    h(
-                      'span',
-                      { className: 'dsh-sync__hint' },
-                      format(t('Page {page} · {count} per page'), { page, count: VERSION_PAGE_SIZE }),
-                    ),
-                    h(
-                      'button',
-                      {
-                        className: 'dsh-sync__button dsh-sync__button--secondary',
-                        type: 'button',
-                        disabled: busy !== null || loadingVersions || !versionsMore,
-                        onClick: () => { void loadVersions(filterApplied ?? EMPTY_FILTER, page + 1) },
-                      },
-                      t('Next page'),
+                      'ul',
+                      { className: 'dsh-sync__list', style: { marginTop: 8 } },
+                      (status?.knownData ?? [])
+                        .filter((row) => !(status?.config?.dataPaths ?? []).includes(row.path))
+                        .map((row) =>
+                          h(
+                            'li',
+                            { className: 'dsh-sync__item', key: row.path },
+                            h(
+                              'span',
+                              { className: 'dsh-sync__path' },
+                              `${t(KNOWN_LABEL[row.id] ?? row.path)} · ${row.path}${row.exists === false ? '' : ` · ${formatBytes(row.bytes ?? 0)}`}`,
+                            ),
+                            iconAction({
+                              glyph: rowIcon('join'),
+                              label: t('Add'),
+                              plain: true,
+                              align: 'end',
+                              disabled: busy !== null,
+                              onClick: () => { void choosePath(row.path) },
+                            }),
+                          ),
+                        ),
                     ),
                   )
                 : null,
@@ -3452,7 +4440,7 @@ window.__ModuleLoader__.load({
                         ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('This version cannot be verified on this device.'))
                         : null,
                     restoreCandidate.pending.length === 0
-                      ? h('p', { className: 'dsh-sync__hint' }, t('This device already matches that version.'))
+                      ? h('p', { className: 'dsh-sync__hint' }, restoreCandidate.source === 'archive' ? t('This device\'s configuration already has the same content as this archive.') : t('This device already matches that version.'))
                       : h(
                           'div',
                           null,
@@ -3460,7 +4448,7 @@ window.__ModuleLoader__.load({
                           // lists the files, and opening a file shows its patch. The two
                           // sentences below stay as the fallback for a preview without one.
                           restoreCandidate.changes
-                            ? renderChangeSet(restoreCandidate.changes, t('This device already matches that version.'))
+                            ? renderChangeSet(restoreCandidate.changes, t(restoreCandidate.source === 'archive' ? 'This device\'s configuration already has the same content as this archive.' : 'This device already matches that version.'))
                             : h(
                                 'div',
                                 null,
@@ -3521,6 +4509,18 @@ window.__ModuleLoader__.load({
                             ? t('Force restore')
                             : t('Restore'),
                       ),
+                      restoreCandidate.compatibility?.status === 'conflict' && restoreCandidate.pending.length > 0
+                        ? h(
+                            'button',
+                            {
+                              className: 'dsh-sync__button dsh-sync__button--secondary',
+                              type: 'button',
+                              disabled: busy !== null,
+                              onClick: () => void reviewRestoreRepair(),
+                            },
+                            t('Restore with repairs…'),
+                          )
+                        : null,
                       h(
                         'button',
                         {
@@ -3530,6 +4530,198 @@ window.__ModuleLoader__.load({
                           onClick: () => setRestoreCandidate(null),
                         },
                         t('Close'),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+            repairOpen
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog', role: 'dialog', 'aria-label': t('Repair plugin compatibility') },
+                    h('strong', null, t('Repair plugin compatibility')),
+                    h(
+                      'p',
+                      { className: 'dsh-sync__hint dsh-sync__error' },
+                      format(t('This repository configuration has plugin conflicts with this DSH ({version}).'), {
+                        version: repairOpen.compatibility?.runtimeVersion ?? '',
+                      }),
+                    ),
+                    compatibilityDetails(repairOpen.compatibility),
+                    repairOpen.stale
+                      ? h('p', { className: 'dsh-sync__hint dsh-sync__warn' }, t('The repair options changed since they were shown. Review them again.'))
+                      : null,
+                    repairOpen.repair?.runtime?.version
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__confirm' },
+                          h(
+                            'div',
+                            null,
+                            h('strong', null, t('Switch DSH to a compatible version')),
+                            h('span', { className: 'dsh-sync__chip dsh-sync__chip--ok', style: { marginLeft: 8 } }, t('Recommended')),
+                          ),
+                          h(
+                            'div',
+                            { className: 'dsh-sync__hint' },
+                            format(t('DSH {version} accepts every plugin in this configuration. Switch DSH yourself; this page changes nothing until you do.'), {
+                              version: repairOpen.repair.runtime.version,
+                            }),
+                          ),
+                          repairOpen.repair.runtime.kind === 'desktop'
+                            ? h(
+                                'div',
+                                { className: 'dsh-sync__hint' },
+                                format(t('Use the updater of the DSH desktop app to install version {version}, then download again.'), {
+                                  version: repairOpen.repair.runtime.version,
+                                }),
+                              )
+                            : repairOpen.repair.runtime.command
+                              ? h(
+                                  'div',
+                                  null,
+                                  h('div', { className: 'dsh-sync__hint' }, t('Run this command to switch, then download again:')),
+                                  h('pre', { className: 'dsh-sync__details' }, String(repairOpen.repair.runtime.command)),
+                                  h(
+                                    'button',
+                                    {
+                                      className: 'dsh-sync__button dsh-sync__button--secondary',
+                                      type: 'button',
+                                      onClick: () => void copyRuntimeCommand(String(repairOpen.repair.runtime.command)),
+                                    },
+                                    repairOpen.copied ? t('Copied.') : t('Copy command'),
+                                  ),
+                                )
+                              : null,
+                          h(
+                            'div',
+                            { className: 'dsh-sync__row' },
+                            h(
+                              'button',
+                              {
+                                className: 'dsh-sync__button dsh-sync__button--primary',
+                                type: 'button',
+                                disabled: busy !== null,
+                                onClick: () => setRepairOpen(null),
+                              },
+                              t('Switch DSH myself'),
+                            ),
+                          ),
+                        )
+                      : null,
+                    (repairOpen.repair?.packages ?? []).length > 0
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__confirm' },
+                          h('strong', null, repairOpen.repair?.runtime?.version ? t('Or change the plugins on this device') : t('Change the plugins on this device')),
+                          h('div', { className: 'dsh-sync__hint' }, t('These changes only edit the copy applied to this device; the repository snapshot stays as it is.')),
+                          ...(repairOpen.repair.packages ?? []).map((entry) =>
+                            h(
+                              'label',
+                              { key: entry.name, className: 'dsh-sync__field' },
+                              h('span', { className: 'dsh-sync__label' }, `${entry.name}@${entry.version ?? ''}`),
+                              (entry.choices ?? []).length === 0
+                                ? h('span', { className: 'dsh-sync__hint dsh-sync__warn' }, t('No compatible version was found for this plugin.'))
+                                : h(
+                                    'select',
+                                    {
+                                      className: 'dsh-sync__select',
+                                      value: repairOpen.selections[entry.name] ?? '',
+                                      disabled: busy !== null,
+                                      onChange: (event) => {
+                                        const value = event.target.value
+                                        setRepairOpen((current) => current && ({
+                                          ...current,
+                                          selections: { ...current.selections, [entry.name]: value },
+                                          riskAccepted: false,
+                                        }))
+                                      },
+                                    },
+                                    h('option', { value: '', disabled: true }, t('Choose an action')),
+                                    ...(entry.choices ?? []).filter((choice) => repairChoiceValue(choice) !== '').map((choice) =>
+                                      h(
+                                        'option',
+                                        { key: repairChoiceValue(choice), value: repairChoiceValue(choice) },
+                                        choice.action === 'remove'
+                                          ? t('Remove this plugin')
+                                          : choice.action === 'exempt'
+                                            ? t('Keep it and exempt this DSH version (risky)')
+                                            : format(t('Replace with {version}'), { version: choice.version ?? '' }),
+                                      ),
+                                    ),
+                                  ),
+                            ),
+                          ),
+                          repairExempts(repairOpen.repair, repairOpen.selections)
+                            ? h(
+                                'div',
+                                { className: 'dsh-sync__hint dsh-sync__error' },
+                                h('div', null, t('An exemption makes DSH load a plugin that does not declare support for this version. It can crash DSH or lose data.')),
+                                h(
+                                  'label',
+                                  { className: 'dsh-sync__switch' },
+                                  h('input', {
+                                    type: 'checkbox',
+                                    checked: repairOpen.riskAccepted === true,
+                                    disabled: busy !== null,
+                                    onChange: (event) => {
+                                      const checked = event.target.checked
+                                      setRepairOpen((current) => current && ({ ...current, riskAccepted: checked }))
+                                    },
+                                  }),
+                                  t('I accept the risk of the exemption'),
+                                ),
+                              )
+                            : null,
+                          repairComplete(repairOpen.repair, repairOpen.selections)
+                            ? null
+                            : h('div', { className: 'dsh-sync__hint dsh-sync__warn' }, t('Every plugin needs an action before the changes can be applied.')),
+                        )
+                      : null,
+                    !repairExecutable(repairOpen.repair) && !repairOpen.repair?.runtime?.version
+                      ? h(
+                          'p',
+                          { className: 'dsh-sync__hint dsh-sync__warn' },
+                          t('No automatic repair is available. Upgrade DSH, or update or remove these plugins on the device that uploaded the configuration. To apply it unchanged, cancel and use the force option, accepting the risk.'),
+                        )
+                      : null,
+                    (repairOpen.drift ?? []).length > 0
+                      ? h(
+                          'p',
+                          { className: 'dsh-sync__hint dsh-sync__warn' },
+                          format(t('This device has unsynced edits to: {files}'), { files: repairOpen.drift.map((row) => row.file).join(', ') }),
+                        )
+                      : null,
+                    repairOpen.failure ? renderInstallFailure(repairOpen.failure) : null,
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      repairExecutable(repairOpen.repair)
+                        ? h(
+                            'button',
+                            {
+                              className: 'dsh-sync__button dsh-sync__button--primary',
+                              type: 'button',
+                              disabled: busy !== null
+                                || !repairComplete(repairOpen.repair, repairOpen.selections)
+                                || (repairExempts(repairOpen.repair, repairOpen.selections) && repairOpen.riskAccepted !== true),
+                              onClick: () => void applyRepair(),
+                            },
+                            busy === 'repair' ? t('Applying…') : t('Apply selected changes'),
+                          )
+                        : null,
+                      h(
+                        'button',
+                        {
+                          className: 'dsh-sync__button dsh-sync__button--secondary',
+                          type: 'button',
+                          disabled: busy !== null,
+                          onClick: () => setRepairOpen(null),
+                        },
+                        t('Cancel'),
                       ),
                     ),
                   ),
@@ -4014,6 +5206,100 @@ window.__ModuleLoader__.load({
                         t('Select this folder'),
                       ),
                     ),
+                  ),
+                )
+              : null,
+            fsPicker
+              ? h(
+                  'div',
+                  { className: 'dsh-sync__overlay' },
+                  h(
+                    'div',
+                    { className: 'dsh-sync__dialog', role: 'dialog', 'aria-label': fsPicker.mode === 'zip' ? t('Choose a zip to load') : t('Choose the archive folder') },
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row dsh-sync__row--between' },
+                      h('strong', null, fsPicker.mode === 'zip' ? t('Choose a zip to load') : t('Choose the archive folder')),
+                      h('button', { className: 'dsh-sync__button dsh-sync__button--secondary', type: 'button', onClick: () => setFsPicker(null) }, t('Close')),
+                    ),
+                    h('p', { className: 'dsh-sync__path' }, fsPicker.path || '…'),
+                    h(
+                      'div',
+                      { className: 'dsh-sync__row' },
+                      h('button', {
+                        className: 'dsh-sync__button dsh-sync__button--secondary',
+                        type: 'button',
+                        disabled: fsPicker.loading === true || !fsPicker.parent,
+                        onClick: () => { void openFsPicker(fsPicker.mode, fsPicker.parent) },
+                      }, t('Up one level')),
+                      h('button', {
+                        className: 'dsh-sync__button dsh-sync__button--secondary',
+                        type: 'button',
+                        disabled: fsPicker.loading === true,
+                        onClick: () => { void openFsPicker(fsPicker.mode, fsPicker.home) },
+                      }, t('Home')),
+                      fsPicker.mode === 'dir'
+                        ? h('button', {
+                            className: 'dsh-sync__button dsh-sync__button--secondary',
+                            type: 'button',
+                            disabled: fsPicker.loading === true,
+                            onClick: () => { void openFsPicker('dir', status?.archive?.defaultDir) },
+                          }, t('Default folder'))
+                        : null,
+                      h(
+                        'label',
+                        { className: 'dsh-sync__switch' },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: fsPicker.showHidden === true,
+                          onChange: (event) => setFsPicker({ ...fsPicker, showHidden: event.target.checked }),
+                        }),
+                        t('Show hidden items'),
+                      ),
+                    ),
+                    fsPicker.error ? h('p', { className: 'dsh-sync__hint dsh-sync__error' }, fsPicker.error) : null,
+                    h(
+                      'ul',
+                      { className: 'dsh-sync__list' },
+                      (fsPicker.entries ?? [])
+                        .filter((entry) => fsPicker.showHidden === true || !entry.hidden)
+                        .map((entry) =>
+                          h(
+                            'li',
+                            { key: entry.path },
+                            h(
+                              'button',
+                              {
+                                className: 'dsh-sync__entry',
+                                type: 'button',
+                                disabled: busy !== null,
+                                onClick: () => {
+                                  if (entry.kind === 'directory') void openFsPicker(fsPicker.mode, entry.path)
+                                  else void loadArchive(entry.path)
+                                },
+                              },
+                              h('span', null, entry.kind === 'directory' ? `${entry.name}/` : entry.name),
+                              h('span', { className: 'dsh-sync__hint' }, entry.kind === 'directory' ? '' : formatBytes(entry.size ?? 0)),
+                            ),
+                          ),
+                        ),
+                    ),
+                    fsPicker.mode === 'dir'
+                      ? h(
+                          'div',
+                          { className: 'dsh-sync__row' },
+                          h(
+                            'button',
+                            {
+                              className: 'dsh-sync__button dsh-sync__button--primary',
+                              type: 'button',
+                              disabled: busy !== null || fsPicker.loading === true || !fsPicker.path,
+                              onClick: () => saveArchiveDir(fsPicker.path === status?.archive?.defaultDir ? '' : fsPicker.path),
+                            },
+                            t('Use this folder'),
+                          ),
+                        )
+                      : h('p', { className: 'dsh-sync__hint' }, t('Pick a .zip exported by this plugin; it is checked, then copied into the archive folder.')),
                   ),
                 )
               : null,

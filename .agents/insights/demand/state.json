@@ -80,11 +80,14 @@
       "ecosystem:data-path-subtree-exclusion",
       "ecosystem:data-path-cache-defaults",
       "ecosystem:data-path-item-selection-179"
+    ],
+    "D-009": [
+      "split:D-004-archive"
     ]
   },
   "dayStart": {
     "date": "2026-12-14",
     "windowStart": "2026-12-13T03:03+08:00"
   },
-  "nextCandidateNumber": 9
+  "nextCandidateNumber": 10
 }
