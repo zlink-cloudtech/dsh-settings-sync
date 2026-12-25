@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-25T03:01+08:00",
-  "lastSuccessAt": "2026-12-24T03:16+08:00",
-  "lastNpmWeeklyDownloads": 235,
-  "lastNpmWindow": "2026-12-17..2026-12-23",
+  "cursor": "2026-12-26T03:03+08:00",
+  "lastSuccessAt": "2026-12-26T03:03+08:00",
+  "lastNpmWeeklyDownloads": 187,
+  "lastNpmWindow": "2026-12-18..2026-12-24",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -64,7 +64,9 @@
       21,
       22,
       23,
-      24
+      24,
+      25,
+      26
     ]
   },
   "candidates": {
@@ -116,13 +118,15 @@
       "ecosystem:catmasks-skills",
       "ecosystem:backup-sync-skills",
       "ecosystem:config-vault-skills",
-      "ecosystem:github-sync-skills"
+      "ecosystem:github-sync-skills",
+      "ecosystem:lskye-dsh-sync-skills"
     ],
     "D-011": [
       "logs:startup-check-unreachable"
     ],
     "D-012": [
-      "ecosystem:dsh-datadirs-discovery"
+      "ecosystem:dsh-datadirs-discovery",
+      "ecosystem:dsh-datadirs-imagegen-127"
     ],
     "D-013": [
       "logs:credential-scan-blocks-upload",
@@ -148,13 +152,16 @@
       "ecosystem:agents-md-merge-cross-platform-33",
       "ecosystem:agents-md-conflict-environment-sync",
       "ecosystem:agents-md-conflict-github-sync"
+    ],
+    "D-017": [
+      "ecosystem:agent-presets-lskye-dsh-sync"
     ]
   },
   "dayStart": {
-    "date": "2026-12-25",
-    "windowStart": "2026-12-24T03:16+08:00"
+    "date": "2026-12-26",
+    "windowStart": "2026-12-25T03:01+08:00"
   },
-  "nextCandidateNumber": 17,
+  "nextCandidateNumber": 18,
   "review": {
     "lastReviewAt": "2026-12-25T08:31:58+08:00",
     "lastReviewedRun": "2026-12-25T03:01+08:00",
