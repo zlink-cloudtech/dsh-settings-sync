@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-26T03:03+08:00",
-  "lastSuccessAt": "2026-12-26T03:03+08:00",
-  "lastNpmWeeklyDownloads": 187,
-  "lastNpmWindow": "2026-12-18..2026-12-24",
+  "cursor": "2026-12-27T03:12+08:00",
+  "lastSuccessAt": "2026-12-27T03:12+08:00",
+  "lastNpmWeeklyDownloads": 176,
+  "lastNpmWindow": "2026-12-19..2026-12-25",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -66,7 +66,9 @@
       23,
       24,
       25,
-      26
+      26,
+      27,
+      28
     ]
   },
   "candidates": {
@@ -108,7 +110,8 @@
       "ecosystem:shared-agents-directory",
       "ecosystem:shared-agents-virtual-skill-overlap-220",
       "ecosystem:backup-sync-agents-skills",
-      "ecosystem:config-migrate-agents-skills"
+      "ecosystem:config-migrate-agents-skills",
+      "ecosystem:dsh-home-mover-agents-home"
     ],
     "D-010": [
       "host-drift:skills",
@@ -146,7 +149,8 @@
       "ecosystem:encrypted-credentials-configandplugin-sync",
       "ecosystem:encrypted-credentials-vault",
       "ecosystem:encrypted-credentials-environment-sync",
-      "ecosystem:github-sync-encrypted-secrets"
+      "ecosystem:github-sync-encrypted-secrets",
+      "ecosystem:backup-restore-encrypted-api-keys-yanuararif"
     ],
     "D-016": [
       "ecosystem:agents-md-merge-cross-platform-33",
@@ -154,12 +158,13 @@
       "ecosystem:agents-md-conflict-github-sync"
     ],
     "D-017": [
-      "ecosystem:agent-presets-lskye-dsh-sync"
+      "ecosystem:agent-presets-lskye-dsh-sync",
+      "ecosystem:agent-presets-xgx1-dsh-home"
     ]
   },
   "dayStart": {
-    "date": "2026-12-26",
-    "windowStart": "2026-12-25T03:01+08:00"
+    "date": "2026-12-27",
+    "windowStart": "2026-12-26T03:03+08:00"
   },
   "nextCandidateNumber": 18,
   "review": {
