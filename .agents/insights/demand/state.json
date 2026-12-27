@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-27T03:12+08:00",
-  "lastSuccessAt": "2026-12-27T03:12+08:00",
-  "lastNpmWeeklyDownloads": 176,
-  "lastNpmWindow": "2026-12-19..2026-12-25",
+  "cursor": "2026-12-28T03:05+08:00",
+  "lastSuccessAt": "2026-12-28T03:05+08:00",
+  "lastNpmWeeklyDownloads": 174,
+  "lastNpmWindow": "2026-12-20..2026-12-26",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -68,7 +68,9 @@
       25,
       26,
       27,
-      28
+      28,
+      29,
+      30
     ]
   },
   "candidates": {
@@ -82,7 +84,8 @@
     ],
     "D-003": [
       "host-drift:profiles/dsh-tui",
-      "ecosystem:multi-profile-backup-vault"
+      "ecosystem:multi-profile-backup-vault",
+      "ecosystem:multi-profile-sync-kit-yhyu13"
     ],
     "D-004": [
       "ecosystem:config-sync-backends"
@@ -129,7 +132,8 @@
     ],
     "D-012": [
       "ecosystem:dsh-datadirs-discovery",
-      "ecosystem:dsh-datadirs-imagegen-127"
+      "ecosystem:dsh-datadirs-imagegen-127",
+      "ecosystem:dsh-datadirs-adopted-memory-evolve-130"
     ],
     "D-013": [
       "logs:credential-scan-blocks-upload",
@@ -159,12 +163,13 @@
     ],
     "D-017": [
       "ecosystem:agent-presets-lskye-dsh-sync",
-      "ecosystem:agent-presets-xgx1-dsh-home"
+      "ecosystem:agent-presets-xgx1-dsh-home",
+      "ecosystem:agent-presets-mosimos906-github-sync"
     ]
   },
   "dayStart": {
-    "date": "2026-12-27",
-    "windowStart": "2026-12-26T03:03+08:00"
+    "date": "2026-12-28",
+    "windowStart": "2026-12-27T03:12+08:00"
   },
   "nextCandidateNumber": 18,
   "review": {
