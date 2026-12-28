@@ -173,8 +173,8 @@
   },
   "nextCandidateNumber": 18,
   "review": {
-    "lastReviewAt": "2026-12-27T08:30:55+08:00",
-    "lastReviewedRun": "2026-12-27T03:12+08:00",
+    "lastReviewAt": "2026-12-28T08:31:22+08:00",
+    "lastReviewedRun": "2026-12-28T03:05+08:00",
     "discarded": {
       "D-006": {
         "rule": "R2",
