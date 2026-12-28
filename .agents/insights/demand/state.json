@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-28T03:05+08:00",
-  "lastSuccessAt": "2026-12-28T03:05+08:00",
-  "lastNpmWeeklyDownloads": 174,
-  "lastNpmWindow": "2026-12-20..2026-12-26",
+  "cursor": "2026-12-29T03:04+08:00",
+  "lastSuccessAt": "2026-12-29T03:04+08:00",
+  "lastNpmWeeklyDownloads": 187,
+  "lastNpmWindow": "2026-12-21..2026-12-27",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -70,7 +70,9 @@
       27,
       28,
       29,
-      30
+      30,
+      31,
+      32
     ]
   },
   "candidates": {
@@ -80,7 +82,8 @@
     "D-002": [
       "host-drift:settings.yaml",
       "ecosystem:settings-yaml-sync-vault",
-      "ecosystem:settings-yaml-sync-environment-sync"
+      "ecosystem:settings-yaml-sync-environment-sync",
+      "ecosystem:settings-yaml-sync-supremeidol-config-sync"
     ],
     "D-003": [
       "host-drift:profiles/dsh-tui",
@@ -107,7 +110,8 @@
     "D-008": [
       "ecosystem:data-path-subtree-exclusion",
       "ecosystem:data-path-cache-defaults",
-      "ecosystem:data-path-item-selection-179"
+      "ecosystem:data-path-item-selection-179",
+      "ecosystem:data-path-exclude-patterns-xiaoniangaoh-backup"
     ],
     "D-009": [
       "ecosystem:shared-agents-directory",
@@ -125,7 +129,9 @@
       "ecosystem:backup-sync-skills",
       "ecosystem:config-vault-skills",
       "ecosystem:github-sync-skills",
-      "ecosystem:lskye-dsh-sync-skills"
+      "ecosystem:lskye-dsh-sync-skills",
+      "ecosystem:supremeidol-config-sync-skills",
+      "ecosystem:sync-center-skills"
     ],
     "D-011": [
       "logs:startup-check-unreachable"
@@ -154,7 +160,8 @@
       "ecosystem:encrypted-credentials-vault",
       "ecosystem:encrypted-credentials-environment-sync",
       "ecosystem:github-sync-encrypted-secrets",
-      "ecosystem:backup-restore-encrypted-api-keys-yanuararif"
+      "ecosystem:backup-restore-encrypted-api-keys-yanuararif",
+      "ecosystem:sync-center-model-credentials"
     ],
     "D-016": [
       "ecosystem:agents-md-merge-cross-platform-33",
@@ -164,15 +171,16 @@
     "D-017": [
       "ecosystem:agent-presets-lskye-dsh-sync",
       "ecosystem:agent-presets-xgx1-dsh-home",
-      "ecosystem:agent-presets-mosimos906-github-sync"
+      "ecosystem:agent-presets-mosimos906-github-sync",
+      "ecosystem:agent-presets-supremeidol-config-sync"
     ],
     "D-018": [
       "split:D-004-archive"
     ]
   },
   "dayStart": {
-    "date": "2026-12-28",
-    "windowStart": "2026-12-27T03:12+08:00"
+    "date": "2026-12-29",
+    "windowStart": "2026-12-28T03:05+08:00"
   },
   "nextCandidateNumber": 19,
   "review": {
