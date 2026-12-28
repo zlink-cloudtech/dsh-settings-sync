@@ -406,6 +406,10 @@ suite('two-device settings sync', {
     const status = await api(lab.b.port, 'status')
     assert.equal(status.body.data.environment.name, '公司')
 
+    const listed = await api(lab.b.port, 'history', { limit: 50 })
+    assert.equal(listed.body.data.ok, true, JSON.stringify(listed.body.data))
+    assert.ok(listed.body.data.versions.length > 0, 'a newly joined environment lists its remote versions before any download')
+
     const checked = await api(lab.b.port, 'pull', { dryRun: true })
     assert.equal(checked.body.data.ok, true, JSON.stringify(checked.body.data))
     assert.equal(checked.body.data.environment.name, '公司', 'the check compares the selected environment')
@@ -416,5 +420,49 @@ suite('two-device settings sync', {
     assert.match(await readProfile(lab.homeB, 'cordis.patch.yml'), /only in the company environment/)
     const history = await api(lab.b.port, 'history', { limit: 50 })
     assert.equal(history.body.data.environment.name, '公司')
+  })
+
+  test('a remote with its own history is adopted, listed in full, and an archive restore still sees the difference', async () => {
+    // Another team repository: the same snapshot rewritten as an unrelated root
+    // commit, so nothing it holds is reachable from device B's mirror.
+    const other = path.join(lab.root, 'other.git')
+    const seed = path.join(lab.root, 'other-seed')
+    execFileSync('git', ['init', '--bare', '--initial-branch=main', other], { stdio: 'ignore' })
+    execFileSync('git', ['clone', '-q', lab.remote, seed], { stdio: 'ignore' })
+    const identity = ['-c', 'user.name=lab', '-c', 'user.email=lab@example.invalid']
+    execFileSync('git', ['-C', seed, 'checkout', '-q', '--orphan', 'rewritten'], { stdio: 'ignore' })
+    await writeFile(path.join(seed, 'profiles', 'web', 'cordis.patch.yml'), '# a repository with its own history\n', 'utf8')
+    execFileSync('git', ['-C', seed, ...identity, 'add', '-A'], { stdio: 'ignore' })
+    execFileSync('git', ['-C', seed, ...identity, 'commit', '-q', '-m', 'sync: first'], { stdio: 'ignore' })
+    await writeFile(path.join(seed, 'profiles', 'web', 'cordis.patch.yml'), '# a repository with its own history, edited\n', 'utf8')
+    execFileSync('git', ['-C', seed, ...identity, 'commit', '-q', '-am', 'sync: second'], { stdio: 'ignore' })
+    execFileSync('git', ['-C', seed, 'push', '-q', other, 'rewritten:main'], { stdio: 'ignore' })
+
+    const back = await api(lab.b.port, 'switchEnvironment', { id: 'main' })
+    assert.equal(back.body.data.ok, true, JSON.stringify(back.body.data))
+    const exported = await api(lab.b.port, 'exportArchive', {})
+    assert.equal(exported.body.data.ok, true, JSON.stringify(exported.body.data))
+    const before = await readProfile(lab.homeB, 'cordis.patch.yml')
+
+    const saved = await api(lab.b.port, 'saveConfig', { repoUrl: other, branch: 'main' })
+    assert.equal(saved.body.data.ok, true, JSON.stringify(saved.body.data))
+    const preview = await api(lab.b.port, 'pull', { dryRun: true })
+    assert.equal(preview.body.data.ok, true, JSON.stringify(preview.body.data))
+    assert.notEqual(preview.body.data.message, 'already up to date', 'a repository that was never merged is not up to date')
+
+    const applied = await api(lab.b.port, 'pull', { confirm: true })
+    assert.equal(applied.body.data.ok, true, JSON.stringify(applied.body.data))
+    assert.match(await readProfile(lab.homeB, 'cordis.patch.yml'), /edited/, 'the download wrote the other repository\'s configuration')
+
+    const history = await api(lab.b.port, 'history', { limit: 50 })
+    assert.equal(history.body.data.versions.length, 2, 'the history lists the versions of the repository now in use')
+
+    const restore = await api(lab.b.port, 'restoreArchive', { id: exported.body.data.id, dryRun: true })
+    assert.equal(restore.body.data.ok, true, JSON.stringify(restore.body.data))
+    assert.notEqual(restore.body.data.message, 'this device already matches that archive')
+    assert.equal(restore.body.data.willWrite.includes('cordis.patch.yml'), true)
+    const restored = await api(lab.b.port, 'restoreArchive', { id: exported.body.data.id, confirm: true })
+    assert.equal(restored.body.data.ok, true, JSON.stringify(restored.body.data))
+    assert.equal(await readProfile(lab.homeB, 'cordis.patch.yml'), before, 'the archive brought the earlier configuration back')
   })
 })

@@ -14,12 +14,15 @@ import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { autoUploadIntervalMs, createEngine, SYNCED_FILES } from './lib/engine.js'
 import { normalizeBackend, remoteConfigured } from './lib/backends/index.js'
 import { dataAbsPath, describePath, listDirectory, normalizeDataPath, warningsFor } from './lib/data.js'
+import { browseLocal } from './lib/archive-store.js'
 import { git } from './lib/git.js'
 import { scanSecrets } from './lib/secrets.js'
+import { createRegistryLookup } from './lib/registry.js'
 
 export const name = 'settings-sync'
 
@@ -51,6 +54,12 @@ export function apply(ctx, rowConfig = {}) {
     dshVersion: resolveDshVersion(ctx),
     platform: process.platform,
     arch: process.arch,
+    // Read-only package metadata for older snapshots and repair choices,
+    // asked from the registry this profile is configured with.
+    registry: createRegistryLookup(profile.dir, registryInvocation(ctx)),
+    readBundleComponents: (manifest, packageDir) => readBundleComponents(ctx, manifest, packageDir),
+    grantExemption: (packageVersion, runtimeVersion) => grantExemption(ctx, profile.dir, packageVersion, runtimeVersion),
+    runtimeSwitch: (version) => runtimeSwitchGuide(ctx, version),
     log: (line) => ctx.logger?.debug?.(`settings-sync: ${line}`),
   })
 
@@ -98,7 +107,7 @@ export function apply(ctx, rowConfig = {}) {
   }
 
   /**
-   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'versionDiff' | 'restoreVersion' | 'createEnvironment' | 'switchEnvironment' | 'joinEnvironment' | 'renameEnvironment' | 'deleteEnvironment' | 'deleteRemoteEnvironment' | 'discoverEnvironments' | 'browse' | 'describeDataPath' | 'diagnostics' | 'scanReport'} action
+   * @param {'status' | 'saveConfig' | 'push' | 'pull' | 'rollback' | 'history' | 'versionDiff' | 'restoreVersion' | 'exportArchive' | 'loadArchive' | 'archiveHistory' | 'archiveDiff' | 'restoreArchive' | 'archiveRollback' | 'browseFs' | 'createEnvironment' | 'switchEnvironment' | 'joinEnvironment' | 'renameEnvironment' | 'deleteEnvironment' | 'deleteRemoteEnvironment' | 'discoverEnvironments' | 'browse' | 'describeDataPath' | 'diagnostics' | 'scanReport'} action
    * @param {Record<string, any>} params
    */
   async function dispatch(action, params) {
@@ -138,6 +147,7 @@ export function apply(ctx, rowConfig = {}) {
           // older settings page still seeds a working schedule.
           debounceMs: params.debounceMs,
           ...(Array.isArray(params.dataPaths) ? { dataPaths: params.dataPaths } : {}),
+          ...(params.archiveDir === undefined ? {} : { archiveDir: params.archiveDir }),
         })
         await refreshEnvironment(config)
         return { ok: true, config }
@@ -221,6 +231,9 @@ export function apply(ctx, rowConfig = {}) {
             // A separate consent: an explicit restore may still name plugins
             // this DSH rejects, so the page has to ask before overriding that.
             acceptCompatibility: params.acceptCompatibility === true,
+            // The repair the person picked in the dialog; the engine re-checks it
+            // against the options it offers now before writing anything.
+            ...(params.repair !== null && typeof params.repair === 'object' ? { repair: params.repair } : {}),
             // The preview's line diff is opt-in: only the page's "view diff"
             // asks for it, so a startup check stays a couple of file reads.
             withPatch: params.withPatch === true,
@@ -228,7 +241,43 @@ export function apply(ctx, rowConfig = {}) {
           }),
         )
       case 'rollback':
-        return await serial(() => engine.rollback({ installRunner: installProfile }))
+        return await serial(() => engine.rollback({ confirm: params.confirm === true, installRunner: installProfile }))
+      // The offline archive folder: a separate version store that never reads
+      // or writes the sync worktree, its anchors or the remote rollback points.
+      case 'exportArchive':
+        return await serial(() => engine.exportArchive())
+      case 'loadArchive':
+        return await serial(() => engine.loadArchive({ path: params.path }))
+      case 'archiveHistory':
+        return await engine.archiveHistory({
+          page: params.page,
+          limit: params.limit,
+          from: params.from,
+          to: params.to,
+          compatibility: params.compatibility,
+        })
+      case 'archiveDiff':
+        return await engine.archiveDiff(String(params.id ?? ''))
+      case 'restoreArchive':
+        return await serial(() =>
+          engine.restoreArchive(String(params.id ?? ''), {
+            dryRun: params.dryRun === true,
+            confirm: params.confirm === true,
+            acceptCompatibility: params.acceptCompatibility === true,
+            // The repair the person picked in the dialog; the engine re-checks it
+            // against the options it offers now before writing anything.
+            ...(params.repair !== null && typeof params.repair === 'object' ? { repair: params.repair } : {}),
+            withPatch: params.withPatch === true,
+            installRunner: installProfile,
+          }),
+        )
+      case 'archiveRollback':
+        return await serial(() => engine.archiveRollback({ confirm: params.confirm === true, installRunner: installProfile }))
+      case 'browseFs': {
+        // Names and sizes only: the folder and file pickers never read contents.
+        const listing = await browseLocal(params.path, { mode: params.mode === 'zip' ? 'zip' : 'dir' })
+        return { ok: true, listing }
+      }
       case 'history':
         return await engine.history({
           page: params.page,
@@ -245,6 +294,9 @@ export function apply(ctx, rowConfig = {}) {
             dryRun: params.dryRun === true,
             confirm: params.confirm === true || params.force === true,
             acceptCompatibility: params.acceptCompatibility === true,
+            // The repair the person picked in the dialog; the engine re-checks it
+            // against the options it offers now before writing anything.
+            ...(params.repair !== null && typeof params.repair === 'object' ? { repair: params.repair } : {}),
             withPatch: params.withPatch === true,
             installRunner: installProfile,
           }),
@@ -544,7 +596,7 @@ export function apply(ctx, rowConfig = {}) {
       }
       const body = raw ? JSON.parse(raw) : {}
       const method = String(body?.method ?? '')
-      if (method === 'push' || method === 'pull' || method === 'restoreVersion') running = method
+      if (method === 'push' || method === 'pull' || method === 'restoreVersion' || method === 'restoreArchive') running = method
       try {
         const data = await dispatch(method, body?.params ?? {})
         // HTTP 200 with `ok: false` means the operation was *refused*: the
@@ -579,6 +631,117 @@ function resolveProfile(ctx) {
     return { home, dir, name: process.env.DSH_PROFILE || path.basename(dir) }
   }
   return undefined
+}
+
+/**
+ * The DSH app-boot module of this installation, for the few helpers DSH
+ * exports to judge and grant plugin compatibility. Loaded on demand so the
+ * engine stays free of DSH imports, and a packaged launcher without a
+ * resolvable app-boot only loses these extras.
+ *
+ * @param {any} ctx
+ * @returns {Promise<any | undefined>}
+ */
+async function appBootModule(ctx) {
+  const anchor = ctx?.profileContext?.installAnchor
+  if (typeof anchor !== 'string' || anchor.length === 0) return undefined
+  try {
+    const entry = createRequire(anchor).resolve('@deepseek-ai/dsh-app-boot')
+    return await import(pathToFileURL(entry).href)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The plugin rows a bundle inserts, as DSH checks them after an install: the
+ * packages its own patches name, resolved the way the loader resolves them.
+ * Undefined means the declarations cannot be read reliably here.
+ *
+ * @param {any} ctx
+ * @param {Record<string, any>} manifest
+ * @param {string} packageDir
+ * @returns {Promise<Array<Record<string, any>> | undefined>}
+ */
+async function readBundleComponents(ctx, manifest, packageDir) {
+  const bundle = manifest?.dsh?.bundle
+  if (bundle === undefined) return []
+  const boot = await appBootModule(ctx)
+  const anchor = ctx?.profileContext?.installAnchor
+  const needed = ['bundlePatchPaths', 'loadOverlayPatches', 'composeEntries', 'resolveBundleDir', 'readProfileManifest']
+  if (boot === undefined || needed.some((name) => typeof boot[name] !== 'function')) return undefined
+  try {
+    const patches = boot.bundlePatchPaths(packageDir, bundle).flatMap((file) => boot.loadOverlayPatches('dsh', file))
+    const names = new Set()
+    const visit = (rows) => {
+      for (const row of rows) {
+        if (row.group && Array.isArray(row.config)) visit(row.config)
+        if (typeof row.name !== 'string' || row.name.startsWith('.') || row.name.startsWith('/') || row.name.includes(':')) continue
+        const parts = row.name.split('/')
+        names.add(parts.slice(0, row.name.startsWith('@') ? 2 : 1).join('/'))
+      }
+    }
+    visit(boot.composeEntries([patches.filter((patch) => patch.insert !== undefined)]))
+    return [...names].flatMap((name) => {
+      try {
+        return [boot.readProfileManifest('dsh', boot.resolveBundleDir('dsh', name, anchor, packageDir))]
+      } catch {
+        return []
+      }
+    })
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Grant an exact-version exemption through DSH's own compatibility file. The
+ * caller holds the person's explicit acceptance of the risk for this pair.
+ *
+ * @returns {Promise<{ ok: boolean, message?: string }>}
+ */
+async function grantExemption(ctx, profileDir, packageVersion, runtimeVersion) {
+  const boot = await appBootModule(ctx)
+  if (typeof boot?.setProfileVersionExemption !== 'function') {
+    return { ok: false, message: 'this DSH does not expose version exemptions to plugins' }
+  }
+  try {
+    await boot.setProfileVersionExemption(profileDir, packageVersion, runtimeVersion, true, true)
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/**
+ * The package manager registry reads go through: the launcher's own when it
+ * exposes one (the desktop app ships its pnpm), otherwise pnpm on PATH. Only
+ * the executable and its prefix arguments are kept; an `install` verb the
+ * launcher appends for installs does not belong in a `view` call.
+ *
+ * @param {any} ctx
+ * @returns {{ command?: string, args?: string[], env?: Record<string, string> }}
+ */
+function registryInvocation(ctx) {
+  const manager = ctx?.profileContext?.packageManager
+  if (!manager?.command) return {}
+  const args = Array.isArray(manager.args) ? [...manager.args] : []
+  if (args.at(-1) === 'install') args.pop()
+  return { command: manager.command, args, env: manager.env ?? {} }
+}
+
+/**
+ * How a person switches this installation to another DSH release. A plugin
+ * cannot do it: the desktop app updates itself, and a web install is a global
+ * package the person changes with their package manager.
+ *
+ * @returns {{ version: string, kind: 'desktop' | 'web', command?: string }}
+ */
+function runtimeSwitchGuide(ctx, version) {
+  const desktop = typeof process.versions.electron === 'string' || Boolean(ctx?.profileContext?.packageManager?.command)
+  return desktop
+    ? { version, kind: 'desktop' }
+    : { version, kind: 'web', command: 'npm install -g @deepseek-ai/dsh@' + version }
 }
 
 /**

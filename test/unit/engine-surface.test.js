@@ -46,6 +46,7 @@ test('the default configuration is stable and returned fresh each time', () => {
     uploadIntervalValue: 1,
     uploadIntervalUnit: 'hour',
     dataPaths: ['storages/workspace.json'],
+    archiveDir: '',
   })
 
   first.branch = 'mutated'

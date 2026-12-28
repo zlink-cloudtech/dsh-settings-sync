@@ -165,13 +165,16 @@
       "ecosystem:agent-presets-lskye-dsh-sync",
       "ecosystem:agent-presets-xgx1-dsh-home",
       "ecosystem:agent-presets-mosimos906-github-sync"
+    ],
+    "D-018": [
+      "split:D-004-archive"
     ]
   },
   "dayStart": {
     "date": "2026-12-28",
     "windowStart": "2026-12-27T03:12+08:00"
   },
-  "nextCandidateNumber": 18,
+  "nextCandidateNumber": 19,
   "review": {
     "lastReviewAt": "2026-12-28T08:31:22+08:00",
     "lastReviewedRun": "2026-12-28T03:05+08:00",

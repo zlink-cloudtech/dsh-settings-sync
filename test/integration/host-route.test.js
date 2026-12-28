@@ -69,6 +69,51 @@ test('the route answers status, persists configuration, and refuses a foreign ho
   assert.equal(unknown.status, 400)
 })
 
+test('the route exports, lists, diffs, restores and rolls back archives through one shared folder', async (t) => {
+  const root = await setup(t)
+  const folder = path.join(root, 'shared-archives')
+  const { harness: source } = await start(t, root, 'device-export-a')
+  const { profile: target, harness: destination } = await start(t, root, 'device-export-b', { patch: PATCH_B, deps: {}, bundles: [] })
+  for (const harness of [source, destination]) {
+    const saved = await call(harness, 'saveConfig', { archiveDir: folder })
+    assert.equal(saved.body.data.config.archiveDir, folder)
+  }
+
+  const exported = await call(source, 'exportArchive')
+  assert.equal(exported.status, 200)
+  assert.equal(exported.body.data.ok, true, exported.body.data.message)
+  assert.equal(exported.body.data.files, 5, 'the manifest and the four profile files are exported')
+  assert.equal(path.dirname(exported.body.data.path), folder)
+
+  const listed = await call(destination, 'archiveHistory', {})
+  assert.deepEqual(listed.body.data.versions.map((row) => row.id), [exported.body.data.id], 'the other device sees the archive in the shared folder')
+  const diff = await call(destination, 'archiveDiff', { id: exported.body.data.id })
+  assert.equal(diff.body.data.ok, true, diff.body.data.message)
+
+  const preview = await call(destination, 'restoreArchive', { id: exported.body.data.id, dryRun: true })
+  assert.equal(preview.body.data.ok, true, preview.body.data.message)
+  assert.match(preview.body.data.willWrite.join(','), /package\.json/)
+  assert.equal(await readProfile({ profileDir: target.profileDir }, 'cordis.patch.yml'), PATCH_B)
+
+  const applied = await call(destination, 'restoreArchive', { id: exported.body.data.id, confirm: true })
+  assert.equal(applied.body.data.ok, true, applied.body.data.message)
+  assert.equal(applied.body.data.action, 'restoreArchive')
+  assert.notEqual(await readProfile({ profileDir: target.profileDir }, 'cordis.patch.yml'), PATCH_B)
+  const undo = await call(destination, 'archiveRollback', {})
+  assert.equal(undo.body.data.ok, true, undo.body.data.message)
+  assert.equal(await readProfile({ profileDir: target.profileDir }, 'cordis.patch.yml'), PATCH_B)
+
+  const refused = await call(destination, 'loadArchive', { path: path.join(root, 'missing.zip') })
+  assert.equal(refused.status, 200, 'a refused load is an answer, not a transport error')
+  assert.equal(refused.body.ok, false)
+  assert.equal(refused.body.data.blocked, 'archive-path')
+
+  const browsed = await call(destination, 'browseFs', { path: folder, mode: 'zip' })
+  assert.deepEqual(browsed.body.data.listing.entries.map((entry) => entry.name), [exported.body.data.id])
+  const browseRefused = await call(destination, 'browseFs', { path: 'relative' })
+  assert.equal(browseRefused.status, 400, 'a relative browse path is refused')
+})
+
 test('the upload interval is normalised by the route and an old quiet period is migrated', async (t) => {
   const root = await setup(t)
   const { profile, harness } = await start(t, root, 'device-interval')
@@ -443,12 +488,17 @@ test('the route reports plugin compatibility and requires the force consent', as
 
   const status = await call(author.harness, 'status')
   assert.equal(status.body.data.compatibility.status, 'conflict')
+  // The forced download below installs nothing real: a stand-in package
+  // manager that succeeds keeps the test off the network.
   assert.equal(status.body.data.compatibility.runtimeVersion, '0.2.3-alpha.3')
 
   const history = await call(author.harness, 'history')
   assert.equal(history.body.data.versions[0].compatibility.status, 'conflict')
 
-  const reader = await start(t, root, 'device-b', { patch: PATCH_B }, { installAnchor: anchor })
+  const reader = await start(t, root, 'device-b', { patch: PATCH_B }, {
+    installAnchor: anchor,
+    packageManager: { command: process.execPath, args: ['-e', 'process.exit(0)'] },
+  })
   await call(reader.harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
   const preview = await call(reader.harness, 'pull', { dryRun: true })
   assert.equal(preview.body.data.compatibility.status, 'conflict')

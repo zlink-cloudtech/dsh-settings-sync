@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { createEngine } from '../../lib/engine.js'
+import { createRegistryLookup } from '../../lib/registry.js'
 import { cleanupRoot, makeRoot } from '../support/env.js'
 import { PATCH_A, PATCH_B, packageJson, pluginManifest } from '../support/fixtures.js'
 import { makeDevice, readProfile, writeProfile } from '../support/profile.js'
@@ -63,7 +64,7 @@ test('an upload records the plugin requirements the snapshot installs', async (t
 
   const manifest = JSON.parse(remoteShow(remote, 'main', 'manifest.json'))
   assert.equal(manifest.schemaVersion, 3)
-  assert.equal(manifest.compatibility.schemaVersion, 1)
+  assert.equal(manifest.compatibility.schemaVersion, 2)
   assert.equal(manifest.compatibility.runtimeVersion, '0.2.3-alpha.3')
   assert.equal(manifest.compatibility.platform, 'linux')
   assert.deepEqual(manifest.compatibility.plugins.map((plugin) => plugin.name), ['dsh-context'])
@@ -284,7 +285,8 @@ test('a patch-row dependency that declares DSH requirements is checked without b
   assert.equal((await device.engine.push()).ok, true)
 
   const manifest = JSON.parse(remoteShow(remote, 'main', 'manifest.json'))
-  assert.deepEqual(manifest.compatibility.plugins.map((plugin) => plugin.name), ['dsh-row-helper'])
+  assert.deepEqual(manifest.compatibility.plugins.map((plugin) => plugin.name), ['dsh-row-helper', 'plain-library'])
+  assert.equal(manifest.compatibility.plugins[1].referenced, false)
   const version = (await device.engine.history()).versions[0]
   assert.equal(version.compatibility.status, 'conflict')
   assert.equal(version.compatibility.reasons[0].plugin, 'dsh-row-helper')
@@ -385,4 +387,153 @@ test('an installed plugin outside the dependency range stays unverifiable', asyn
   const manifest = JSON.parse(remoteShow(remote, 'main', 'manifest.json'))
   assert.equal(manifest.compatibility.plugins[0].versionMismatch, true)
   assert.equal((await device.engine.history()).versions[0].compatibility.status, 'unknown')
+})
+
+test('a version-one record is supplemented with an exact locked alias from an optional dependency', async (t) => {
+  const { root, remote } = await setup(t, 'compat-legacy-alias')
+  const device = await makeDevice(root, 'device-a', { deps: {}, bundles: [] })
+  await writeProfile(device, 'package.json', JSON.stringify({
+    dependencies: { 'plain-lib': '1.0.0' },
+    devDependencies: { 'dev-tool': '1.0.0' },
+    optionalDependencies: { 'vendor-alias': 'npm:@vendor/plugin@^1.0.0' },
+    dsh: { profile: { bundles: [] } },
+  }))
+  await writeProfile(device, 'pnpm-lock.yaml', [
+    "lockfileVersion: '9.0'", 'importers:', '  .:', '    optionalDependencies:',
+    '      vendor-alias:', "        specifier: 'npm:@vendor/plugin@^1.0.0'",
+    "        version: '@vendor/plugin@1.2.3(peer@2.0.0)'", '  ignored:',
+    '    optionalDependencies:', '      vendor-alias:', "        version: '@vendor/plugin@9.9.9'", '',
+  ].join('\n'))
+  for (const [key, manifest] of [
+    ['plain-lib', pluginManifest('plain-lib', '1.0.0')],
+    ['dev-tool', pluginManifest('dev-tool', '1.0.0')],
+    ['vendor-alias', pluginManifest('@vendor/plugin', '1.2.3', { enginesDsh: '>=0.3.0' })],
+  ]) {
+    const directory = path.join(device.profileDir, 'node_modules', key)
+    await mkdir(directory, { recursive: true })
+    await writeFile(path.join(directory, 'package.json'), JSON.stringify(manifest))
+  }
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await device.engine.push()).ok, true)
+  const record = JSON.parse(remoteShow(remote, 'main', 'manifest.json')).compatibility
+  assert.deepEqual(record.plugins.map((row) => [row.dependency, row.section, row.name]), [
+    ['dev-tool', 'devDependencies', 'dev-tool'],
+    ['plain-lib', 'dependencies', 'plain-lib'],
+    ['vendor-alias', 'optionalDependencies', '@vendor/plugin'],
+  ])
+  await amendManifest(device, (text) => {
+    const manifest = JSON.parse(text)
+    manifest.compatibility = { schemaVersion: 1, plugins: [] }
+    return JSON.stringify(manifest)
+  })
+  const registry = { manifest: async () => assert.fail('history never queries a registry') }
+  const engine = engineAt(device, { dshVersion: '0.2.3-alpha.3', registry })
+  const result = (await engine.history()).versions[0].compatibility
+  assert.equal(result.status, 'conflict')
+  assert.deepEqual(result.reasons.map((reason) => [reason.plugin, reason.version]), [['@vendor/plugin', '1.2.3']])
+  await writeFile(path.join(device.profileDir, 'compatibility.json'), JSON.stringify({ '@vendor/plugin@1.2.3': ['0.2.3-alpha.3'] }))
+  assert.equal((await engine.history()).versions[0].compatibility.status, 'ok')
+})
+
+test('a restore resolves an exact legacy dependency through the registry before writing the profile', async (t) => {
+  const { root, remote } = await setup(t, 'compat-legacy-registry')
+  const device = await makeDevice(root, 'device-a', { deps: { 'old-plugin': '1.0.0' }, bundles: [] })
+  await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await device.engine.push()).ok, true)
+  await amendManifest(device, (text) => {
+    const manifest = JSON.parse(text)
+    manifest.compatibility = { schemaVersion: 1, plugins: [] }
+    return JSON.stringify(manifest)
+  })
+  const queries = []
+  const registry = {
+    async manifest(name, version) {
+      queries.push([name, version])
+      return pluginManifest(name, version, { enginesDsh: '>=0.3.0' })
+    },
+    async versions() { return [] },
+  }
+  const engine = engineAt(device, { dshVersion: '0.2.3-alpha.3', registry })
+  const { hash, compatibility } = (await engine.history()).versions[0]
+  assert.equal(compatibility.status, 'unknown')
+  assert.deepEqual(queries, [], 'listing unavailable metadata leaves the registry idle')
+  const before = packageJson({}, [])
+  await writeProfile(device, 'package.json', before)
+  const result = await engine.restoreVersion(hash, { confirm: true, force: true })
+  assert.equal(result.compatibility.status, 'conflict')
+  assert.equal(result.blocked, 'compatibility')
+  assert.deepEqual(queries, [['old-plugin', '1.0.0']])
+  assert.equal(await readProfile(device, 'package.json'), before, 'a refused registry conflict leaves the profile unchanged')
+})
+
+test('a bundle component records the owning direct dependency and is checked on another device', async (t) => {
+  const { root, remote } = await setup(t, 'compat-bundle-component')
+  const bundle = { ...pluginManifest('custom-bundle', '1.0.0'), dsh: { bundle: { patch: 'bundle.yml' } } }
+  const author = await makeDevice(root, 'device-a', {
+    deps: { 'custom-bundle': '1.0.0' }, bundles: ['custom-bundle'], plugins: [bundle],
+  })
+  const engine = engineAt(author, {
+    dshVersion: '0.3.0',
+    readBundleComponents: async (manifest, directory) => {
+      assert.equal(manifest.name, bundle.name)
+      assert.equal(path.basename(directory), bundle.name)
+      return [pluginManifest('actual-component', '2.1.0', { enginesDsh: '^0.3.0' })]
+    },
+  })
+  await engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await engine.push()).ok, true)
+  const record = JSON.parse(remoteShow(remote, 'main', 'manifest.json')).compatibility
+  assert.deepEqual(record.plugins.filter((row) => row.component).map((row) => [row.owner, row.name]), [
+    ['custom-bundle', 'actual-component'],
+  ])
+  const reader = await makeDevice(root, 'device-b')
+  await reader.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  const result = await reader.engine.pull({ dryRun: true })
+  assert.equal(result.compatibility.status, 'conflict')
+  assert.deepEqual(result.compatibility.reasons.map((reason) => reason.plugin), ['actual-component'])
+})
+
+test('a linked dependency available to the author is a source conflict on a device without the path', async (t) => {
+  const { root, remote } = await setup(t, 'compat-link')
+  const author = await makeDevice(root, 'device-a', { deps: { 'local-plugin': 'link:../local' }, bundles: [] })
+  const directory = path.resolve(author.profileDir, '../local')
+  await mkdir(directory, { recursive: true })
+  await writeFile(path.join(directory, 'package.json'), JSON.stringify(pluginManifest('local-plugin', '1.0.0')))
+  await author.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await author.engine.push()).ok, true)
+  assert.equal((await author.engine.history()).versions[0].compatibility.status, 'ok')
+  const reader = await makeDevice(root, 'device-b')
+  await reader.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  const result = await reader.engine.pull({ dryRun: true })
+  assert.equal(result.compatibility.status, 'conflict')
+  assert.deepEqual(result.compatibility.reasons.map((reason) => [reason.kind, reason.plugin]), [['source', 'local-plugin']])
+  assert.doesNotMatch(result.compatibility.reasons[0].detail, /\.\.\//, 'source details omit machine-specific paths')
+})
+
+test('registry metadata requests are scoped to the profile and reuse an exact lookup', async (t) => {
+  const root = await makeRoot('compat-registry')
+  t.after(() => cleanupRoot(root, t))
+  const executable = path.join(root, 'registry.mjs')
+  const log = path.join(root, 'registry.log')
+  await writeFile(executable, [
+    "import { appendFileSync } from 'node:fs'",
+    "const [, , log, command, spec, ...fields] = process.argv",
+    "appendFileSync(log, JSON.stringify({ cwd: process.cwd(), command, spec, fields }) + '\\n')",
+    "const response = fields.includes('versions') ? ['1.2.3', 'next'] : [{ name: '@vendor/plugin', version: '1.2.3' }]",
+    'process.stdout.write(JSON.stringify(response))',
+  ].join('\n'))
+  const registry = createRegistryLookup(root, { command: process.execPath, args: [executable, log] })
+  const manifest = { name: '@vendor/plugin', version: '1.2.3' }
+  assert.deepEqual(await Promise.all([
+    registry.manifest('@vendor/plugin', '1.2.3'), registry.manifest('@vendor/plugin', '1.2.3'),
+  ]), [manifest, manifest])
+  assert.deepEqual(await registry.versions('@vendor/plugin'), ['1.2.3'])
+  assert.equal(await registry.manifest('file:../plugin', '1.2.3'), undefined)
+  assert.equal(await registry.manifest('@vendor/plugin', 'latest'), undefined)
+  const queries = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+  assert.deepEqual(queries.map((query) => [query.command, query.spec]), [
+    ['view', '@vendor/plugin@1.2.3'], ['view', '@vendor/plugin'],
+  ])
+  const profileDir = await realpath(root)
+  assert.equal(queries.every((query) => path.resolve(query.cwd) === profileDir && query.fields.includes('--json')), true)
 })

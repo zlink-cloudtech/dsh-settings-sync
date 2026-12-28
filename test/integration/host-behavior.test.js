@@ -149,7 +149,7 @@ test('an applied package.json runs the profile package manager', async (t) => {
   assert.equal(await readProfile(profile, marker), 'installed')
 })
 
-test('a failing install is reported without failing the download', async (t) => {
+test('a failing install restores the previous configuration and reports why', async (t) => {
   const root = await setup(t)
   const remote = await makeBareRemote(root)
   await seedUploader(t, root, remote)
@@ -172,10 +172,13 @@ test('a failing install is reported without failing the download', async (t) => 
   await call(harness, 'saveConfig', { repoUrl: remote, branch: 'main' })
 
   const download = await call(harness, 'pull')
-  assert.equal(download.body.data.ok, true, 'the files are applied even when the install fails')
+  assert.equal(download.body.data.ok, false, 'a download whose install fails is not reported as done')
+  assert.equal(download.body.data.blocked, 'install-failed')
   assert.equal(download.body.data.install.ok, false)
+  assert.equal(download.body.data.rolledBack, true, 'the previous configuration comes back')
   assert.match(harness.logs.debug.join('\n'), /profile install failed/)
-  assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_A)
+  assert.equal(await readProfile(profile, 'cordis.patch.yml'), PATCH_B, 'the patch layer is not left half applied')
+  assert.equal(JSON.parse(await readProfile(profile, 'package.json')).dependencies['dsh-context'], '0.1.0')
 })
 
 test('a patch-only download does not run an install', async (t) => {

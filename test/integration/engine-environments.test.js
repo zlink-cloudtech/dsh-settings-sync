@@ -606,3 +606,54 @@ test('discovery ignores a remote branch that carries no snapshot of this profile
   assert.equal(discovered.ok, true, discovered.message)
   assert.deepEqual(discovered.environments.map((entry) => entry.branch), ['main'], 'only a branch with profiles/web/package.json is a channel')
 })
+
+test('discovery reports the versions each environment would upload and download', async (t) => {
+  const root = await setup(t, 'engine-discovery-counts')
+  const remote = await makeBareRemote(root)
+  const deviceA = await makeDevice(root, 'device-a')
+  const deviceB = await makeDevice(root, 'device-b')
+  for (const device of [deviceA, deviceB]) await device.engine.saveConfig({ repoUrl: remote, branch: 'main' })
+  assert.equal((await deviceA.engine.push()).ok, true)
+  const work = await createCurrent(deviceA, { name: '公司' })
+  assert.equal((await deviceA.engine.push()).ok, true)
+
+  const findRow = async (device) => {
+    const discovered = await device.engine.discoverEnvironments()
+    assert.equal(discovered.ok, true, discovered.message)
+    const row = discovered.environments.find((entry) => entry.branch === work.branch)
+    assert.ok(row, 'the channel is listed')
+    return row
+  }
+
+  // Not joined and never fetched: everything on the remote is still to download.
+  const unjoined = await findRow(deviceB)
+  assert.equal(unjoined.known, false)
+  assert.equal(unjoined.ahead, 0)
+  assert.ok(unjoined.behind > 0, 'a channel never fetched has remote versions to download')
+
+  // Joined but not downloaded: there is still no local branch.
+  assert.equal((await deviceB.engine.joinEnvironment({ branch: work.branch })).ok, true)
+  const joined = await findRow(deviceB)
+  assert.equal(joined.known, true)
+  assert.equal(joined.ahead, 0)
+  assert.equal(joined.behind, unjoined.behind, 'joining alone downloads nothing')
+
+  assert.equal((await deviceB.engine.switchEnvironment({ id: work.branch })).ok, true)
+  assert.equal((await deviceB.engine.pull({ confirm: true })).ok, true)
+  const settled = await findRow(deviceB)
+  assert.deepEqual([settled.ahead, settled.behind], [0, 0], 'a fresh download matches the remote branch')
+
+  // A local commit that was never pushed is a version waiting to upload.
+  await writeProfile(deviceB, 'cordis.patch.yml', PATCH_A + '# local only\n')
+  assert.equal((await deviceB.engine.push({ tryPush: false })).ok, true)
+  const ahead = await findRow(deviceB)
+  assert.equal(ahead.ahead, 1, 'the unpushed commit counts as a version to upload')
+  assert.equal(ahead.behind, 0)
+
+  // Another device uploads: the lines have diverged, one version each way.
+  await writeProfile(deviceA, 'cordis.patch.yml', PATCH_A + '# from the other device\n')
+  assert.equal((await deviceA.engine.push()).ok, true)
+  const diverged = await findRow(deviceB)
+  assert.equal(diverged.ahead, 1, 'the local commit is still to upload')
+  assert.equal(diverged.behind, 1, 'the other device\'s upload is to download')
+})
