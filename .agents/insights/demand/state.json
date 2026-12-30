@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2026-12-30T03:08+08:00",
-  "lastSuccessAt": "2026-12-30T03:08+08:00",
-  "lastNpmWeeklyDownloads": 197,
-  "lastNpmWindow": "2026-12-22..2026-12-28",
+  "cursor": "2026-12-31T03:13+08:00",
+  "lastSuccessAt": "2026-12-31T03:13+08:00",
+  "lastNpmWeeklyDownloads": 204,
+  "lastNpmWindow": "2026-12-23..2026-12-29",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -74,7 +74,9 @@
       31,
       32,
       33,
-      34
+      34,
+      35,
+      36
     ]
   },
   "candidates": {
@@ -85,12 +87,16 @@
       "host-drift:settings.yaml",
       "ecosystem:settings-yaml-sync-vault",
       "ecosystem:settings-yaml-sync-environment-sync",
-      "ecosystem:settings-yaml-sync-supremeidol-config-sync"
+      "ecosystem:settings-yaml-sync-supremeidol-config-sync",
+      "ecosystem:settings-yaml-sync-liuwei8nn1-config-sync",
+      "ecosystem:settings-yaml-sync-a903-dsh-backup"
     ],
     "D-003": [
       "host-drift:profiles/dsh-tui",
       "ecosystem:multi-profile-backup-vault",
-      "ecosystem:multi-profile-sync-kit-yhyu13"
+      "ecosystem:multi-profile-sync-kit-yhyu13",
+      "ecosystem:multi-profile-c27g-dsh-sync",
+      "ecosystem:multi-profile-a903-dsh-backup"
     ],
     "D-004": [
       "ecosystem:config-sync-backends"
@@ -113,7 +119,10 @@
       "ecosystem:data-path-subtree-exclusion",
       "ecosystem:data-path-cache-defaults",
       "ecosystem:data-path-item-selection-179",
-      "ecosystem:data-path-exclude-patterns-xiaoniangaoh-backup"
+      "ecosystem:data-path-exclude-patterns-xiaoniangaoh-backup",
+      "ecosystem:data-path-exclude-c27g-dsh-sync",
+      "ecosystem:data-path-exclude-liuwei8nn1-config-sync",
+      "ecosystem:data-path-exclude-a903-dsh-backup"
     ],
     "D-009": [
       "ecosystem:shared-agents-directory",
@@ -133,7 +142,9 @@
       "ecosystem:github-sync-skills",
       "ecosystem:lskye-dsh-sync-skills",
       "ecosystem:supremeidol-config-sync-skills",
-      "ecosystem:sync-center-skills"
+      "ecosystem:sync-center-skills",
+      "ecosystem:skills-c27g-dsh-sync",
+      "ecosystem:skills-lpf-personal-kit"
     ],
     "D-011": [
       "logs:startup-check-unreachable"
@@ -141,7 +152,8 @@
     "D-012": [
       "ecosystem:dsh-datadirs-discovery",
       "ecosystem:dsh-datadirs-imagegen-127",
-      "ecosystem:dsh-datadirs-adopted-memory-evolve-130"
+      "ecosystem:dsh-datadirs-adopted-memory-evolve-130",
+      "ecosystem:dsh-datadirs-adopted-memory-palace"
     ],
     "D-013": [
       "logs:credential-scan-blocks-upload",
@@ -163,13 +175,17 @@
       "ecosystem:encrypted-credentials-environment-sync",
       "ecosystem:github-sync-encrypted-secrets",
       "ecosystem:backup-restore-encrypted-api-keys-yanuararif",
-      "ecosystem:sync-center-model-credentials"
+      "ecosystem:sync-center-model-credentials",
+      "ecosystem:credential-sync-a903-dsh-backup",
+      "ecosystem:credential-sync-liuwei8nn1-config-sync"
     ],
     "D-016": [
       "ecosystem:agents-md-merge-cross-platform-33",
       "ecosystem:agents-md-conflict-environment-sync",
       "ecosystem:agents-md-conflict-github-sync",
-      "ecosystem:agents-md-sync-center-global"
+      "ecosystem:agents-md-sync-center-global",
+      "ecosystem:agents-md-sync-c27g-dsh-sync",
+      "ecosystem:agents-md-sync-a903-dsh-backup"
     ],
     "D-017": [
       "ecosystem:agent-presets-lskye-dsh-sync",
@@ -186,8 +202,8 @@
     ]
   },
   "dayStart": {
-    "date": "2026-12-30",
-    "windowStart": "2026-12-29T03:04+08:00"
+    "date": "2026-12-31",
+    "windowStart": "2026-12-30T03:08+08:00"
   },
   "nextCandidateNumber": 20,
   "review": {
