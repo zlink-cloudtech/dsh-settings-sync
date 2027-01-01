@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "cursor": "2027-01-01T03:05+08:00",
-  "lastSuccessAt": "2027-01-01T03:05+08:00",
-  "lastNpmWeeklyDownloads": 204,
-  "lastNpmWindow": "2026-12-23..2026-12-29",
+  "cursor": "2027-01-02T03:10:32+08:00",
+  "lastSuccessAt": "2027-01-02T03:10:32+08:00",
+  "lastNpmWeeklyDownloads": 27,
+  "lastNpmWindow": "2026-12-25..2026-12-31",
   "lastDshVersion": "0.3.0-rc.3",
   "homeEntries": [
     ".anonymous-user-id",
@@ -96,7 +96,8 @@
       "ecosystem:multi-profile-backup-vault",
       "ecosystem:multi-profile-sync-kit-yhyu13",
       "ecosystem:multi-profile-c27g-dsh-sync",
-      "ecosystem:multi-profile-a903-dsh-backup"
+      "ecosystem:multi-profile-a903-dsh-backup",
+      "ecosystem:multi-profile-plugin-sync-shi9naru"
     ],
     "D-004": [
       "ecosystem:config-sync-backends"
@@ -155,7 +156,14 @@
       "ecosystem:dsh-datadirs-adopted-memory-evolve-130",
       "ecosystem:dsh-datadirs-adopted-memory-palace",
       "ecosystem:dsh-data-dirs-adopted-plastic-memory",
-      "ecosystem:dsh-data-dirs-adopted-dsh-chief"
+      "ecosystem:dsh-data-dirs-adopted-dsh-chief",
+      "ecosystem:dsh-data-dirs-adopted-auto-memory-asktheway",
+      "ecosystem:dsh-data-dirs-adopted-sage-mem",
+      "ecosystem:dsh-data-dirs-adopted-computer-use-win",
+      "ecosystem:dsh-data-dirs-adopted-minecraft-ui",
+      "ecosystem:dsh-data-dirs-adopted-background-by-model",
+      "ecosystem:dsh-data-dirs-adopted-balance-whale-widget",
+      "ecosystem:dsh-data-dirs-adopted-imagegen-video"
     ],
     "D-013": [
       "logs:credential-scan-blocks-upload",
@@ -187,7 +195,8 @@
       "ecosystem:agents-md-conflict-github-sync",
       "ecosystem:agents-md-sync-center-global",
       "ecosystem:agents-md-sync-c27g-dsh-sync",
-      "ecosystem:agents-md-sync-a903-dsh-backup"
+      "ecosystem:agents-md-sync-a903-dsh-backup",
+      "ecosystem:agents-md-conflict-profile-config-sync-41"
     ],
     "D-017": [
       "ecosystem:agent-presets-lskye-dsh-sync",
@@ -204,8 +213,8 @@
     ]
   },
   "dayStart": {
-    "date": "2027-01-01",
-    "windowStart": "2026-12-31T03:13+08:00"
+    "date": "2027-01-02",
+    "windowStart": "2027-01-02T03:00+08:00"
   },
   "nextCandidateNumber": 20,
   "review": {
